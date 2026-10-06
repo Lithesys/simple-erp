@@ -32,7 +32,7 @@ Roboto được nạp một lần bằng `next/font/google` trong root layout, c
 - Bo góc: input 5px, button 8px, lớn 10px, panel phụ 12px, tròn 999px.
 - Bóng: `--shadow-card`, `--shadow-search`, `--shadow-focus`.
 
-Giữ kích thước bố cục và chữ nhỏ chuyên biệt của bảng/hóa đơn hiện có. Ô `.field` hiện tại giữ chiều cao 40px; không ép mọi form về chiều cao 32px của mẫu tham khảo.
+Ô `.field` dùng chiều cao 32px và chữ 12px để phù hợp luồng thao tác POS gọn. Các select React và menu ngày dùng cùng kích thước, màu và focus state từ token. Giữ kích thước chữ chuyên biệt của bảng và hóa đơn in.
 
 ## Thành phần và trạng thái
 

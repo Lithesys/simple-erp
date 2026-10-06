@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BadgeDollarSign, Boxes, ClipboardList, LogOut, Shield, ShoppingCart, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { BadgeDollarSign, Boxes, ClipboardList, LogOut, Shield, ShoppingBag, ShoppingCart, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getUserPermissions } from '@/lib/auth';
 import type { Permission } from '@/lib/types';
@@ -11,6 +11,7 @@ import type { Permission } from '@/lib/types';
 const nav: { href: string; label: string; icon: LucideIcon; permission: Permission }[] = [
   { href: '/pos', label: 'Bán hàng', icon: ShoppingCart, permission: 'sales.create' },
   { href: '/management/products', label: 'Hàng hóa', icon: Boxes, permission: 'products.read' },
+  { href: '/management/purchase', label: 'Nhập hàng', icon: ShoppingBag, permission: 'purchases.manage' },
   { href: '/management/customers', label: 'Khách hàng', icon: UserRound, permission: 'customers.read' },
   { href: '/management/price-lists', label: 'Bảng giá', icon: BadgeDollarSign, permission: 'price_lists.manage' },
   { href: '/management/orders', label: 'Đơn hàng', icon: ClipboardList, permission: 'orders.read_own' },

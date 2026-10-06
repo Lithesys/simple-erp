@@ -1,13 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Search, X } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
-import { formatQuantity, formatVnd } from '@/lib/format';
+import { formatQuantity, formatVnd, todayLocal } from '@/lib/format';
 import { productCost } from '@/lib/products';
 import type { PriceList, Product } from '@/lib/types';
+import { AppSelect } from '@/components/app-select';
+import { DateRangeInput } from '@/components/date-range-input';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
+type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
+type ExportProduct = { id: string; sku: string; name: string; unit: string; stock: number; is_active: boolean; cost: number | null; prices: Record<string, number>; quantity_sold: number };
+type ExportField = { value: string; label: string; read: (product: ExportProduct) => string | number | null | undefined };
 const emptyDraft = (lists: PriceList[]): Draft => ({ name: '', unit: 'cái', stock: '0', cost: '0', prices: Object.fromEntries(lists.map((item) => [item.id, '0'])) });
 
 export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canViewCost: boolean; canArchive: boolean }) {
@@ -21,6 +27,23 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'history' | 'stats'>('history');
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [statsBusy, setStatsBusy] = useState(false);
+  const [salesStats, setSalesStats] = useState<{ quantity: number; revenue: number } | null>(null);
+  const expandedProductRef = useRef<string | null>(null);
+  const historyRequestRef = useRef(0);
+  const salesRequestRef = useRef(0);
+  const [statsFrom, setStatsFrom] = useState(todayLocal());
+  const [statsTo, setStatsTo] = useState(todayLocal());
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportKind, setExportKind] = useState<'inventory' | 'sales'>('inventory');
+  const [exportFrom, setExportFrom] = useState(todayLocal());
+  const [exportTo, setExportTo] = useState(todayLocal());
+  const [exportBusy, setExportBusy] = useState(false);
+  const [selectedExportFields, setSelectedExportFields] = useState<string[]>(['sku', 'name', 'unit', 'stock']);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams(window.location.search);
@@ -87,16 +110,134 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     if (updateError) setError(updateError.message); else await load();
   }
 
+  async function toggleExpanded(product: Product) {
+    if (expandedId === product.id) {
+      expandedProductRef.current = null;
+      historyRequestRef.current += 1;
+      salesRequestRef.current += 1;
+      setExpandedId(null);
+      setHistoryBusy(false);
+      setStatsBusy(false);
+      return;
+    }
+    expandedProductRef.current = product.id;
+    const historyRequest = ++historyRequestRef.current;
+    salesRequestRef.current += 1;
+    setExpandedId(product.id); setActiveTab('history'); setMovements([]); setSalesStats(null); setError('');
+    setStatsFrom(todayLocal()); setStatsTo(todayLocal()); setHistoryBusy(true); setStatsBusy(false);
+    const { data, error: historyError } = await supabase.rpc('get_product_inventory_history', { p_product_id: product.id });
+    if (historyRequestRef.current !== historyRequest || expandedProductRef.current !== product.id) return;
+    setHistoryBusy(false);
+    if (historyError) setError(historyError.message); else setMovements((data || []) as Movement[]);
+  }
+
+  async function loadSalesStats(productId: string, from: string, to: string) {
+    if (!from || !to) return;
+    const request = ++salesRequestRef.current;
+    setStatsBusy(true);
+    const { data, error: statsError } = await supabase.rpc('get_product_sales_summary', {
+      p_product_id: productId, p_from: from, p_to: to,
+    });
+    if (salesRequestRef.current !== request || expandedProductRef.current !== productId) return;
+    setStatsBusy(false);
+    if (statsError) setError(statsError.message);
+    else setSalesStats(data as { quantity: number; revenue: number });
+  }
+
+  function changeStatsRange(from: string, to: string) {
+    setStatsFrom(from); setStatsTo(to);
+    if (expandedId && from && to) void loadSalesStats(expandedId, from, to);
+    else {
+      salesRequestRef.current += 1;
+      setStatsBusy(false);
+      setSalesStats(null);
+    }
+  }
+
+  const exportFields: ExportField[] = [
+    { value: 'sku', label: 'Mã hàng hóa', read: (item) => item.sku },
+    { value: 'name', label: 'Tên hàng hóa', read: (item) => item.name },
+    { value: 'unit', label: 'Đơn vị tính', read: (item) => item.unit },
+    { value: 'stock', label: 'Tồn kho', read: (item) => item.stock },
+    { value: 'status', label: 'Trạng thái', read: (item) => item.is_active ? 'Đang kinh doanh' : 'Ngừng kinh doanh' },
+    ...(canViewCost ? [{ value: 'cost', label: 'Giá vốn', read: (item: ExportProduct) => item.cost }] : []),
+    ...lists.map((list) => ({
+      value: 'price:' + list.id,
+      label: 'Giá · ' + list.name,
+      read: (item: ExportProduct) => item.prices?.[list.id],
+    })),
+    ...(exportKind === 'sales' ? [{
+      value: 'quantity_sold',
+      label: 'Số lượng đã bán trong kỳ',
+      read: (item: ExportProduct) => item.quantity_sold,
+    }] : []),
+  ];
+
+  async function exportProducts() {
+    if (exportBusy || selectedExportFields.length === 0) return;
+    setExportBusy(true); setError('');
+    const from = exportKind === 'sales' ? exportFrom : null;
+    const to = exportKind === 'sales' ? exportTo : null;
+    const { data, error: exportError } = await supabase.rpc('export_products', { p_from: from, p_to: to });
+    setExportBusy(false);
+    if (exportError) { setError(exportError.message); toast.error('Không xuất được hàng hóa.'); return; }
+    const exported = (data || []) as ExportProduct[];
+    const fields = exportFields.filter((field) => selectedExportFields.includes(field.value));
+    const cell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+    const content = [
+      fields.map((field) => cell(field.label)).join(','),
+      ...exported.map((item) => fields.map((field) => cell(field.read(item))).join(',')),
+    ].join('\r\n');
+    const blobUrl = URL.createObjectURL(new Blob(['\ufeff' + content], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = 'hang-hoa-' + exportKind + '-' + (from || 'hien-tai') + (to ? '-' + to : '') + '.csv';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    setExportOpen(false);
+    toast.success('Đã xuất ' + exported.length + ' hàng hóa.');
+  }
+
   return <>
-    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div>{canCreate && <button className="btn btn-primary" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div>
+    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={() => { setError(''); setExportKind('inventory'); setSelectedExportFields(['sku', 'name', 'unit', 'stock']); setExportOpen(true); }}><Download size={15} /> Xuất dữ liệu</button>{canCreate && <button className="btn btn-primary" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div></div>
     <div className="toolbar"><label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" style={{ width: '100%' }} placeholder="Tìm theo tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></label><span className="muted" style={{ fontSize: 12 }}>{total} mặt hàng</span></div>
     {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
     <section className="card table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th>Tồn kho</th>{lists.map((list) => <th key={list.id}>{list.name}</th>)}{canViewCost && <th>Giá vốn</th>}<th></th></tr></thead>
-      <tbody>{rows.map((product) => <tr key={product.id}><td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(productCost(product))}</td>}
-        <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => startEdit(product)}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={() => archive(product)}><X size={16} /></button>}</td></tr>)}
+      <tbody>{rows.map((product) => <Fragment key={product.id}>
+        <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
+          <td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(productCost(product))}</td>}
+          <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={(event) => { event.stopPropagation(); startEdit(product); }}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={(event) => { event.stopPropagation(); void archive(product); }}><X size={16} /></button>}</td>
+        </tr>
+        {expandedId === product.id && <tr><td colSpan={5 + lists.length + (canViewCost ? 1 : 0)} style={{ padding: 0 }}>
+          <div className="product-expanded">
+            <div className="stock-tabs" role="tablist" aria-label="Thông tin hàng hóa">
+              <button type="button" className={'stock-tab' + (activeTab === 'history' ? ' active' : '')} role="tab" aria-selected={activeTab === 'history'} onClick={() => setActiveTab('history')}>Nhật ký tồn kho</button>
+              <button type="button" className={'stock-tab' + (activeTab === 'stats' ? ' active' : '')} role="tab" aria-selected={activeTab === 'stats'} onClick={() => { setActiveTab('stats'); void loadSalesStats(product.id, statsFrom || todayLocal(), statsTo || todayLocal()); }}>Thống kê bán</button>
+            </div>
+            {activeTab === 'history' ? <div className="table-wrap"><table style={{ minWidth: 600 }}><thead><tr><th>Thời gian</th><th>Khách / đơn nhập</th><th>Thay đổi</th><th>Tồn sau giao dịch</th><th>Người thực hiện</th></tr></thead><tbody>
+              {movements.map((movement) => <tr key={movement.id}><td>{new Date(movement.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td><td>{movement.counterparty}</td><td>{formatQuantity(Number(movement.quantity_change))} · {movement.reason}</td><td>{movement.stock_after == null ? '—' : formatQuantity(Number(movement.stock_after))}</td><td>{movement.actor_name}</td></tr>)}
+              {!movements.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>{historyBusy ? 'Đang tải nhật ký…' : 'Chưa có giao dịch tồn kho.'}</td></tr>}
+            </tbody></table></div> : <div style={{ display: 'grid', gap: 12 }}>
+              <DateRangeInput start={statsFrom} end={statsTo} ariaLabel="Khoảng thời gian thống kê bán" onChange={changeStatsRange} />
+              <div className="card" style={{ padding: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div><div className="muted" style={{ fontSize: 12 }}>{statsBusy ? 'Đang tính…' : 'Số lượng bán trong kỳ'}</div><b>{salesStats ? formatQuantity(Number(salesStats.quantity)) + ' ' + product.unit : '—'}</b></div>
+                <div><div className="muted" style={{ fontSize: 12 }}>Doanh thu trong kỳ</div><b>{salesStats ? formatVnd(Number(salesStats.revenue)) : '—'}</b></div>
+              </div>
+            </div>}
+          </div>
+        </td></tr>}
+      </Fragment>)}
       {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
-      <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><select className="field" style={{ height: 32 }} value={size} onChange={(e) => updateUrl(1, Number(e.target.value))}><option value={20}>20 / trang</option><option value={50}>50 / trang</option><option value={100}>100 / trang</option></select><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
+      <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số hàng hóa trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => updateUrl(1, Number(value))} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
     </section>
+    {exportOpen && <div className="modal-backdrop"><section className="modal card" role="dialog" aria-modal="true" aria-label="Cấu hình xuất hàng hóa"><div className="modal-title"><h2>Xuất hàng hóa</h2><button className="btn btn-quiet" onClick={() => setExportOpen(false)}><X size={18} /></button></div>
+      <div className="form-label">Loại dữ liệu</div><div style={{ display: 'flex', gap: 8, margin: '7px 0 14px' }}><button type="button" className={'btn ' + (exportKind === 'inventory' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('inventory')}>Tồn kho hiện tại</button><button type="button" className={'btn ' + (exportKind === 'sales' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('sales')}>Số lượng đã bán</button></div>
+      {exportKind === 'sales' && <div style={{ marginBottom: 14 }}><DateRangeInput start={exportFrom} end={exportTo} ariaLabel="Khoảng thời gian xuất số lượng bán" onChange={(from, to) => { setExportFrom(from); setExportTo(to); }} /></div>}
+      <div className="form-label" style={{ marginBottom: 8 }}>Chọn cột xuất</div><div className="permission-grid">
+        {exportFields.map((field) => <label key={field.value} className="permission-option"><input type="checkbox" checked={selectedExportFields.includes(field.value)} onChange={(event) => setSelectedExportFields((current) => event.target.checked ? [...current, field.value] : current.filter((value) => value !== field.value))} />{field.label}</label>)}
+      </div>{error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}
+      <div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setExportOpen(false)}>Hủy</button><button className="btn btn-primary" disabled={exportBusy || selectedExportFields.length === 0 || (exportKind === 'sales' && (!exportFrom || !exportTo))} onClick={() => void exportProducts()}>{exportBusy ? 'Đang xuất…' : 'Tải CSV'}</button></div>
+    </section></div>}
     {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Chỉnh sửa hàng hóa' : 'Thêm hàng hóa'}</h2><button className="btn btn-quiet" onClick={() => { setDraft(null); setError(''); }}><X size={18} /></button></div>
       <form onSubmit={save}><div className="modal-form"><label className="form-label span-2">Tên hàng hóa<input className="field" required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="form-label">Đơn vị tính<input className="field" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="cái, kg, lít…" /></label>

@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Check, CircleDollarSign, Plus, Power, Star } from 'lucide-react';
+import { Check, CircleDollarSign, Plus, Power, Star, Trash2 } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import type { PriceList } from '@/lib/types';
 
@@ -46,6 +47,15 @@ export function PriceListManagement() {
     const { error: updateError } = await supabase.from('price_lists').update({ is_active: !list.is_active }).eq('id', list.id);
     setError(updateError?.message || ''); if (!updateError) await load();
   }
+  async function remove(list: PriceList) {
+    if (busy || list.is_default) return;
+    if (!window.confirm('Xóa bảng giá "' + list.name + '"? Giá liên quan sẽ bị xóa; tên trên hóa đơn cũ vẫn được giữ.')) return;
+    setBusy(true); setError('');
+    const { error: deleteError } = await supabase.rpc('delete_price_list', { p_price_list_id: list.id });
+    setBusy(false);
+    if (deleteError) setError(deleteError.message);
+    else { toast.success('Đã xóa bảng giá ' + list.name + '.'); await load(); }
+  }
   return <>
     <div className="page-heading"><div><h1>Bảng giá</h1><p>Tạo bảng giá riêng cho từng nhóm khách hàng.</p></div></div>
     {error && <div className="alert" style={{ marginBottom: 14 }}>{error}</div>}
@@ -56,6 +66,7 @@ export function PriceListManagement() {
       {!list.is_default && list.is_active && <button className="btn btn-secondary" onClick={() => setDefault(list)}>Chọn mặc định</button>}
       <button className="btn btn-secondary" onClick={() => setRenaming(list)}>Đổi tên</button>
       <button className="btn btn-quiet" title={list.is_active ? 'Ngừng sử dụng' : 'Kích hoạt'} onClick={() => toggle(list)}>{list.is_active ? <Power size={16} /> : <Check size={16} />}</button>
+      <button className="btn btn-quiet" title={list.is_default ? 'Không thể xóa bảng giá mặc định' : 'Xóa bảng giá'} aria-label={'Xóa bảng giá ' + list.name} disabled={busy || list.is_default} onClick={() => void remove(list)}><Trash2 size={16} /></button>
     </section>)}</div>
     <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>Bảng giá mới được khởi tạo với giá sao chép từ bảng mặc định. Hãy cập nhật giá riêng trong trang Hàng hóa.</p>
     {renaming && <div className="modal-backdrop"><form className="modal card" onSubmit={saveName}><div className="modal-title"><h2>Đổi tên bảng giá</h2></div><label className="form-label">Tên bảng giá<input className="field" required autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} /></label><div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setRenaming(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>Lưu</button></div></form></div>}

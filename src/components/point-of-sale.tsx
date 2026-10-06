@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { calculateTotals } from '@/lib/pricing';
 import { CustomerPicker } from '@/components/customer-picker';
+import { AppSelect } from '@/components/app-select';
+import { normalizeSearchText } from '@/lib/search';
 import type { CartLine, PriceList, Product } from '@/lib/types';
 
 type Receipt = { order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
@@ -25,14 +28,28 @@ export function PointOfSale() {
   const [notice, setNotice] = useState('');
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [retryKey, setRetryKey] = useState<string | null>(null);
+  const productSearchRef = useRef<HTMLInputElement>(null);
+  const customerInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    const [productResult, listResult] = await Promise.all([
-      supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)').eq('is_active', true).order('name').limit(500),
+    let productError = '';
+    const loadAllProducts = async () => {
+      const all: Product[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('products')
+          .select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)')
+          .eq('is_active', true).order('name').range(offset, offset + 499);
+        if (error) { productError = error.message; return all; }
+        const batch = (data ?? []) as unknown as Product[];
+        all.push(...batch);
+        if (batch.length < 500) return all;
+      }
+    };
+    const [nextProducts, listResult] = await Promise.all([
+      loadAllProducts(),
       supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'),
     ]);
-    if (productResult.error || listResult.error) { setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.'); return null; }
-    const nextProducts = (productResult.data ?? []) as unknown as Product[];
+    if (productError || listResult.error) { setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.'); return null; }
     const nextLists = (listResult.data ?? []) as PriceList[];
     setProducts(nextProducts); setPriceLists(nextLists);
     setListId((current) => current || nextLists.find((item) => item.is_default)?.id || nextLists[0]?.id || '');
@@ -41,13 +58,14 @@ export function PointOfSale() {
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const filtered = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase('vi');
+    const normalized = normalizeSearchText(query);
     if (!normalized) return [];
-    return products.filter((item) => item.name.toLocaleLowerCase('vi').includes(normalized) || item.sku.toLocaleLowerCase('vi').includes(normalized)).slice(0, 8);
+    return products.filter((item) => normalizeSearchText(item.name).includes(normalized) || normalizeSearchText(item.sku).includes(normalized)).slice(0, 8);
   }, [products, query]);
   const rawSubtotal = cart.reduce((sum, item) => sum + Math.round(item.price * item.quantity), 0);
   const validDiscount = Math.max(0, Math.min(rawSubtotal, Math.round(Number(discount) || 0)));
   const { subtotal, total } = calculateTotals(cart, validDiscount);
+  const totalQuantity = cart.reduce((sum, line) => sum + line.quantity, 0);
 
   function addProduct(product: Product) {
     const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
@@ -97,15 +115,36 @@ export function PointOfSale() {
     const result = data as { order_no: string; total: number };
     setReceipt({ ...expected, order_no: result.order_no, total: Number(result.total) });
     setCart([]); setCustomer(''); setCustomerPhone(''); setCustomerAddress(''); setDiscount(0); setRetryKey(null);
+    toast.success('Thanh toán thành công · ' + result.order_no);
+    window.setTimeout(() => window.print(), 300);
     await load();
   }
+
+  const payRef = useRef(pay);
+  payRef.current = pay;
+  useEffect(() => {
+    function onShortcut(event: KeyboardEvent) {
+      if (event.key === 'F3') {
+        event.preventDefault();
+        productSearchRef.current?.focus();
+      } else if (event.key === 'F4') {
+        event.preventDefault();
+        customerInputRef.current?.focus();
+      } else if (event.key === 'F9') {
+        event.preventDefault();
+        void payRef.current();
+      }
+    }
+    window.addEventListener('keydown', onShortcut, true);
+    return () => window.removeEventListener('keydown', onShortcut, true);
+  }, []);
 
   return <>
     <div className="pos-screen no-print">
       <section className="pos-left">
         <div className="pos-searchbar card">
           <Search size={17} className="muted" />
-          <input className="field" autoFocus placeholder="Nhập tên hoặc mã hàng hóa" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && filtered[0]) addProduct(filtered[0]); if (e.key === 'Escape') setQuery(''); }} />
+          <input ref={productSearchRef} className="field" autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && filtered[0]) addProduct(filtered[0]); if (e.key === 'Escape') setQuery(''); }} />
           {query && <button className="btn btn-quiet" onClick={() => setQuery('')}><X size={16} /></button>}
         </div>
         {query && <div className="card" style={{ padding: 5, display: 'grid', gap: 2 }}>
@@ -126,12 +165,12 @@ export function PointOfSale() {
             <button className="btn btn-quiet" title="Xóa sản phẩm" onClick={() => setQuantity(line.product.id, 0)}><Trash2 size={16} /></button>
           </div>)}
         </div>
-        <div className="card pos-bottom"><span>Đơn hàng bán lẻ</span><span style={{ marginLeft: 'auto' }}>{cart.length} mặt hàng</span></div>
+        <div className="card pos-bottom"><span>Đơn hàng bán lẻ</span><span style={{ marginLeft: 'auto' }}>{cart.length} dòng · {formatQuantity(totalQuantity)} sản phẩm</span></div>
       </section>
       <aside className="pos-panel">
         <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
-        <CustomerPicker value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
-        <label className="form-label">Bảng giá<select className="field" value={listId} onChange={(e) => changeList(e.target.value)}>{priceLists.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? ' · Mặc định' : ''}</option>)}</select></label>
+        <CustomerPicker inputRef={customerInputRef} value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
+        <div className="form-label"><label htmlFor="pos-price-list">Bảng giá</label><AppSelect id="pos-price-list" ariaLabel="Bảng giá" value={listId} isDisabled={!priceLists.length} options={priceLists.map((item) => ({ value: item.id, label: item.name + (item.is_default ? ' · Mặc định' : '') }))} onChange={changeList} /></div>
         {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
         <div className="pos-summary">
           <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
@@ -142,7 +181,7 @@ export function PointOfSale() {
         {notice && <div className="alert" style={{ marginTop: 13 }}>{notice}</div>}
         <div className="pos-actions">
           <button className="btn-print" disabled={!cart.length} onClick={() => window.print()}><Printer size={16} style={{ verticalAlign: 'middle', marginRight: 5 }} /> IN</button>
-          <button className="btn-pay" disabled={!cart.length || busy || !listId} onClick={pay}>{busy ? 'ĐANG LƯU…' : 'THANH TOÁN'}</button>
+          <button className="btn-pay" aria-keyshortcuts="F9" title="Thanh toán và tự in hóa đơn · F9" disabled={!cart.length || busy || !listId} onClick={pay}>{busy ? 'ĐANG LƯU…' : 'THANH TOÁN'}</button>
         </div>
       </aside>
     </div>

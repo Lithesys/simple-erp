@@ -6,7 +6,7 @@ import type { Customer } from '@/lib/customers';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
 
-export function CustomerPicker({ value, onChange, disabled }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean }) {
+export function CustomerPicker({ value, onChange, disabled, inputRef }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null> }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Customer[]>([]);
@@ -28,7 +28,7 @@ export function CustomerPicker({ value, onChange, disabled }: { value: Contact; 
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
   return <div style={{ display: 'grid', gap: 10, marginBottom: 11 }}>
     <div style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <label className="form-label">Tên khách hàng<input className="field" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ" value={value.name} onFocus={() => setOpen(true)} onChange={(event) => { onChange({ name: event.target.value, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
+      <label className="form-label">Tên khách hàng<input ref={inputRef} className="field" role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(event) => { onChange({ name: event.target.value, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
         if (!open || !rows.length) return;
         if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((activeIndex + 1) % rows.length); }
