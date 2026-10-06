@@ -1,0 +1,40 @@
+/pos:
+- Cập nhật hàm tìm kiếm, tìm theo lowercase không có dấu. Ví dụ: tìm "Mèo", bấm "Me" là hiện ra.
+- Phím tắt cho trang này:
+	F3: focus vào ô tìm hàng
+	F4: focus vào ô tìm khách hàng
+	F9: tự thanh toán + in hoá đơn
+- Khi Thanh toán -> Tự động in hoá đơn và toast success
+- Compact lại các Inputfield thành 32px, giảm font chữ tương ứng.
+- Thêm 1 dòng (Tổng số lượng hàng)
+
+/management/price-lists:
+- Thêm nút xoá
+
+/management/orders:
+- Thêm cột tổng tiền trên cùng của bảng
+- Thêm chức năng xoá đơn hàng:
+	- Cập nhật lại số lượng hàng hoá.
+	- Cập nhật lại tổng tiền hàng
+
+/management/products:
+- Khi bấm vào một hàng hoá (một dòng), expand dài ra thông tin bán hàng của hàng hoá (2 tab):
+	- Logs thay đổi: thời gian, người mua, số lượng mua, số lượng còn lại sau đó (và cả nhập hàng)
+	- Thống kê: tổng số lượng hàng bán trong khoảng thời gian. Mặc định trong ngày hiện tại
+- Xuất thông tin của toàn bộ hàng hoá hiện tại (2 loại xuất), Sẽ mở một form để config trước khi xuất. Một grid các field sử dụng checkbox để chọn field nào xuất:
+	- Xuất toàn bộ thông hiện tại
+	- Xuất tổng số lượng hàng bán trong khoảng thời gian. Mặc định trong ngày hiện tại
+	-
+
+/management/purchase (Trang mới - Trang nhập hàng):
+	- Trường: Thời gian, giá nhập, trạng thái (đợi duyệt, đã nhập hàng)
+	- Mỗi đơn nhập hàng có thể nhập nhiều hàng hoá cùng lúc
+	=> Nhập hàng sẽ làm tăng số lượng hàng tồn của các hàng hoá đó (đồng thời ghi vào logs giao dịch của hàng đó)
+
+Bugs:
+- Kiểm tra phần tạo, cập nhật tài khoản người dùng. Kiểm tra lại toàn bộ styling trong dự án với taste-skill.
+
+Cập nhật Tech stack:
+- UI: sử dụng react-select, https://www.daterangepicker.com/. Cập nhật style cho cả menu khi mở select.
+- Toast: react-toastify
+- Handle race-condition khi nhiều người cùng đánh đơn cho 1 món hàng.
