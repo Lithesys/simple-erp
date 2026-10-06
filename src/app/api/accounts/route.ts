@@ -11,6 +11,21 @@ async function authorize(request: NextRequest) {
   return { user };
 }
 
+async function wouldRemoveLastAdmin(admin: ReturnType<typeof createServiceClient>, userId: string, nextRoleId?: string, nextActive = true) {
+  const [{ data: profiles }, { data: roles }] = await Promise.all([
+    admin.from('profiles').select('id,role_id,is_active'),
+    admin.from('roles').select('id,permissions'),
+  ]);
+  const roleMap = new Map((roles || []).map((role) => [role.id, role.permissions as string[]]));
+  const current = profiles?.find((profile) => profile.id === userId);
+  if (!current?.is_active || !roleMap.get(current.role_id)?.includes('accounts.manage')) return false;
+  const futureRole = nextRoleId || current.role_id;
+  const stillAdmin = nextActive && roleMap.get(futureRole)?.includes('accounts.manage');
+  if (stillAdmin) return false;
+  const otherAdmins = profiles?.filter((profile) => profile.id !== userId && profile.is_active && roleMap.get(profile.role_id)?.includes('accounts.manage')) || [];
+  return otherAdmins.length === 0;
+}
+
 export async function GET(request: NextRequest) {
   const guard = await authorize(request); if ('response' in guard) return guard.response;
   const page = Math.max(1, Number(request.nextUrl.searchParams.get('page')) || 1);
@@ -47,6 +62,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json() as { id: string; email?: string; password?: string; display_name?: string; role_id?: string; is_active?: boolean };
     if (!body.id) return NextResponse.json({ error: 'Thiếu mã tài khoản.' }, { status: 400 });
     const admin = createServiceClient();
+    if (body.id === guard.user.id && body.role_id) return NextResponse.json({ error: 'Không thể tự đổi vai trò của tài khoản đang đăng nhập.' }, { status: 400 });
     const userUpdate: { email?: string; password?: string } = {};
     if (body.email) userUpdate.email = body.email;
     if (body.password) { if (body.password.length < 8) return NextResponse.json({ error: 'Mật khẩu phải có ít nhất 8 ký tự.' }, { status: 400 }); userUpdate.password = body.password; }
@@ -56,14 +72,8 @@ export async function PATCH(request: NextRequest) {
     if (body.role_id) profileUpdate.role_id = body.role_id;
     if (body.is_active !== undefined) profileUpdate.is_active = body.is_active;
     if (Object.keys(profileUpdate).length) {
-      if (body.is_active === false) {
-        const { data: current } = await admin.from('profiles').select('id,role_id,roles!inner(permissions)').eq('id', body.id).maybeSingle();
-        const role = current?.roles as unknown as { permissions: string[] } | null;
-        if (role?.permissions.includes('accounts.manage')) {
-          const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('is_active', true).contains('roles.permissions', ['accounts.manage']);
-          if ((count || 0) <= 1) return NextResponse.json({ error: 'Không thể khóa quản trị viên hoạt động cuối cùng.' }, { status: 400 });
-        }
-      }
+      const nextActive = body.is_active ?? true;
+      if (await wouldRemoveLastAdmin(admin, body.id, body.role_id, nextActive)) return NextResponse.json({ error: 'Không thể loại bỏ quản trị viên hoạt động cuối cùng.' }, { status: 400 });
       const { error } = await admin.from('profiles').update(profileUpdate).eq('id', body.id);
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     }
@@ -77,12 +87,7 @@ export async function DELETE(request: NextRequest) {
   if (!id) return NextResponse.json({ error: 'Thiếu mã tài khoản.' }, { status: 400 });
   if (id === guard.user.id) return NextResponse.json({ error: 'Không thể xóa tài khoản đang đăng nhập.' }, { status: 400 });
   const admin = createServiceClient();
-  const { data: profile } = await admin.from('profiles').select('id,roles!inner(permissions)').eq('id', id).maybeSingle();
-  const role = profile?.roles as unknown as { permissions: string[] } | null;
-  if (role?.permissions.includes('accounts.manage')) {
-    const { count } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('is_active', true).contains('roles.permissions', ['accounts.manage']);
-    if ((count || 0) <= 1) return NextResponse.json({ error: 'Không thể xóa quản trị viên hoạt động cuối cùng.' }, { status: 400 });
-  }
+  if (await wouldRemoveLastAdmin(admin, id, undefined, false)) return NextResponse.json({ error: 'Không thể xóa quản trị viên hoạt động cuối cùng.' }, { status: 400 });
   const { error } = await admin.auth.admin.deleteUser(id);
   return error ? NextResponse.json({ error: error.message }, { status: 400 }) : NextResponse.json({ ok: true });
 }

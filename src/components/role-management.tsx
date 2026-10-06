@@ -26,7 +26,7 @@ export function RoleManagement() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { const { data, error: loadError } = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (loadError) setError(loadError.message); else setRoles((data || []) as Role[]); }, [supabase]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!editing) return; setBusy(true); setError('');
     const values = { name: editing.name.trim(), description: editing.description.trim(), permissions: editing.permissions };

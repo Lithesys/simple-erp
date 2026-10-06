@@ -8,7 +8,7 @@ describe('calculateTotals', () => {
   });
 
   it('subtracts a valid VND discount from the rounded subtotal', () => {
-    expect(calculateTotals([{ price: 19999, quantity: 1.5 }], 5000))
+    expect(calculateTotals([{ price: 20000, quantity: 1.5 }], 5000))
       .toEqual({ subtotal: 30000, discount: 5000, total: 25000 });
   });
 

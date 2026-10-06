@@ -54,6 +54,11 @@ create table public.product_costs (
   cost numeric(14,2) not null default 0 check (cost >= 0),
   updated_at timestamptz not null default now()
 );
+create or replace function public.seed_product_cost()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin insert into public.product_costs(product_id, cost) values (new.id, 0); return new; end $$;
+create trigger seed_product_cost_after_product_insert after insert on public.products for each row execute function public.seed_product_cost();
+revoke all on function public.seed_product_cost() from public, anon, authenticated;
 
 create table public.product_prices (
   product_id uuid not null references public.products(id) on delete cascade,
@@ -103,10 +108,35 @@ create table public.inventory_movements (
   created_at timestamptz not null default now()
 );
 
+create or replace function public.record_stock_change()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_order_id uuid; v_reason text;
+begin
+  if new.stock is distinct from old.stock then
+    v_order_id := nullif(current_setting('app.checkout_order_id', true), '')::uuid;
+    v_reason := case when v_order_id is null then 'Điều chỉnh tồn kho' else 'Bán hàng' end;
+    insert into public.inventory_movements(product_id, order_id, quantity_change, reason, actor_id)
+    values (new.id, v_order_id, new.stock - old.stock, v_reason, auth.uid());
+  end if;
+  return new;
+end $$;
+create trigger record_stock_change_after_update after update of stock on public.products for each row execute function public.record_stock_change();
+revoke all on function public.record_stock_change() from public, anon, authenticated;
+
 create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end $$;
 create trigger profiles_touch before update on public.profiles for each row execute function public.touch_updated_at();
 create trigger products_touch before update on public.products for each row execute function public.touch_updated_at();
+
+create or replace function public.protect_product_archive()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.is_active is distinct from new.is_active and not public.user_has_permission('products.archive') then
+    raise exception 'Không có quyền ngừng kinh doanh hàng hóa' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger protect_product_archive_update before update of is_active on public.products for each row execute function public.protect_product_archive();
 
 create or replace function public.protect_profile_role()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -117,6 +147,46 @@ begin
   return new;
 end $$;
 create trigger protect_profile_role before update on public.profiles for each row execute function public.protect_profile_role();
+
+create or replace function public.protect_last_admin_profile()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_old_is_admin boolean; v_new_is_admin boolean; v_remaining integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('lan-duy-linh-last-admin'));
+  select 'accounts.manage' = any(permissions) into v_old_is_admin from public.roles where id = old.role_id;
+  if tg_op = 'DELETE' then v_new_is_admin := false;
+  else select new.is_active and 'accounts.manage' = any(permissions) into v_new_is_admin from public.roles where id = new.role_id;
+  end if;
+  if v_old_is_admin and not coalesce(v_new_is_admin, false) and old.is_active then
+    select count(*) into v_remaining from public.profiles p join public.roles r on r.id=p.role_id
+      where p.id <> old.id and p.is_active and 'accounts.manage' = any(r.permissions);
+    if v_remaining = 0 then raise exception 'Không thể loại bỏ quản trị viên hoạt động cuối cùng' using errcode = '23514'; end if;
+  end if;
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end $$;
+create trigger preserve_last_admin_profile before update or delete on public.profiles for each row execute function public.protect_last_admin_profile();
+revoke all on function public.protect_last_admin_profile() from public, anon, authenticated;
+
+create or replace function public.protect_last_admin_role()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_remaining integer; v_old_is_admin boolean; v_new_is_admin boolean;
+begin
+  perform pg_advisory_xact_lock(hashtext('lan-duy-linh-last-admin'));
+  v_old_is_admin := 'accounts.manage' = any(old.permissions);
+  if tg_op = 'DELETE' then v_new_is_admin := false;
+  else v_new_is_admin := 'accounts.manage' = any(new.permissions);
+  end if;
+  if v_old_is_admin and not coalesce(v_new_is_admin, false) then
+    select count(*) into v_remaining from public.profiles p join public.roles r on r.id=p.role_id
+      where p.is_active and p.role_id <> old.id and 'accounts.manage' = any(r.permissions);
+    if exists(select 1 from public.profiles where role_id=old.id and is_active) and v_remaining = 0 then
+      raise exception 'Không thể loại bỏ vai trò của quản trị viên hoạt động cuối cùng' using errcode = '23514';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end $$;
+create trigger preserve_last_admin_role before update or delete on public.roles for each row execute function public.protect_last_admin_role();
+revoke all on function public.protect_last_admin_role() from public, anon, authenticated;
 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -191,7 +261,7 @@ begin
     if v_quantity <= 0 or v_quantity > 100000000 then raise exception 'Số lượng không hợp lệ'; end if;
     select * into v_product from public.products where id = (v_line ->> 'product_id')::uuid and is_active for update;
     if not found then raise exception 'Sản phẩm không còn hoạt động'; end if;
-    select price into v_price from public.product_prices where product_id = v_product.id and price_list_id = v_list.id;
+    select price into v_price from public.product_prices where product_id = v_product.id and price_list_id = v_list.id for share;
     if not found then raise exception 'Sản phẩm chưa có giá trong bảng giá'; end if;
     if v_line ? 'expected_price' and (v_line ->> 'expected_price')::numeric <> v_price then
       raise exception 'Giá của sản phẩm "%" đã thay đổi', v_product.name using errcode = 'P0001';
@@ -213,13 +283,12 @@ begin
     return jsonb_build_object('order_id', v_existing.id, 'order_no', v_existing.order_no, 'total', v_existing.total);
   end if;
 
+  perform set_config('app.checkout_order_id', v_order.id::text, true);
   for v_line in select value from jsonb_array_elements(v_items) loop
     insert into public.order_items(order_id, product_id, sku, product_name, unit, quantity, unit_price, line_total)
     values(v_order.id, (v_line ->> 'product_id')::uuid, v_line ->> 'sku', v_line ->> 'product_name', v_line ->> 'unit',
       (v_line ->> 'quantity')::numeric, (v_line ->> 'unit_price')::numeric, (v_line ->> 'line_total')::numeric);
     update public.products set stock = stock - (v_line ->> 'quantity')::numeric where id = (v_line ->> 'product_id')::uuid;
-    insert into public.inventory_movements(product_id, order_id, quantity_change, reason, actor_id)
-    values((v_line ->> 'product_id')::uuid, v_order.id, -((v_line ->> 'quantity')::numeric), 'Bán hàng ' || v_order.order_no, v_user);
   end loop;
   return jsonb_build_object('order_id', v_order.id, 'order_no', v_order.order_no, 'total', v_order.total);
 end $$;
@@ -237,6 +306,16 @@ end $$;
 revoke all on function public.set_default_price_list(uuid) from public, anon;
 grant execute on function public.set_default_price_list(uuid) to authenticated;
 
+create or replace function public.archive_product(p_product_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.user_has_permission('products.archive') then raise exception 'Không có quyền ngừng kinh doanh hàng hóa' using errcode = '42501'; end if;
+  update public.products set is_active=false where id=p_product_id;
+  if not found then raise exception 'Không tìm thấy hàng hóa'; end if;
+end $$;
+revoke all on function public.archive_product(uuid) from public, anon;
+grant execute on function public.archive_product(uuid) to authenticated;
+
 alter table public.roles enable row level security;
 alter table public.profiles enable row level security;
 alter table public.price_lists enable row level security;
@@ -251,16 +330,16 @@ create policy "roles view by managers" on public.roles for select to authenticat
 create policy "role managers manage roles" on public.roles for all to authenticated using (public.user_has_permission('roles.manage') and not is_system) with check (public.user_has_permission('roles.manage') and not is_system);
 create policy "own profile or account managers can view" on public.profiles for select to authenticated using (id = (select auth.uid()) or public.user_has_permission('accounts.manage'));
 create policy "own profile can update self name" on public.profiles for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
-create policy "read active price lists" on public.price_lists for select to authenticated using (is_active or public.user_has_permission('price_lists.manage'));
+create policy "read active price lists" on public.price_lists for select to authenticated using ((is_active and (public.user_has_permission('sales.create') or public.user_has_permission('products.read'))) or public.user_has_permission('price_lists.manage'));
 create policy "manage price lists" on public.price_lists for all to authenticated using (public.user_has_permission('price_lists.manage')) with check (public.user_has_permission('price_lists.manage'));
-create policy "read active products" on public.products for select to authenticated using (is_active or public.user_has_permission('products.update'));
+create policy "read active products" on public.products for select to authenticated using ((is_active and (public.user_has_permission('products.read') or public.user_has_permission('sales.create'))) or public.user_has_permission('products.update'));
 create policy "insert products" on public.products for insert to authenticated with check (public.user_has_permission('products.create'));
 create policy "update products" on public.products for update to authenticated using (public.user_has_permission('products.update')) with check (public.user_has_permission('products.update'));
 create policy "read costs with permission" on public.product_costs for select to authenticated using (public.user_has_permission('products.cost.read'));
 create policy "insert costs" on public.product_costs for insert to authenticated with check (public.user_has_permission('products.update'));
 create policy "update costs" on public.product_costs for update to authenticated using (public.user_has_permission('products.update')) with check (public.user_has_permission('products.update'));
-create policy "read active prices" on public.product_prices for select to authenticated using (exists(select 1 from public.price_lists l where l.id=price_list_id and l.is_active) or public.user_has_permission('price_lists.manage'));
-create policy "insert prices" on public.product_prices for insert to authenticated with check (public.user_has_permission('products.update') or public.user_has_permission('price_lists.manage'));
+create policy "read active prices" on public.product_prices for select to authenticated using ((exists(select 1 from public.price_lists l where l.id=price_list_id and l.is_active) and (public.user_has_permission('sales.create') or public.user_has_permission('products.read') or public.user_has_permission('products.update'))) or public.user_has_permission('price_lists.manage'));
+create policy "insert prices" on public.product_prices for insert to authenticated with check (public.user_has_permission('products.create') or public.user_has_permission('products.update') or public.user_has_permission('price_lists.manage'));
 create policy "update prices" on public.product_prices for update to authenticated using (public.user_has_permission('products.update') or public.user_has_permission('price_lists.manage')) with check (public.user_has_permission('products.update') or public.user_has_permission('price_lists.manage'));
 create policy "view own orders or all" on public.orders for select to authenticated using (cashier_id = (select auth.uid()) and public.user_has_permission('orders.read_own') or public.user_has_permission('orders.read_all'));
 create policy "view order items by order permission" on public.order_items for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.cashier_id=(select auth.uid()) and public.user_has_permission('orders.read_own') or public.user_has_permission('orders.read_all'))));

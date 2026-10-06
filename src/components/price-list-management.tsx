@@ -16,7 +16,7 @@ export function PriceListManagement() {
     const { data, error: loadError } = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at');
     if (loadError) setError(loadError.message); else setLists((data || []) as PriceList[]);
   }, [supabase]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function createList(event: React.FormEvent) {
     event.preventDefault(); if (!name.trim()) return; setBusy(true); setError('');
     const { data: created, error: createError } = await supabase.from('price_lists').insert({ name: name.trim() }).select('id').single();
@@ -25,7 +25,8 @@ export function PriceListManagement() {
     if (defaultList) {
       const { data: oldPrices, error: readError } = await supabase.from('product_prices').select('product_id,price').eq('price_list_id', defaultList.id);
       if (!readError && oldPrices?.length) {
-        const { error: copyError } = await supabase.from('product_prices').insert(oldPrices.map((item) => ({ product_id: item.product_id, price_list_id: created.id, price: item.price })));
+        const sourcePrices = oldPrices as unknown as { product_id: string; price: number }[];
+        const { error: copyError } = await supabase.from('product_prices').insert(sourcePrices.map((item) => ({ product_id: item.product_id, price_list_id: created.id, price: item.price })));
         if (copyError) setError('Bảng giá đã tạo nhưng chưa sao chép giá: ' + copyError.message);
       }
     }

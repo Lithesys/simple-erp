@@ -24,7 +24,7 @@ export function AccountManagement() {
     setUsers(body.users); setRoles(body.roles); setPage(nextPage); setSize(nextSize); setHasMore(body.hasMore);
     const url = new URL(window.location.href); url.searchParams.set('page', String(nextPage)); url.searchParams.set('size', String(nextSize)); window.history.replaceState(null, '', url.toString());
   }, [page, size]);
-  useEffect(() => { const params = new URLSearchParams(window.location.search); void load(Math.max(1, Number(params.get('page')) || 1), [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20); }, []);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const visible = users.filter((user) => (user.email || '').toLowerCase().includes(query.toLowerCase()) || (user.profile?.display_name || '').toLowerCase().includes(query.toLowerCase()));
   function start(user?: Account) { setError(''); setDraft(user ? { id: user.id, email: user.email, display_name: user.profile?.display_name || '', password: '', role_id: user.profile?.role_id || roles[0]?.id || '', is_active: user.profile?.is_active ?? true } : { email: '', display_name: '', password: '', role_id: roles[0]?.id || '', is_active: true }); }
   async function save(event: React.FormEvent) {

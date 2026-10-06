@@ -9,7 +9,7 @@ import type { PriceList, Product } from '@/lib/types';
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
 const emptyDraft = (lists: PriceList[]): Draft => ({ name: '', unit: 'cái', stock: '0', cost: '0', prices: Object.fromEntries(lists.map((item) => [item.id, '0'])) });
 
-export function ProductManagement({ canEdit, canViewCost, canArchive }: { canEdit: boolean; canViewCost: boolean; canArchive: boolean }) {
+export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canViewCost: boolean; canArchive: boolean }) {
   const supabase = createClient();
   const [rows, setRows] = useState<Product[]>([]);
   const [lists, setLists] = useState<PriceList[]>([]);
@@ -37,7 +37,7 @@ export function ProductManagement({ canEdit, canViewCost, canArchive }: { canEdi
     if (!listsResult.error) setLists((listsResult.data ?? []) as PriceList[]);
   }, [canViewCost, supabase]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   function updateUrl(nextPage: number, nextSize = size, nextSearch = search) {
     setPage(nextPage); setSize(nextSize); setSearch(nextSearch);
     const params = new URLSearchParams(); if (nextPage > 1) params.set('page', String(nextPage)); if (nextSize !== 20) params.set('size', String(nextSize)); if (nextSearch) params.set('q', nextSearch);
@@ -61,8 +61,10 @@ export function ProductManagement({ canEdit, canViewCost, canArchive }: { canEdi
         const { error: updateError } = await supabase.from('products').update({ name: draft.name.trim(), unit: draft.unit.trim() || 'cái', stock }).eq('id', productId);
         if (updateError) throw updateError;
       } else {
+        if (!canCreate) throw new Error('Tài khoản không có quyền tạo hàng hóa.');
         const { data, error: insertError } = await supabase.from('products').insert({ name: draft.name.trim(), unit: draft.unit.trim() || 'cái', stock }).select('id').single();
         if (insertError) throw insertError; productId = data.id;
+        setDraft({ ...draft, id: productId });
       }
       for (const list of lists) {
         const price = Number(draft.prices[list.id] || 0);
@@ -80,17 +82,17 @@ export function ProductManagement({ canEdit, canViewCost, canArchive }: { canEdi
   }
   async function archive(product: Product) {
     if (!window.confirm('Ngừng kinh doanh "' + product.name + '"? Lịch sử đơn hàng sẽ được giữ nguyên.')) return;
-    const { error: updateError } = await supabase.from('products').update({ is_active: false }).eq('id', product.id);
+    const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id });
     if (updateError) setError(updateError.message); else await load();
   }
 
   return <>
-    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div>{canEdit && <button className="btn btn-primary" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div>
+    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div>{canCreate && <button className="btn btn-primary" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div>
     <div className="toolbar"><label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" style={{ width: '100%' }} placeholder="Tìm theo tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></label><span className="muted" style={{ fontSize: 12 }}>{total} mặt hàng</span></div>
     {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
     <section className="card table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th>Tồn kho</th>{lists.map((list) => <th key={list.id}>{list.name}</th>)}{canViewCost && <th>Giá vốn</th>}<th></th></tr></thead>
       <tbody>{rows.map((product) => <tr key={product.id}><td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(product.product_costs?.[0]?.cost ?? 0)}</td>}
-        <td style={{ whiteSpace: 'nowrap' }}>{canEdit && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => startEdit(product)}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={() => archive(product)}><X size={16} /></button>}</td></tr>)}
+        <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => startEdit(product)}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={() => archive(product)}><X size={16} /></button>}</td></tr>)}
       {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
       <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><select className="field" style={{ height: 32 }} value={size} onChange={(e) => updateUrl(1, Number(e.target.value))}><option value={20}>20 / trang</option><option value={50}>50 / trang</option><option value={100}>100 / trang</option></select><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
     </section>

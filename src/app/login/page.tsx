@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Boxes } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError('');
+    if (!isSupabaseConfigured()) { setBusy(false); setError('Ứng dụng chưa được cấu hình Supabase. Hãy điền các biến NEXT_PUBLIC_SUPABASE_URL và NEXT_PUBLIC_SUPABASE_ANON_KEY.'); return; }
     const { error: authError } = await createClient().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (authError) { setError('Email hoặc mật khẩu chưa chính xác.'); return; }
