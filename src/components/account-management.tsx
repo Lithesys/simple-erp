@@ -1,0 +1,57 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+
+type Role = { id: string; name: string };
+type Account = { id: string; email: string; profile: { display_name: string; is_active: boolean; role_id: string; roles: { id: string; name: string } } | null; last_sign_in_at: string | null };
+type Draft = { id?: string; email: string; display_name: string; password: string; role_id: string; is_active: boolean };
+
+export function AccountManagement() {
+  const [users, setUsers] = useState<Account[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
+  const [hasMore, setHasMore] = useState(false);
+  const [query, setQuery] = useState('');
+  const load = useCallback(async (nextPage = page, nextSize = size) => {
+    const params = new URLSearchParams(); params.set('page', String(nextPage)); params.set('size', String(nextSize));
+    const response = await fetch('/api/accounts?' + params.toString()); const body = await response.json();
+    if (!response.ok) { setError(body.error || 'Không tải được tài khoản.'); return; }
+    setUsers(body.users); setRoles(body.roles); setPage(nextPage); setSize(nextSize); setHasMore(body.hasMore);
+    const url = new URL(window.location.href); url.searchParams.set('page', String(nextPage)); url.searchParams.set('size', String(nextSize)); window.history.replaceState(null, '', url.toString());
+  }, [page, size]);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); void load(Math.max(1, Number(params.get('page')) || 1), [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20); }, []);
+  const visible = users.filter((user) => (user.email || '').toLowerCase().includes(query.toLowerCase()) || (user.profile?.display_name || '').toLowerCase().includes(query.toLowerCase()));
+  function start(user?: Account) { setError(''); setDraft(user ? { id: user.id, email: user.email, display_name: user.profile?.display_name || '', password: '', role_id: user.profile?.role_id || roles[0]?.id || '', is_active: user.profile?.is_active ?? true } : { email: '', display_name: '', password: '', role_id: roles[0]?.id || '', is_active: true }); }
+  async function save(event: React.FormEvent) {
+    event.preventDefault(); if (!draft) return; setBusy(true); setError('');
+    const response = await fetch('/api/accounts', { method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
+    const body = await response.json(); setBusy(false);
+    if (!response.ok) { setError(body.error || 'Không lưu được tài khoản.'); return; }
+    setDraft(null); await load();
+  }
+  async function remove(user: Account) {
+    if (!window.confirm('Xóa tài khoản ' + user.email + '? Lịch sử đơn hàng vẫn được giữ lại.')) return;
+    const response = await fetch('/api/accounts?id=' + encodeURIComponent(user.id), { method: 'DELETE' }); const body = await response.json();
+    if (!response.ok) setError(body.error || 'Không xóa được tài khoản.'); else await load();
+  }
+  return <>
+    <div className="page-heading"><div><h1>Tài khoản</h1><p>Tạo người dùng và gán vai trò truy cập.</p></div><button className="btn btn-primary" onClick={() => start()}><Plus size={16} /> Tạo tài khoản</button></div>
+    {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
+    <div className="toolbar"><div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" placeholder="Tìm email hoặc tên trong trang hiện tại" value={query} onChange={(e) => setQuery(e.target.value)} /></div></div>
+    <section className="card table-wrap"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th></tr></thead><tbody>{visible.map((user) => <tr key={user.id}><td><div style={{ fontWeight: 600 }}>{user.profile?.display_name || 'Chưa đặt tên'}</div><div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{user.email}</div></td><td>{user.profile?.roles?.name || 'Chưa gán vai trò'}</td><td><span className={'badge ' + (user.profile?.is_active ? 'badge-green' : 'badge-amber')}>{user.profile?.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td><td>{user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString('vi-VN') : 'Chưa đăng nhập'}</td><td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => start(user)}><Pencil size={15} /></button><button className="btn btn-quiet" title="Xóa" onClick={() => remove(user)}><Trash2 size={15} /></button></td></tr>)}{visible.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 35 }}>Không có tài khoản phù hợp trong trang này.</td></tr>}</tbody></table>
+      <div className="pagination"><span>Trang {page} · {size} tài khoản/trang</span><div style={{ display: 'flex', gap: 8 }}><select className="field" style={{ height: 32 }} value={size} onChange={(e) => void load(1, Number(e.target.value))}><option value={20}>20 / trang</option><option value={50}>50 / trang</option><option value={100}>100 / trang</option></select><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => void load(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={!hasMore} onClick={() => void load(page + 1)}><ChevronRight size={15} /></button></div></div>
+    </section>
+    {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Cập nhật tài khoản' : 'Tạo tài khoản'}</h2><button className="btn btn-quiet" onClick={() => setDraft(null)}><X size={18} /></button></div><form onSubmit={save}><div className="modal-form">
+      <label className="form-label span-2">Email đăng nhập<input className="field" type="email" required value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></label>
+      <label className="form-label">Tên hiển thị<input className="field" value={draft.display_name} onChange={(e) => setDraft({ ...draft, display_name: e.target.value })} /></label>
+      <label className="form-label">Vai trò<select className="field" required value={draft.role_id} onChange={(e) => setDraft({ ...draft, role_id: e.target.value })}>{roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select></label>
+      <label className="form-label span-2">{draft.id ? 'Mật khẩu mới (để trống để giữ nguyên)' : 'Mật khẩu (ít nhất 8 ký tự)'}<input className="field" type="password" minLength={draft.id ? undefined : 8} required={!draft.id} value={draft.password} onChange={(e) => setDraft({ ...draft, password: e.target.value })} /></label>
+      {draft.id && <label className="permission-option span-2"><input type="checkbox" checked={draft.is_active} onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })} />Tài khoản đang hoạt động</label>}
+    </div>{error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu tài khoản'}</button></div></form></section></div>}
+  </>;
+}

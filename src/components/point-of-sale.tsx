@@ -1,0 +1,165 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { formatQuantity, formatVnd } from '@/lib/format';
+import { calculateTotals } from '@/lib/pricing';
+import type { CartLine, PriceList, Product } from '@/lib/types';
+
+type Receipt = { order_no: string; customer_name: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
+
+export function PointOfSale() {
+  const supabase = createClient();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [priceLists, setPriceLists] = useState<PriceList[]>([]);
+  const [listId, setListId] = useState('');
+  const [query, setQuery] = useState('');
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [customer, setCustomer] = useState('');
+  const [discount, setDiscount] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [retryKey, setRetryKey] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [productResult, listResult] = await Promise.all([
+      supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)').eq('is_active', true).order('name').limit(500),
+      supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'),
+    ]);
+    if (productResult.error || listResult.error) { setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.'); return null; }
+    const nextProducts = (productResult.data ?? []) as unknown as Product[];
+    const nextLists = (listResult.data ?? []) as PriceList[];
+    setProducts(nextProducts); setPriceLists(nextLists);
+    setListId((current) => current || nextLists.find((item) => item.is_default)?.id || nextLists[0]?.id || '');
+    return nextProducts;
+  }, [supabase]);
+
+  useEffect(() => { void load(); }, [load]);
+  const filtered = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase('vi');
+    if (!normalized) return [];
+    return products.filter((item) => item.name.toLocaleLowerCase('vi').includes(normalized) || item.sku.toLocaleLowerCase('vi').includes(normalized)).slice(0, 8);
+  }, [products, query]);
+  const rawSubtotal = cart.reduce((sum, item) => sum + Math.round(item.price * item.quantity), 0);
+  const validDiscount = Math.max(0, Math.min(rawSubtotal, Math.round(Number(discount) || 0)));
+  const { subtotal, total } = calculateTotals(cart, validDiscount);
+
+  function addProduct(product: Product) {
+    const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
+    if (price === undefined) { setNotice('"' + product.name + '" chưa được thiết lập giá trong bảng giá đã chọn.'); return; }
+    setCart((current) => {
+      const present = current.find((line) => line.product.id === product.id);
+      return present ? current.map((line) => line.product.id === product.id ? { ...line, quantity: Math.round((line.quantity + 1) * 1000) / 1000 } : line)
+        : [...current, { product, quantity: 1, price }];
+    });
+    setQuery(''); setNotice(''); setRetryKey(null);
+  }
+  function setQuantity(id: string, quantity: number) {
+    const next = Math.round(quantity * 1000) / 1000;
+    setCart((current) => next <= 0 ? current.filter((line) => line.product.id !== id) : current.map((line) => line.product.id === id ? { ...line, quantity: next } : line));
+    setRetryKey(null);
+  }
+  function changeList(id: string) {
+    setListId(id);
+    setCart((current) => current.map((line) => ({ ...line, price: line.product.product_prices?.find((item) => item.price_list_id === id)?.price ?? 0 })));
+    setRetryKey(null);
+  }
+  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: new Date().toLocaleString('vi-VN'), items: cart };
+
+  async function pay() {
+    if (cart.length === 0 || busy) return;
+    if (Number(discount) < 0 || Number(discount) > subtotal) { setNotice('Giảm giá phải từ 0 đến tổng tiền hàng.'); return; }
+    if (cart.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 100000000)) { setNotice('Số lượng không hợp lệ.'); return; }
+    setBusy(true); setNotice('');
+    const attemptKey = retryKey || crypto.randomUUID(); setRetryKey(attemptKey);
+    const expected: Receipt = { ...draft, order_no: '', created_at: new Date().toLocaleString('vi-VN') };
+    const { data, error } = await supabase.rpc('checkout_order', {
+      p_idempotency_key: attemptKey, p_price_list_id: listId, p_customer_name: customer,
+      p_discount: validDiscount,
+      p_lines: cart.map((line) => ({ product_id: line.product.id, quantity: line.quantity, expected_price: line.price })),
+    });
+    setBusy(false);
+    if (error) {
+      const stale = /giá.*thay đổi/i.test(error.message);
+      setNotice(stale ? error.message + '. Giá đã được tải mới; vui lòng kiểm tra lại rồi thanh toán.' : error.message.replace(/^Error: /, ''));
+      if (stale) {
+        setRetryKey(null);
+        const fresh = await load();
+        if (fresh) setCart((current) => current.map((line) => { const product = fresh.find((item) => item.id === line.product.id); return product ? { ...line, product, price: product.product_prices?.find((item) => item.price_list_id === listId)?.price ?? 0 } : line; }));
+      }
+      return;
+    }
+    const result = data as { order_no: string; total: number };
+    setReceipt({ ...expected, order_no: result.order_no, total: Number(result.total) });
+    setCart([]); setCustomer(''); setDiscount(0); setRetryKey(null);
+    await load();
+  }
+
+  return <>
+    <div className="pos-screen no-print">
+      <section className="pos-left">
+        <div className="pos-searchbar card">
+          <Search size={17} className="muted" />
+          <input className="field" autoFocus placeholder="Nhập tên hoặc mã hàng hóa" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && filtered[0]) addProduct(filtered[0]); if (e.key === 'Escape') setQuery(''); }} />
+          {query && <button className="btn btn-quiet" onClick={() => setQuery('')}><X size={16} /></button>}
+        </div>
+        {query && <div className="card" style={{ padding: 5, display: 'grid', gap: 2 }}>
+          {filtered.length === 0 ? <div className="muted" style={{ padding: 12, fontSize: 13 }}>Không tìm thấy hàng phù hợp.</div> : filtered.map((product) => {
+            const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
+            return <button key={product.id} className="btn btn-quiet" style={{ display: 'flex', justifyContent: 'space-between', minHeight: 44, textAlign: 'left' }} onClick={() => addProduct(product)}>
+              <span><b>{product.name}</b><span className="muted" style={{ marginLeft: 9 }}>{product.sku}</span></span><span>{price === undefined ? 'Chưa có giá' : formatVnd(price)}</span>
+            </button>;
+          })}
+        </div>}
+        <div className="pos-lines">
+          {cart.length === 0 ? <div className="muted" style={{ textAlign: 'center', paddingTop: 72 }}>Tìm hàng hóa để bắt đầu đơn hàng</div> : cart.map((line, index) => <div className="card pos-line" key={line.product.id}>
+            <span className="muted">{index + 1}</span>
+            <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.product.name}</div><div className="muted" style={{ fontSize: 11, marginTop: 5 }}>{line.product.sku} · Tồn {formatQuantity(line.product.stock)} {line.product.unit}</div></div>
+            <span className="line-price" style={{ textAlign: 'right' }}>{formatVnd(line.price)}</span>
+            <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => setQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><input className="field" aria-label="Số lượng" type="number" step="0.001" min="0.001" value={line.quantity} onChange={(e) => setQuantity(line.product.id, Number(e.target.value))} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => setQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
+            <b className="line-subtotal" style={{ textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</b>
+            <button className="btn btn-quiet" title="Xóa sản phẩm" onClick={() => setQuantity(line.product.id, 0)}><Trash2 size={16} /></button>
+          </div>)}
+        </div>
+        <div className="card pos-bottom"><span>Đơn hàng bán lẻ</span><span style={{ marginLeft: 'auto' }}>{cart.length} mặt hàng</span></div>
+      </section>
+      <aside className="pos-panel">
+        <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
+        <label className="form-label" style={{ marginBottom: 11 }}>Tên khách hàng<input className="field" placeholder="Khách lẻ" value={customer} onChange={(e) => { setCustomer(e.target.value); setRetryKey(null); }} /></label>
+        <label className="form-label">Bảng giá<select className="field" value={listId} onChange={(e) => changeList(e.target.value)}>{priceLists.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? ' · Mặc định' : ''}</option>)}</select></label>
+        {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
+        <div className="pos-summary">
+          <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
+          <div className="summary-row"><label htmlFor="discount">Giảm giá (VNĐ)</label><input id="discount" className="field" style={{ width: 150, textAlign: 'right' }} type="number" min="0" max={subtotal} step="1000" value={discount} onChange={(e) => { setDiscount(Number(e.target.value)); setRetryKey(null); }} /></div>
+          <div className="summary-row" style={{ fontWeight: 700 }}><span>Khách cần trả</span><strong className="summary-total">{formatVnd(total)}</strong></div>
+        </div>
+        {cart.some((line) => line.quantity > line.product.stock) && <div className="notice" style={{ marginTop: 13 }}>Có sản phẩm vượt tồn kho. Đơn vẫn có thể thanh toán và tồn sẽ âm.</div>}
+        {notice && <div className="alert" style={{ marginTop: 13 }}>{notice}</div>}
+        <div className="pos-actions">
+          <button className="btn-print" disabled={!cart.length} onClick={() => window.print()}><Printer size={16} style={{ verticalAlign: 'middle', marginRight: 5 }} /> IN</button>
+          <button className="btn-pay" disabled={!cart.length || busy || !listId} onClick={pay}>{busy ? 'ĐANG LƯU…' : 'THANH TOÁN'}</button>
+        </div>
+      </aside>
+    </div>
+
+    <ReceiptPrint receipt={receipt || draft} />
+    {receipt && <div className="modal-backdrop no-print"><div className="modal card" style={{ width: 390, textAlign: 'center' }}>
+      <div className="badge badge-green" style={{ margin: '2px auto 14px' }}>Đã thanh toán</div>
+      <h2 style={{ margin: '0 0 5px' }}>Đơn hàng {receipt.order_no}</h2><p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>Tổng tiền {formatVnd(receipt.total)}</p>
+      <div className="form-actions" style={{ justifyContent: 'center' }}><button className="btn btn-secondary" onClick={() => setReceipt(null)}>Đóng</button><button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> In hóa đơn</button></div>
+    </div></div>}
+  </>;
+}
+
+function ReceiptPrint({ receipt }: { receipt: Receipt }) {
+  return <article className="print-only" style={{ fontFamily: 'Arial, sans-serif', color: '#111', fontSize: 11 }}>
+    <div style={{ textAlign: 'center', borderBottom: '1px dashed #555', paddingBottom: 9, marginBottom: 8 }}><b style={{ fontSize: 15 }}>LAN DUY LINH</b><div>HÓA ĐƠN BÁN HÀNG</div><div>{receipt.created_at}</div></div>
+    <div>Mã đơn: {receipt.order_no}</div><div>Khách hàng: {receipt.customer_name}</div><div>Bảng giá: {receipt.price_list_name}</div>
+    <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}><thead><tr><th style={{ padding: '4px 1px' }}>Hàng hóa</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>SL</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Giá</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Tiền</th></tr></thead>
+      <tbody>{receipt.items.map((line) => <tr key={line.product.id}><td style={{ padding: '5px 1px' }}>{line.product.name}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatQuantity(line.quantity)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</td></tr>)}</tbody></table>
+    <div style={{ borderTop: '1px dashed #555', paddingTop: 7, marginTop: 7 }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tổng tiền hàng</span><b>{formatVnd(receipt.subtotal)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Giảm giá</span><b>{formatVnd(receipt.discount)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 6 }}><b>THANH TOÁN</b><b>{formatVnd(receipt.total)}</b></div></div>
+    <div style={{ textAlign: 'center', marginTop: 15 }}>Xin cảm ơn quý khách!</div>
+  </article>;
+}

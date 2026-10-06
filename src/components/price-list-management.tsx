@@ -1,0 +1,62 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Check, CircleDollarSign, Plus, Power, Star } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import type { PriceList } from '@/lib/types';
+
+export function PriceListManagement() {
+  const supabase = createClient();
+  const [lists, setLists] = useState<PriceList[]>([]);
+  const [name, setName] = useState('');
+  const [renaming, setRenaming] = useState<PriceList | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data, error: loadError } = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at');
+    if (loadError) setError(loadError.message); else setLists((data || []) as PriceList[]);
+  }, [supabase]);
+  useEffect(() => { void load(); }, [load]);
+  async function createList(event: React.FormEvent) {
+    event.preventDefault(); if (!name.trim()) return; setBusy(true); setError('');
+    const { data: created, error: createError } = await supabase.from('price_lists').insert({ name: name.trim() }).select('id').single();
+    if (createError) { setError(createError.message); setBusy(false); return; }
+    const defaultList = lists.find((list) => list.is_default);
+    if (defaultList) {
+      const { data: oldPrices, error: readError } = await supabase.from('product_prices').select('product_id,price').eq('price_list_id', defaultList.id);
+      if (!readError && oldPrices?.length) {
+        const { error: copyError } = await supabase.from('product_prices').insert(oldPrices.map((item) => ({ product_id: item.product_id, price_list_id: created.id, price: item.price })));
+        if (copyError) setError('Bảng giá đã tạo nhưng chưa sao chép giá: ' + copyError.message);
+      }
+    }
+    setName(''); setBusy(false); await load();
+  }
+  async function saveName(event: React.FormEvent) {
+    event.preventDefault(); if (!renaming) return; setBusy(true);
+    const { error: updateError } = await supabase.from('price_lists').update({ name: renaming.name.trim() }).eq('id', renaming.id);
+    setError(updateError?.message || ''); setBusy(false); if (!updateError) { setRenaming(null); await load(); }
+  }
+  async function setDefault(list: PriceList) {
+    const { error: updateError } = await supabase.rpc('set_default_price_list', { p_price_list_id: list.id });
+    setError(updateError?.message || ''); if (!updateError) await load();
+  }
+  async function toggle(list: PriceList) {
+    if (list.is_default && list.is_active) { setError('Hãy chọn bảng giá mặc định khác trước khi ngừng bảng này.'); return; }
+    const { error: updateError } = await supabase.from('price_lists').update({ is_active: !list.is_active }).eq('id', list.id);
+    setError(updateError?.message || ''); if (!updateError) await load();
+  }
+  return <>
+    <div className="page-heading"><div><h1>Bảng giá</h1><p>Tạo bảng giá riêng cho từng nhóm khách hàng.</p></div></div>
+    {error && <div className="alert" style={{ marginBottom: 14 }}>{error}</div>}
+    <form className="card" onSubmit={createList} style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 15 }}><CircleDollarSign size={19} className="muted" /><input className="field" style={{ flex: 1 }} required placeholder="Tên bảng giá mới" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-primary" disabled={busy}><Plus size={15} /> Tạo bảng giá</button></form>
+    <div style={{ display: 'grid', gap: 10 }}>{lists.map((list) => <section key={list.id} className="card" style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 13 }}>
+      <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: list.is_default ? '#eaf2f8' : '#f3f5f6', color: 'var(--blue)' }}><CircleDollarSign size={18} /></div>
+      <div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{list.name} {list.is_default && <span className="badge" style={{ marginLeft: 6 }}><Star size={11} fill="currentColor" /> Mặc định</span>}</div><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{list.is_active ? 'Đang sử dụng' : 'Đã ngừng sử dụng'}</div></div>
+      {!list.is_default && list.is_active && <button className="btn btn-secondary" onClick={() => setDefault(list)}>Chọn mặc định</button>}
+      <button className="btn btn-secondary" onClick={() => setRenaming(list)}>Đổi tên</button>
+      <button className="btn btn-quiet" title={list.is_active ? 'Ngừng sử dụng' : 'Kích hoạt'} onClick={() => toggle(list)}>{list.is_active ? <Power size={16} /> : <Check size={16} />}</button>
+    </section>)}</div>
+    <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>Bảng giá mới được khởi tạo với giá sao chép từ bảng mặc định. Hãy cập nhật giá riêng trong trang Hàng hóa.</p>
+    {renaming && <div className="modal-backdrop"><form className="modal card" onSubmit={saveName}><div className="modal-title"><h2>Đổi tên bảng giá</h2></div><label className="form-label">Tên bảng giá<input className="field" required autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} /></label><div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setRenaming(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>Lưu</button></div></form></div>}
+  </>;
+}
