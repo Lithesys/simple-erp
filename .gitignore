@@ -43,3 +43,6 @@ next-env.d.ts
 
 # temporary scaffold workspace
 /scaffold-app/
+
+# Browser verification may contain customer data.
+/.playwright-mcp/

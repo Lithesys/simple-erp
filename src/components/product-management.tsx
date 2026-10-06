@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
+import { productCost } from '@/lib/products';
 import type { PriceList, Product } from '@/lib/types';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
@@ -47,7 +48,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   function startEdit(product?: Product) {
     if (!product) { setDraft(emptyDraft(lists)); return; }
     const prices = Object.fromEntries(lists.map((list) => [list.id, String(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)]));
-    setDraft({ id: product.id, name: product.name, unit: product.unit, stock: String(product.stock), cost: String(product.product_costs?.[0]?.cost ?? 0), prices });
+    setDraft({ id: product.id, name: product.name, unit: product.unit, stock: String(product.stock), cost: String(productCost(product)), prices });
   }
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!draft) return;
@@ -91,7 +92,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     <div className="toolbar"><label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" style={{ width: '100%' }} placeholder="Tìm theo tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></label><span className="muted" style={{ fontSize: 12 }}>{total} mặt hàng</span></div>
     {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
     <section className="card table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th>Tồn kho</th>{lists.map((list) => <th key={list.id}>{list.name}</th>)}{canViewCost && <th>Giá vốn</th>}<th></th></tr></thead>
-      <tbody>{rows.map((product) => <tr key={product.id}><td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(product.product_costs?.[0]?.cost ?? 0)}</td>}
+      <tbody>{rows.map((product) => <tr key={product.id}><td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(productCost(product))}</td>}
         <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => startEdit(product)}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={() => archive(product)}><X size={16} /></button>}</td></tr>)}
       {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
       <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><select className="field" style={{ height: 32 }} value={size} onChange={(e) => updateUrl(1, Number(e.target.value))}><option value={20}>20 / trang</option><option value={50}>50 / trang</option><option value={100}>100 / trang</option></select><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>

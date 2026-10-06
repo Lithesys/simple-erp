@@ -21,7 +21,7 @@ export default function LoginPage() {
     router.replace('/pos'); router.refresh();
   }
   return <main className="auth-page"><section className="card auth-card">
-    <div className="brand" style={{ color: 'var(--navy)', marginBottom: 28 }}><span className="brand-mark" style={{ color: 'white', background: 'var(--blue)' }}><Boxes size={18} /></span><span>LAN DUY LINH</span></div>
+    <div className="brand" style={{ color: 'var(--primary)', marginBottom: 28 }}><span className="brand-mark" style={{ color: 'var(--surface)', background: 'var(--primary)' }}><Boxes size={18} /></span><span>LAN DUY LINH</span></div>
     <h1>Đăng nhập</h1><p className="muted" style={{ margin: 0, fontSize: 13 }}>Đăng nhập để bắt đầu phiên bán hàng.</p>
     <form className="auth-form" onSubmit={submit}>
       <label className="form-label">Email<input className="field" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>

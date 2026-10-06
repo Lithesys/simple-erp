@@ -1,0 +1,76 @@
+/* Single source of truth. See docs/design-system.md before adding tokens. */
+:root {
+  color-scheme: light;
+  --font-family: var(--font-roboto), "Roboto", Helvetica, Arial, sans-serif;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --line-height: 1.4;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-bold: 700;
+
+  --primary: #0070f4;
+  --secondary: #677484;
+  --text-primary: #15171a;
+  --text-secondary: #525d6a;
+  --text-icon: #292e35;
+  --surface: #ffffff;
+  --surface-subtle: #f7f8f9;
+  --background: #f0f1f3;
+  --background-end: #e8eaed;
+
+  /* Project extensions, not measured KiotViet states. */
+  --primary-hover: #005dc9;
+  --secondary-hover: #525d6a;
+  --primary-subtle: #eaf2ff;
+  --border: #dbe1e7;
+  --border-subtle: #eef0f3;
+  --danger: #b64141;
+  --danger-subtle: #fff5f4;
+  --danger-border: #f2d5d2;
+  --success: #318252;
+  --success-subtle: #eaf6ef;
+  --warning: #85581e;
+  --warning-subtle: #fff4dd;
+  --surface-overlay: #ffffff24;
+  --overlay: #10192366;
+  --focus-ring: #0070f426;
+  --print-text: #111111;
+  --print-border: #555555;
+  --opacity-disabled: 0.5;
+
+  --radius-input: 5px;
+  --radius-button: 8px;
+  --radius-lg: 10px;
+  --radius-panel-subtle: 12px;
+  --radius-round: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --shadow-card: 0 4px 10px rgb(0 0 0 / 8%);
+  --shadow-search: 0 0 4px rgb(0 0 0 / 25%);
+  --shadow-focus: 0 0 0 3px var(--focus-ring);
+}
+
+/* Tailwind utilities share the same semantic palette as plain CSS. */
+@theme inline {
+  --font-sans: var(--font-family);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-icon: var(--text-icon);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-background: var(--background);
+  --color-background-end: var(--background-end);
+  --color-border: var(--border);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+}

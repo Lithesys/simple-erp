@@ -1,0 +1,46 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import type { Customer } from '@/lib/customers';
+
+type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
+
+export function CustomerPicker({ value, onChange, disabled }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean }) {
+  const supabase = createClient();
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<Customer[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [status, setStatus] = useState('');
+  const [selected, setSelected] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setStatus('Đang tìm…');
+      const { data, error } = await supabase.rpc('search_customers', { p_query: value.name, p_offset: 0, p_limit: 8 });
+      if (!active) return;
+      setRows(error ? [] : data?.rows ?? []); setActiveIndex(0);
+      setStatus(error ? 'Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin.' : data?.rows?.length ? '' : 'Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.');
+    }, 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [open, value.name, supabase]);
+  function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
+  return <div style={{ display: 'grid', gap: 10, marginBottom: 11 }}>
+    <div style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+      <label className="form-label">Tên khách hàng<input className="field" role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ" value={value.name} onFocus={() => setOpen(true)} onChange={(event) => { onChange({ name: event.target.value, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
+        if (event.key === 'Escape') setOpen(false);
+        if (!open || !rows.length) return;
+        if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((activeIndex + 1) % rows.length); }
+        if (event.key === 'ArrowUp') { event.preventDefault(); setActiveIndex((activeIndex + rows.length - 1) % rows.length); }
+        if (event.key === 'Enter') { event.preventDefault(); choose(rows[activeIndex]); }
+      }} /></label>
+      {open && <div className="card" id="customer-suggestions" role="listbox" aria-label="Gợi ý khách hàng" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 25, maxHeight: 280, overflowY: 'auto', padding: 4 }}>
+        {rows.map((customer, index) => <button type="button" role="option" aria-selected={activeIndex === index} id={`customer-option-${index}`} key={customer.id} className="btn btn-quiet" style={{ width: '100%', display: 'block', textAlign: 'left', whiteSpace: 'normal', background: activeIndex === index ? 'var(--primary-subtle)' : undefined }} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(customer)}><b>{customer.name}</b><div className="muted" style={{ fontSize: 11 }}>{customer.phone || 'Chưa có số điện thoại'}{customer.address && ` · ${customer.address}`}</div></button>)}
+        {status && <div role="status" className="muted" style={{ padding: 10, fontSize: 12 }}>{status}</div>}
+      </div>}
+    </div>
+    <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
+    <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
+  </div>;
+}

@@ -1,5 +1,12 @@
 import type { Metadata } from 'next';
+import { Roboto } from 'next/font/google';
 import './globals.css';
+
+const roboto = Roboto({
+  subsets: ['latin', 'vietnamese'],
+  variable: '--font-roboto',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Lan Duy Linh · Bán hàng',
@@ -7,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="vi"><body>{children}</body></html>;
+  return <html lang="vi" className={roboto.variable}><body>{children}</body></html>;
 }

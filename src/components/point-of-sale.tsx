@@ -5,9 +5,10 @@ import { Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { calculateTotals } from '@/lib/pricing';
+import { CustomerPicker } from '@/components/customer-picker';
 import type { CartLine, PriceList, Product } from '@/lib/types';
 
-type Receipt = { order_no: string; customer_name: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
+type Receipt = { order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
 
 export function PointOfSale() {
   const supabase = createClient();
@@ -17,6 +18,8 @@ export function PointOfSale() {
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
   const [discount, setDiscount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -66,7 +69,7 @@ export function PointOfSale() {
     setCart((current) => current.map((line) => ({ ...line, price: line.product.product_prices?.find((item) => item.price_list_id === id)?.price ?? 0 })));
     setRetryKey(null);
   }
-  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: new Date().toLocaleString('vi-VN'), items: cart };
+  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', customer_phone: customerPhone.trim(), customer_address: customerAddress.trim(), price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: new Date().toLocaleString('vi-VN'), items: cart };
 
   async function pay() {
     if (cart.length === 0 || busy) return;
@@ -77,7 +80,7 @@ export function PointOfSale() {
     const expected: Receipt = { ...draft, order_no: '', created_at: new Date().toLocaleString('vi-VN') };
     const { data, error } = await supabase.rpc('checkout_order', {
       p_idempotency_key: attemptKey, p_price_list_id: listId, p_customer_name: customer,
-      p_discount: validDiscount,
+      p_discount: validDiscount, p_customer_phone: customerPhone, p_customer_address: customerAddress,
       p_lines: cart.map((line) => ({ product_id: line.product.id, quantity: line.quantity, expected_price: line.price })),
     });
     setBusy(false);
@@ -93,7 +96,7 @@ export function PointOfSale() {
     }
     const result = data as { order_no: string; total: number };
     setReceipt({ ...expected, order_no: result.order_no, total: Number(result.total) });
-    setCart([]); setCustomer(''); setDiscount(0); setRetryKey(null);
+    setCart([]); setCustomer(''); setCustomerPhone(''); setCustomerAddress(''); setDiscount(0); setRetryKey(null);
     await load();
   }
 
@@ -127,7 +130,7 @@ export function PointOfSale() {
       </section>
       <aside className="pos-panel">
         <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
-        <label className="form-label" style={{ marginBottom: 11 }}>Tên khách hàng<input className="field" placeholder="Khách lẻ" value={customer} onChange={(e) => { setCustomer(e.target.value); setRetryKey(null); }} /></label>
+        <CustomerPicker value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
         <label className="form-label">Bảng giá<select className="field" value={listId} onChange={(e) => changeList(e.target.value)}>{priceLists.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? ' · Mặc định' : ''}</option>)}</select></label>
         {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
         <div className="pos-summary">
@@ -154,12 +157,12 @@ export function PointOfSale() {
 }
 
 function ReceiptPrint({ receipt }: { receipt: Receipt }) {
-  return <article className="print-only" style={{ fontFamily: 'Arial, sans-serif', color: '#111', fontSize: 11 }}>
-    <div style={{ textAlign: 'center', borderBottom: '1px dashed #555', paddingBottom: 9, marginBottom: 8 }}><b style={{ fontSize: 15 }}>LAN DUY LINH</b><div>HÓA ĐƠN BÁN HÀNG</div><div>{receipt.created_at}</div></div>
-    <div>Mã đơn: {receipt.order_no}</div><div>Khách hàng: {receipt.customer_name}</div><div>Bảng giá: {receipt.price_list_name}</div>
+  return <article className="print-only" style={{ fontFamily: 'var(--font-family)', color: 'var(--print-text)', fontSize: 11 }}>
+    <div style={{ textAlign: 'center', borderBottom: '1px dashed var(--print-border)', paddingBottom: 9, marginBottom: 8 }}><b style={{ fontSize: 15 }}>LAN DUY LINH</b><div>HÓA ĐƠN BÁN HÀNG</div><div>{receipt.created_at}</div></div>
+    <div>Mã đơn: {receipt.order_no}</div><div>Khách hàng: {receipt.customer_name}</div><div>Số điện thoại: {receipt.customer_phone || '—'}</div><div>Địa chỉ: {receipt.customer_address || '—'}</div><div>Bảng giá: {receipt.price_list_name}</div>
     <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}><thead><tr><th style={{ padding: '4px 1px' }}>Hàng hóa</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>SL</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Giá</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Tiền</th></tr></thead>
       <tbody>{receipt.items.map((line) => <tr key={line.product.id}><td style={{ padding: '5px 1px' }}>{line.product.name}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatQuantity(line.quantity)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</td></tr>)}</tbody></table>
-    <div style={{ borderTop: '1px dashed #555', paddingTop: 7, marginTop: 7 }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tổng tiền hàng</span><b>{formatVnd(receipt.subtotal)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Giảm giá</span><b>{formatVnd(receipt.discount)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 6 }}><b>THANH TOÁN</b><b>{formatVnd(receipt.total)}</b></div></div>
+    <div style={{ borderTop: '1px dashed var(--print-border)', paddingTop: 7, marginTop: 7 }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tổng tiền hàng</span><b>{formatVnd(receipt.subtotal)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Giảm giá</span><b>{formatVnd(receipt.discount)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 6 }}><b>THANH TOÁN</b><b>{formatVnd(receipt.total)}</b></div></div>
     <div style={{ textAlign: 'center', marginTop: 15 }}>Xin cảm ơn quý khách!</div>
   </article>;
 }

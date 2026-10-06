@@ -51,7 +51,7 @@ export function PriceListManagement() {
     {error && <div className="alert" style={{ marginBottom: 14 }}>{error}</div>}
     <form className="card" onSubmit={createList} style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 15 }}><CircleDollarSign size={19} className="muted" /><input className="field" style={{ flex: 1 }} required placeholder="Tên bảng giá mới" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-primary" disabled={busy}><Plus size={15} /> Tạo bảng giá</button></form>
     <div style={{ display: 'grid', gap: 10 }}>{lists.map((list) => <section key={list.id} className="card" style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 13 }}>
-      <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: list.is_default ? '#eaf2f8' : '#f3f5f6', color: 'var(--blue)' }}><CircleDollarSign size={18} /></div>
+      <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: list.is_default ? 'var(--primary-subtle)' : 'var(--surface-subtle)', color: 'var(--primary)' }}><CircleDollarSign size={18} /></div>
       <div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{list.name} {list.is_default && <span className="badge" style={{ marginLeft: 6 }}><Star size={11} fill="currentColor" /> Mặc định</span>}</div><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{list.is_active ? 'Đang sử dụng' : 'Đã ngừng sử dụng'}</div></div>
       {!list.is_default && list.is_active && <button className="btn btn-secondary" onClick={() => setDefault(list)}>Chọn mặc định</button>}
       <button className="btn btn-secondary" onClick={() => setRenaming(list)}>Đổi tên</button>
