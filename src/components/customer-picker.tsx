@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { SearchInputField } from '@/components/search-input-field';
 import type { Customer } from '@/lib/customers';
+import { useDebounce } from '@/lib/debounce';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
 
@@ -14,18 +15,19 @@ export function CustomerPicker({ value, onChange, disabled, inputRef }: { value:
   const [activeIndex, setActiveIndex] = useState(0);
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState(false);
+  const debouncedName = useDebounce(value.name);
   useEffect(() => {
     if (!open) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       setStatus('Đang tìm…');
-      const { data, error } = await supabase.rpc('search_customers', { p_query: value.name, p_offset: 0, p_limit: 8 });
+      const { data, error } = await supabase.rpc('search_customers', { p_query: debouncedName, p_offset: 0, p_limit: 8 });
       if (!active) return;
       setRows(error ? [] : data?.rows ?? []); setActiveIndex(0);
       setStatus(error ? 'Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin.' : data?.rows?.length ? '' : 'Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.');
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [open, value.name, supabase]);
+  }, [open, debouncedName, supabase]);
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
   return <div style={{ display: 'grid', gap: 10, marginBottom: 11 }}>
     <div style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>

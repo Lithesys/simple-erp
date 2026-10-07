@@ -8,11 +8,17 @@ import { DataTable } from '@/components/data-table';
 import { SearchInputField } from '@/components/search-input-field';
 import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
+import { useRef } from 'react';
+import { useDebounce } from '@/lib/debounce';
 
 export function CustomerManagement({ canManage }: { canManage: boolean }) {
   const supabase = createClient();
   const [rows, setRows] = useState<Customer[]>([]);
   const [query, setQuery] = usePreference('customers.search', '');
+  const debouncedQuery = useDebounce(query);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -24,7 +30,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoading(true);
-      const result = await supabase.rpc('search_customers', { p_query: query, p_offset: page * 20, p_limit: 20 });
+      const result = await supabase.rpc('search_customers', { p_query: debouncedQuery, p_offset: page * 20, p_limit: 20 });
       if (!active) return;
       setLoading(false);
       if (result.error) { setError(result.error.message); setRows([]); return; }
@@ -32,7 +38,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
       if (page > 0 && !result.data?.rows?.length) setPage(page - 1);
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [supabase, query, page, revision]);
+  }, [supabase, debouncedQuery, page, revision]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!editing || busy) return;
@@ -48,11 +54,14 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
     finally { setBusy(false); }
   }
   async function remove(customer: Customer) {
-    if (busy || !window.confirm(`Xóa khách hàng "${customer.name}"? Thông tin trên hóa đơn cũ vẫn được giữ nguyên.`)) return;
+    if (busy) return;
+    confirmAction.current = async () => {
     setBusy(true); setError('');
     const result = await supabase.from('customers').delete().eq('id', customer.id).select('id').single();
     setBusy(false);
     if (result.error) setError(result.error.message); else setRevision((value) => value + 1);
+    };
+    setConfirmRequest({ title: 'Xóa khách hàng?', message: `Xóa "${customer.name}"? Thông tin trên hóa đơn cũ vẫn được giữ nguyên.`, confirmLabel: 'Xóa khách hàng' });
   }
   return <>
     <div className="page-heading"><div><h1>Khách hàng</h1><p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p></div>{canManage && <button className="btn btn-primary" onClick={() => { setError(''); setEditing({ id: '', name: '', phone: '', address: '' }); }}><Plus size={16} /> Thêm khách hàng</button>}</div>
@@ -64,6 +73,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
       { key: 'address', label: 'Địa chỉ', value: (row) => row.address, render: (row) => <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{row.address || '—'}</span> },
       ...(canManage ? [{ key: 'actions', label: 'Thao tác', hideable: false, render: (row: Customer) => <><button className="btn btn-quiet" aria-label={`Sửa ${row.name}`} onClick={() => { setError(''); setEditing(row); }}><Pencil size={16} /></button><button className="btn btn-quiet" disabled={busy} aria-label={`Xóa ${row.name}`} onClick={() => remove(row)}><Trash2 size={16} /></button></> }] : []),
     ]} /><div className="pagination"><span>Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}</span><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</button><button className="btn btn-secondary" disabled={(page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>Sau</button></div></div></section>}</div></div>
+    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
     {editing && <div className="modal-backdrop"><form className="modal card" role="dialog" aria-modal="true" aria-label={editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'} onSubmit={save}><h2>{editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'}</h2><div style={{ display: 'grid', gap: 13 }}>
       <label className="form-label">Tên khách hàng<input className="field" autoFocus required maxLength={300} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
       <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></label>

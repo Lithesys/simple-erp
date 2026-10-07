@@ -224,11 +224,8 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     const admin = createServiceClient();
-    if (body.id === guard.user.id && body.role_id)
-      return NextResponse.json(
-        { error: "Không thể tự đổi vai trò của tài khoản đang đăng nhập." },
-        { status: 400 },
-      );
+    if (body.id === guard.user.id && body.role_id && body.role_id !== (await createServiceClient().from('profiles').select('role_id').eq('id', body.id).single()).data?.role_id)
+      return NextResponse.json({ error: "Không thể tự đổi vai trò của tài khoản đang đăng nhập." }, { status: 400 });
     if (
       (body.email !== undefined &&
         (!body.email.trim() ||

@@ -15,6 +15,8 @@ import { FaSort, FaTable } from 'react-icons/fa6';
 import { formatDateTime } from '@/lib/date';
 import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { useDebounce } from '@/lib/debounce';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
 type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
@@ -30,6 +32,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search);
   const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'out-of-stock'>('all');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -54,14 +57,18 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [loading, setLoading] = useState(true);
   const [hiddenColumns, setHiddenColumns] = usePreference<string[]>('products.hiddenColumns', []);
   const [columnMenuOpen, setColumnMenuOpen] = useState(false);
-  const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+  const [sort, setSort] = usePreference<{ key: string; direction: 'asc' | 'desc' } | null>('products.sort', null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmAction = useRef<(() => Promise<void>) | null>(null);
+  const priceWriteQueues = useRef(new Map<string, Promise<unknown>>());
+  const [savingCells, setSavingCells] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, Number(params.get('page')) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20;
-    const initialSearch = params.get('q') || '';
+    const initialSearch = search;
     const initialStockFilter = (['all', 'in-stock', 'out-of-stock'].includes(params.get('stock') || '') ? params.get('stock') : 'all') as 'all' | 'in-stock' | 'out-of-stock';
     setPage(initialPage); setSize(initialSize); setSearch(initialSearch); setStockFilter(initialStockFilter);
     let productsQuery = supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)' + (canViewCost ? ',product_costs(cost)' : ''), { count: 'exact' })
@@ -79,6 +86,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   }, [canViewCost, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); const current = params.get('q') || ''; if (!loading && debouncedSearch !== current) updateUrl(1, size, debouncedSearch, stockFilter); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
   function updateUrl(nextPage: number, nextSize = size, nextSearch = search, nextStockFilter = stockFilter) {
     setPage(nextPage); setSize(nextSize); setSearch(nextSearch); setStockFilter(nextStockFilter);
     const params = new URLSearchParams(); if (nextPage > 1) params.set('page', String(nextPage)); if (nextSize !== 20) params.set('size', String(nextSize)); if (nextSearch) params.set('q', nextSearch); if (nextStockFilter !== 'all') params.set('stock', nextStockFilter);
@@ -122,9 +130,43 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     setBusy(false);
   }
   async function archive(product: Product) {
-    if (!window.confirm('Ngừng kinh doanh "' + product.name + '"? Lịch sử đơn hàng sẽ được giữ nguyên.')) return;
-    const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id });
-    if (updateError) setError(updateError.message); else await load();
+    confirmAction.current = async () => { const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id }); if (updateError) setError(updateError.message); else await load(); };
+    setConfirmRequest({ title: 'Ngừng kinh doanh hàng hóa?', message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`, confirmLabel: 'Ngừng kinh doanh' });
+  }
+
+  async function savePriceCell(product: Product, key: string, priceListId: string | null, oldValue: number, input: HTMLInputElement) {
+    const next = Number(input.value.replace(/,/g, '').trim());
+    if (!Number.isFinite(next) || next < 0) { input.value = formatVnd(oldValue).replace(/[^\d]/g, ''); setError('Giá phải là số không âm.'); return; }
+    if (next === oldValue) return;
+    setSavingCells((current) => current.includes(key) ? current : [...current, key]); setError('');
+    const queueKey = `${product.id}:${priceListId || 'cost'}`;
+    const previous = priceWriteQueues.current.get(queueKey) || Promise.resolve();
+    const write = previous.catch(() => undefined).then(async () => {
+      if (priceListId) {
+        const { error: writeError } = await supabase.from('product_prices').upsert({ product_id: product.id, price_list_id: priceListId, price: next }, { onConflict: 'product_id,price_list_id' });
+        if (writeError) throw writeError;
+      } else {
+        const { error: writeError } = await supabase.from('product_costs').upsert({ product_id: product.id, cost: next }, { onConflict: 'product_id' });
+        if (writeError) throw writeError;
+      }
+      return next;
+    });
+    priceWriteQueues.current.set(queueKey, write);
+    try {
+      await write;
+      setRows((current) => current.map((row) => row.id !== product.id ? row : priceListId
+        ? { ...row, product_prices: [...(row.product_prices || []).filter((entry) => entry.price_list_id !== priceListId), { price_list_id: priceListId, price: next }] }
+        : { ...row, product_costs: { cost: next } }));
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không lưu được giá.'); }
+    finally { if (priceWriteQueues.current.get(queueKey) === write) priceWriteQueues.current.delete(queueKey); setSavingCells((current) => current.filter((value) => value !== key)); }
+  }
+
+  function inlineMoneyCell(product: Product, listId: string | null, value: number) {
+    const key = `${product.id}:${listId || 'cost'}`;
+    return <input className="field inline-money-cell" aria-label={listId ? `Giá ${lists.find((list) => list.id === listId)?.name || ''} của ${product.name}` : `Giá vốn của ${product.name}`} defaultValue={String(value)} disabled={!canUpdate || (listId === null && !canViewCost)} title={savingCells.includes(key) ? 'Đang lưu…' : undefined}
+      onFocus={(event) => event.currentTarget.select()}
+      onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const inputs = [...document.querySelectorAll<HTMLInputElement>('.inline-money-cell:not(:disabled)')]; const index = inputs.indexOf(event.currentTarget); void savePriceCell(product, key, listId, value, event.currentTarget).then(() => inputs[index + 1]?.focus()); } }}
+      onBlur={(event) => { void savePriceCell(product, key, listId, value, event.currentTarget); }} />;
   }
 
   async function toggleExpanded(product: Product) {
@@ -250,7 +292,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     {loading ? <LoadingSkeleton rows={8} /> : <section className="card table-wrap"><div className="data-table-tools"><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}><button className="table-sort" onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button></th>)}<th></th></tr></thead>
       <tbody>{visibleProducts.map((product) => <Fragment key={product.id}>
         <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
-          {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td>{formatVnd(productCost(product))}</td>}
+          {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id} className="money-cell">{inlineMoneyCell(product, list.id, Number(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0))}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td className="money-cell">{inlineMoneyCell(product, null, Number(productCost(product)))}</td>}
           <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={(event) => { event.stopPropagation(); startEdit(product); }}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={(event) => { event.stopPropagation(); void archive(product); }}><X size={16} /></button>}</td>
         </tr>
         {expandedId === product.id && <tr><td colSpan={visibleColumns.length + 1} style={{ padding: 0 }}>
@@ -275,6 +317,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
       <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số hàng hóa trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => updateUrl(1, Number(value))} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
     </section>}
+    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
     {exportOpen && <div className="modal-backdrop"><section className="modal card" role="dialog" aria-modal="true" aria-label="Cấu hình xuất hàng hóa"><div className="modal-title"><h2>Xuất hàng hóa</h2><button className="btn btn-quiet" onClick={() => setExportOpen(false)}><X size={18} /></button></div>
       <div className="form-label">Loại dữ liệu</div><div style={{ display: 'flex', gap: 8, margin: '7px 0 14px' }}><button type="button" className={'btn ' + (exportKind === 'inventory' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('inventory')}>Tồn kho hiện tại</button><button type="button" className={'btn ' + (exportKind === 'sales' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('sales')}>Số lượng đã bán</button></div>
       {exportKind === 'sales' && <div style={{ marginBottom: 14 }}><DateRangeInput start={exportFrom} end={exportTo} ariaLabel="Khoảng thời gian xuất số lượng bán" onChange={(from, to) => { setExportFrom(from); setExportTo(to); }} /></div>}

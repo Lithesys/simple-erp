@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, CircleDollarSign, Plus, Power, Star, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import type { PriceList } from '@/lib/types';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 
 export function PriceListManagement() {
   const supabase = createClient();
@@ -15,6 +16,8 @@ export function PriceListManagement() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     const { data, error: loadError } = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at');
@@ -53,12 +56,14 @@ export function PriceListManagement() {
   }
   async function remove(list: PriceList) {
     if (busy || list.is_default) return;
-    if (!window.confirm('Xóa bảng giá "' + list.name + '"? Giá liên quan sẽ bị xóa; tên trên hóa đơn cũ vẫn được giữ.')) return;
+    confirmAction.current = async () => {
     setBusy(true); setError('');
     const { error: deleteError } = await supabase.rpc('delete_price_list', { p_price_list_id: list.id });
     setBusy(false);
     if (deleteError) setError(deleteError.message);
     else { toast.success('Đã xóa bảng giá ' + list.name + '.'); await load(); }
+    };
+    setConfirmRequest({ title: 'Xóa bảng giá?', message: `Xóa "${list.name}"? Giá liên quan sẽ bị xóa; tên trên hóa đơn cũ vẫn được giữ.`, confirmLabel: 'Xóa bảng giá' });
   }
   return <>
     <div className="page-heading"><div><h1>Bảng giá</h1><p>Tạo bảng giá riêng cho từng nhóm khách hàng.</p></div></div>
@@ -73,6 +78,7 @@ export function PriceListManagement() {
       <button className="btn btn-quiet" title={list.is_default ? 'Không thể xóa bảng giá mặc định' : 'Xóa bảng giá'} aria-label={'Xóa bảng giá ' + list.name} disabled={busy || list.is_default} onClick={() => void remove(list)}><Trash2 size={16} /></button>
     </section>)}</div>}
     <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>Bảng giá mới được khởi tạo với giá sao chép từ bảng mặc định. Hãy cập nhật giá riêng trong trang Hàng hóa.</p>
+    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
     {renaming && <div className="modal-backdrop"><form className="modal card" onSubmit={saveName}><div className="modal-title"><h2>Đổi tên bảng giá</h2></div><label className="form-label">Tên bảng giá<input className="field" required autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} /></label><div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setRenaming(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>Lưu</button></div></form></div>}
   </>;
 }

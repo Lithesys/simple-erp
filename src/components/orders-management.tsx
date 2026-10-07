@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, Pencil, Printer, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
@@ -13,6 +13,8 @@ import { NumberInputField } from '@/components/number-input-field';
 import { formatDateTime } from '@/lib/date';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
+import { useDebounce } from '@/lib/debounce';
 
 type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string };
 type Line = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_price: number; line_total: number };
@@ -22,12 +24,15 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]); const [total, setTotal] = useState(0); const [page, setPage] = useState(1); const [size, setSize] = useState(20);
   const [query, setQuery] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [selected, setSelected] = useState<Order | null>(null); const [items, setItems] = useState<Line[]>([]); const [error, setError] = useState('');
+  const debouncedQuery = useDebounce(query);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
   const [summary, setSummary] = useState({ count: 0, subtotal: 0, total: 0 }); const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false); const [savingEdit, setSavingEdit] = useState(false);
   const [editCustomer, setEditCustomer] = useState({ name: '', phone: '', address: '' }); const [editDiscount, setEditDiscount] = useState('0');
-  const load = useCallback(async (nextPage = page, nextSize = size, nextQuery = query, nextFrom = from, nextTo = to) => {
+  const load = useCallback(async (nextPage = page, nextSize = size, nextQuery = debouncedQuery, nextFrom = from, nextTo = to) => {
     setLoading(true);
     const urlPage = Math.max(1, nextPage); const urlSize = nextSize; const urlQuery = nextQuery; const urlFrom = nextFrom; const urlTo = nextTo;
     const lower = (urlPage - 1) * urlSize; let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id', { count: 'exact' }).eq('status', 'completed').order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
@@ -50,10 +55,10 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
       } });
       setSummary(summaryData);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được đơn hàng.'); }
-    setPage(urlPage); setSize(urlSize); setQuery(urlQuery); setFrom(urlFrom); setTo(urlTo);
+    setPage(urlPage); setSize(urlSize); if (urlQuery !== query) setQuery(urlQuery); setFrom(urlFrom); setTo(urlTo);
     setLoading(false);
     const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlQuery) next.set('q', urlQuery); if (urlFrom) next.set('from', urlFrom); if (urlTo) next.set('to', urlTo); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
-  }, [canReadAll, from, page, query, queryClient, size, supabase, to, userId]);
+  }, [canReadAll, debouncedQuery, from, page, queryClient, size, supabase, to, userId]);
   useEffect(() => { const params = new URLSearchParams(window.location.search); const parsedSize = Number(params.get('size')); const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20,50,100].includes(parsedSize) ? parsedSize : 20, params.get('q') || '', params.get('from') || '', params.get('to') || ''); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const open = useCallback(async (order: Order) => { setItems([]); setOriginalItems([]); setSelected(null); setEditing(false); const { data, error: itemError } = await supabase.from('order_items').select('id,sku,product_name,unit,quantity,unit_price,line_total').eq('order_id', order.id); if (itemError) setError(itemError.message); else { const lines = (data || []) as Line[]; setItems(lines); setOriginalItems(lines); setSelected(order); setEditCustomer({ name: order.customer_name, phone: order.customer_phone || '', address: order.customer_address || '' }); setEditDiscount(String(order.discount)); } }, [supabase]);
   async function saveOrderEdit() {
@@ -72,9 +77,10 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
   }
   async function deleteOrder() {
     if (!selected || !canDelete || deleting) return;
-    if (!window.confirm('Xóa đơn hàng ' + selected.order_no + '? Số lượng hàng sẽ được hoàn lại kho.')) return;
+    const target = selected;
+    confirmAction.current = async () => {
     setDeleting(true); setError('');
-    const removedOrder = selected;
+    const removedOrder = target;
     const { error: deleteError } = await supabase.rpc('delete_order', { p_order_id: removedOrder.id });
     setDeleting(false);
     if (deleteError) { setError(deleteError.message); toast.error('Không xóa được đơn hàng.'); return; }
@@ -83,8 +89,10 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
     await queryClient.invalidateQueries({ queryKey: ['orders-summary'] });
     await load(rows.length === 1 && page > 1 ? page - 1 : page, size, query, from, to);
+    };
+    setConfirmRequest({ title: 'Xóa đơn hàng?', message: `Xóa ${target.order_no}? Số lượng hàng sẽ được hoàn lại kho.`, confirmLabel: 'Xóa đơn' });
   }
-  function change(next: Partial<{ page: number; size: number; query: string; from: string; to: string }>) { const newPage = next.page ?? (next.query !== undefined || next.from !== undefined || next.to !== undefined ? 1 : page); const newSize = next.size ?? size; const newQuery = next.query ?? query; const newFrom = next.from ?? from; const newTo = next.to ?? to; void load(newPage,newSize,newQuery,newFrom,newTo); }
+  function change(next: Partial<{ page: number; size: number; query: string; from: string; to: string }>) { const newPage = next.page ?? (next.query !== undefined || next.from !== undefined || next.to !== undefined ? 1 : page); const newSize = next.size ?? size; const newQuery = next.query ?? query; const newFrom = next.from ?? from; const newTo = next.to ?? to; if (next.query !== undefined) { setQuery(newQuery); setPage(newPage); return; } void load(newPage,newSize,debouncedQuery,newFrom,newTo); }
   useEffect(() => {
     if (!selected || editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -119,6 +127,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
       {error && editing && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}
       <div className="form-actions">{editing ? <><button className="btn btn-secondary" onClick={() => { setEditing(false); setItems(originalItems); setEditCustomer({ name: selected.customer_name, phone: selected.customer_phone || '', address: selected.customer_address || '' }); setEditDiscount(String(selected.discount)); }}>Hủy sửa</button><button className="btn btn-primary" disabled={savingEdit} onClick={() => void saveOrderEdit()}>{savingEdit ? 'Đang lưu…' : 'Lưu đơn hàng'}</button></> : <>{canDelete && <button className="btn btn-danger" disabled={deleting} onClick={() => void deleteOrder()}>{deleting ? 'Đang xóa…' : 'Xóa đơn hàng'}</button>}<button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> In</button></>}</div>
     </section></div>}
+    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
     {selected && <article className="print-only" style={{ fontFamily: 'var(--font-family)', color: 'var(--print-text)', fontSize: 11 }}>
       <div style={{ textAlign: 'center', borderBottom: '1px dashed var(--print-border)', paddingBottom: 9, marginBottom: 8 }}><b style={{ fontSize: 15 }}>LAN DUY LINH</b><div>HÓA ĐƠN BÁN HÀNG</div><div>{formatDateTime(selected.created_at)}</div></div>
       <div>Mã đơn: {selected.order_no}</div><div>Khách hàng: {selected.customer_name}</div><div>Số điện thoại: {selected.customer_phone || '—'}</div><div style={{ overflowWrap: 'anywhere' }}>Địa chỉ: {selected.customer_address || '—'}</div><div>Bảng giá: {selected.price_list_name}</div>

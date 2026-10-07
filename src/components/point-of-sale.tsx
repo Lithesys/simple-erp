@@ -12,6 +12,7 @@ import { NumberInputField } from '@/components/number-input-field';
 import { formatDateTime } from '@/lib/date';
 import { AppSelect } from '@/components/app-select';
 import { normalizeSearchText } from '@/lib/search';
+import { useDebounce } from '@/lib/debounce';
 import type { CartLine, PriceList, Product } from '@/lib/types';
 
 type Receipt = { order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
@@ -22,6 +23,7 @@ export function PointOfSale() {
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
   const [listId, setListId] = useState('');
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -62,10 +64,10 @@ export function PointOfSale() {
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const filtered = useMemo(() => {
-    const normalized = normalizeSearchText(query);
+    const normalized = normalizeSearchText(debouncedQuery);
     if (!normalized) return [];
     return products.filter((item) => normalizeSearchText(item.name).includes(normalized) || normalizeSearchText(item.sku).includes(normalized)).slice(0, 8);
-  }, [products, query]);
+  }, [products, debouncedQuery]);
   const rawSubtotal = cart.reduce((sum, item) => sum + Math.round(item.price * item.quantity), 0);
   const validDiscount = Math.max(0, Math.min(rawSubtotal, Math.round(Number(discount) || 0)));
   const { subtotal, total } = calculateTotals(cart, validDiscount);
@@ -125,7 +127,9 @@ export function PointOfSale() {
   }
 
   const payRef = useRef(pay);
-  payRef.current = pay;
+  useEffect(() => {
+    payRef.current = pay;
+  }, [pay]);
   useEffect(() => {
     function onShortcut(event: KeyboardEvent) {
       if (event.key === 'F3') {
@@ -150,7 +154,7 @@ export function PointOfSale() {
           <SearchInputField ref={productSearchRef} autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(value) => { setQuery(value); setActiveProductIndex(0); }} onClear={() => { setQuery(''); setActiveProductIndex(0); }} onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index + 1) % filtered.length); }
             if (e.key === 'ArrowUp' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index - 1 + filtered.length) % filtered.length); }
-            if (e.key === 'Enter' && filtered[activeProductIndex]) { e.preventDefault(); addProduct(filtered[activeProductIndex]); }
+            if (e.key === 'Enter' && debouncedQuery === query && filtered[activeProductIndex]) { e.preventDefault(); addProduct(filtered[activeProductIndex]); }
             if (e.key === 'Escape') setQuery('');
           }} />
         </div>
@@ -162,14 +166,14 @@ export function PointOfSale() {
             </button>;
           })}
         </div>}
-        <div className="pos-lines">
-          {cart.length === 0 ? <div className="muted" style={{ textAlign: 'center', paddingTop: 72 }}>Tìm hàng hóa để bắt đầu đơn hàng</div> : cart.map((line, index) => <div className="card pos-line" key={line.product.id}>
+        <div className="pos-lines" onDragOver={(event) => event.preventDefault()}>
+          {cart.length === 0 ? <div className="muted" style={{ textAlign: 'center', paddingTop: 72 }}>Tìm hàng hóa để bắt đầu đơn hàng</div> : cart.map((line, index) => <div className="card pos-line" key={line.product.id} draggable onDragStart={(event) => { event.dataTransfer.setData('text/pos-product-id', line.product.id); event.dataTransfer.effectAllowed = 'move'; }} onDrop={(event) => { event.preventDefault(); const source = event.dataTransfer.getData('text/pos-product-id'); if (!source || source === line.product.id) return; setCart((current) => { const next = [...current]; const from = next.findIndex((item) => item.product.id === source); const to = next.findIndex((item) => item.product.id === line.product.id); if (from < 0 || to < 0) return current; const [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; }); }}>
             <span className="muted">{index + 1}</span>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.product.name}</div><div className="muted" style={{ fontSize: 11, marginTop: 5 }}>{line.product.sku} · Tồn {formatQuantity(line.product.stock)} {line.product.unit}</div></div>
             <span className="line-price" style={{ textAlign: 'right' }}>{formatVnd(line.price)}</span>
-            <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => setQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><NumberInputField className="field" ariaLabel="Số lượng" step={0.001} min={0.001} value={line.quantity} onChange={(value) => setQuantity(line.product.id, Number(value))} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => setQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
+            <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => setQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><NumberInputField className="field" ariaLabel={'Số lượng ' + line.product.name} step={0.001} min={0.001} value={line.quantity} onChange={(value) => setQuantity(line.product.id, Number(value))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const inputs = [...document.querySelectorAll<HTMLInputElement>('.pos-line .qty-control input')]; inputs[index + 1]?.focus(); } }} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => setQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
             <b className="line-subtotal" style={{ textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</b>
-            <button className="btn btn-quiet" title="Xóa sản phẩm" onClick={() => setQuantity(line.product.id, 0)}><Trash2 size={16} /></button>
+            <button className="btn btn-danger pos-remove" title="Xóa sản phẩm" aria-label={'Xóa ' + line.product.name} onClick={() => setQuantity(line.product.id, 0)}><Trash2 size={18} /></button>
           </div>)}
         </div>
         <div className="card pos-bottom"><span>Đơn hàng bán lẻ</span><span style={{ marginLeft: 'auto' }}>{cart.length} dòng · {formatQuantity(totalQuantity)} sản phẩm</span></div>

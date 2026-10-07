@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pencil, Plus, Shield, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 
 type Role = { id: string; name: string; description: string; permissions: string[]; is_system: boolean };
 const permissionCategories = [
@@ -35,6 +36,8 @@ export function RoleManagement() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(async () => { setLoading(true); const { data, error: loadError } = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (loadError) setError(loadError.message); else setRoles((data || []) as Role[]); setLoading(false); }, [supabase]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function save(event: React.FormEvent) {
@@ -45,15 +48,18 @@ export function RoleManagement() {
   }
   async function remove(role: Role) {
     if (role.is_system) return;
-    if (!window.confirm('Xóa vai trò "' + role.name + '"? Tài khoản đang sử dụng vai trò này phải được chuyển sang vai trò khác trước.')) return;
+    confirmAction.current = async () => {
     const { error: deleteError } = await supabase.from('roles').delete().eq('id', role.id);
     if (deleteError) setError(deleteError.message); else await load();
+    };
+    setConfirmRequest({ title: 'Xóa vai trò?', message: `Xóa "${role.name}"? Hãy chuyển tài khoản sang vai trò khác trước.`, confirmLabel: 'Xóa vai trò' });
   }
   return <>
     <div className="page-heading"><div><h1>Vai trò & quyền</h1><p>Gán quyền theo nhóm chức năng cho tài khoản.</p></div><button className="btn btn-primary" onClick={() => setEditing({ id: '', name: '', description: '', permissions: [], is_system: false })}><Plus size={16} /> Tạo vai trò</button></div>
     {error && <div className="alert" style={{ marginBottom: 13 }}>{error}</div>}
     {loading ? <LoadingSkeleton rows={5} /> : <div style={{ display: 'grid', gap: 10 }}>{roles.map((role) => <section className="card" key={role.id} style={{ padding: 18, display: 'flex', gap: 13 }}><div className="brand-mark" style={{ color: 'var(--primary)', background: 'var(--primary-subtle)', flexShrink: 0 }}><Shield size={17} /></div><div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{role.name}{role.is_system && <span className="badge" style={{ marginLeft: 8 }}>Hệ thống</span>}</div><p className="muted" style={{ fontSize: 12, margin: '5px 0 9px' }}>{role.description || 'Chưa có mô tả'}</p><div className="muted" style={{ fontSize: 11 }}>{role.is_system && role.name === 'Admin' ? 'Toàn quyền quản trị' : role.permissions.map((key) => permissionGroups.find((item) => item.permission === key)?.label || key).join(' · ') || 'Chưa được cấp quyền'}</div></div>
       <button className="btn btn-quiet" title="Chỉnh sửa quyền" disabled={role.is_system} onClick={() => setEditing(role)}><Pencil size={16} /></button><button className="btn btn-quiet" title="Xóa vai trò" disabled={role.is_system} onClick={() => remove(role)}><Trash2 size={16} /></button></section>)}</div>}
+    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
     {editing && <div className="modal-backdrop"><form className="modal card" onSubmit={save}><div className="modal-title"><h2>{editing.id ? 'Sửa vai trò' : 'Tạo vai trò'}</h2><button type="button" className="btn btn-quiet" onClick={() => setEditing(null)}><X size={18} /></button></div>
       <div className="modal-form"><label className="form-label">Tên vai trò<input className="field" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label><label className="form-label">Mô tả<input className="field" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label><div className="span-2"><div className="form-label" style={{ marginBottom: 9 }}>Quyền theo nhóm chức năng</div><div className="permission-categories">{permissionCategories.map((group) => <fieldset className="permission-category" key={group.category}><legend>{group.category}</legend>{group.permissions.map((item) => <label className="permission-option" key={item.permission}><input type="checkbox" checked={editing.permissions.includes(item.permission)} onChange={(e) => setEditing({ ...editing, permissions: e.target.checked ? [...editing.permissions, item.permission] : editing.permissions.filter((value) => value !== item.permission) })} />{item.label}</label>)}</fieldset>)}</div></div></div>
       {error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu vai trò'}</button></div>

@@ -9,11 +9,12 @@ type Props = {
   style?: React.CSSProperties;
   ariaLabel?: string;
   id?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
 };
 
 const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3, useGrouping: true });
 
-export function NumberInputField({ value, onChange, min = 0, step = 1, className = 'field', style, ariaLabel, id }: Props) {
+export function NumberInputField({ value, onChange, min = 0, step = 1, className = 'field', style, ariaLabel, id, onKeyDown }: Props) {
   const rawValue = String(value);
   const display = rawValue === '' || rawValue === '-' || rawValue.endsWith('.')
     ? rawValue
@@ -26,5 +27,5 @@ export function NumberInputField({ value, onChange, min = 0, step = 1, className
       const parsed = Number(raw);
       if (!Number.isFinite(parsed)) return;
       onChange(String(Math.max(min, parsed)));
-    }} onBlur={() => { if (value === '' || value === '-') onChange(String(min)); }} step={step} />;
+    }} onKeyDown={onKeyDown} onBlur={() => { if (value === '' || value === '-') onChange(String(min)); }} step={step} />;
 }

@@ -32,7 +32,7 @@ tr:last-child td { border-bottom:0; }
 .field { height:32px; border:1px solid var(--border); border-radius:var(--radius-input); background:var(--surface); padding:0 9px; outline:none; color:var(--text-primary); font-size:12px; }
 .field:focus { border-color:var(--primary); box-shadow:var(--shadow-focus); }
 textarea.field { height:auto; min-height:90px; padding-top:10px; }
-.btn { min-height:38px; border-radius:var(--radius-button); padding:8px 20px; border:1px solid transparent; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); font-weight:var(--weight-medium); font-size:var(--font-size-base); }
+.btn { min-height:38px; border-radius:var(--radius-button); padding:8px 20px; border:1px solid transparent; display:flex; align-items:center; justify-content:center; gap:var(--space-2); font-weight:var(--weight-medium); font-size:var(--font-size-base); }
 .btn-primary { background:var(--primary); color:var(--surface); }
 .btn-secondary { background:var(--secondary); color:var(--surface); }
 .btn-danger { color:var(--danger); background:var(--danger-subtle); border-color:var(--danger-border); }
@@ -64,7 +64,7 @@ textarea.field { height:auto; min-height:90px; padding-top:10px; }
 .data-table-tools .btn { min-height:30px; }
 .column-menu { position:absolute; top:100%; right:8px; z-index:10; display:grid; min-width:180px; gap:8px; padding:12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); box-shadow:var(--shadow-card); }
 .column-menu label { display:flex; align-items:center; gap:8px; font-size:12px; }
-.table-sort { display:inline-flex; align-items:center; gap:7px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-transform:inherit; letter-spacing:inherit; cursor:pointer; }
+.table-sort { display:flex; align-items:center; gap:7px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-transform:inherit; letter-spacing:inherit; cursor:pointer; }
 .sort-icon { color:var(--text-secondary); opacity:.45; }
 .sort-icon.asc, .sort-icon.desc { color:var(--primary); opacity:1; }
 .sort-icon.asc { transform:rotate(180deg); }
@@ -165,11 +165,11 @@ body { background: var(--page-fill); }
 .brand { color:var(--text-primary); text-decoration:none; font-size:var(--font-size-base); }
 .brand-mark { width:28px; height:28px; border-radius:var(--radius-button); background:var(--primary-subtle); color:var(--primary); }
 .topbar-right { gap:14px; color:var(--text-secondary); }
-.header-account { display:inline-flex; align-items:center; gap:7px; color:var(--text-primary); text-decoration:none; }
+.header-account { display:flex; align-items:center; gap:7px; color:var(--text-primary); text-decoration:none; }
 .user-role { color:var(--text-secondary); }
 .logout-button { min-height:34px; padding:0 8px; color:var(--text-secondary); }
 .primary-nav { min-height:var(--primary-nav-height); display:flex; align-items:center; gap:5px; overflow-x:auto; padding:0 var(--page-inset); background:var(--admin-nav); white-space:nowrap; }
-.primary-nav-link { min-height:35px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 14px; border-radius:var(--radius-button); color:var(--surface); font-size:var(--font-size-base); font-weight:var(--weight-medium); text-decoration:none; }
+.primary-nav-link { min-height:35px; display:flex; align-items:center; justify-content:center; gap:8px; padding:0 14px; border-radius:var(--radius-button); color:var(--surface); font-size:var(--font-size-base); font-weight:var(--weight-medium); text-decoration:none; }
 .primary-nav-link:hover { background:rgb(255 255 255 / 14%); }
 .primary-nav-link.active { background:var(--admin-nav-active); }
 .primary-nav-link { font-size:12px; }
@@ -219,6 +219,35 @@ body { background: var(--page-fill); }
 .pagination { min-height:48px; padding:7px 12px; font-size:var(--font-size-sm); }
 .pagination .btn-secondary { background:var(--surface); color:var(--text-secondary); border-color:var(--border); }
 .table-wrap th, .table-wrap td { height:var(--table-row-height); }
+.btn-danger { background:var(--danger, #dc2626); color:#fff; border-color:var(--danger, #dc2626); }
+.btn-danger:hover { background:#b91c1c; }
+.inline-money-cell { width:100%; min-width:78px; max-width:120px; height:25px; padding:0 7px; text-align:right; background:#fff; font-variant-numeric:tabular-nums; }
+.inline-money-cell:focus { outline:2px solid var(--primary); outline-offset:1px; }
+.money-cell { min-width:100px; }
+.money-cell .field { margin-left:auto; }
+.table-header-content { display:flex; align-items:center; gap:4px; }
+.column-drag-handle { flex:none; color:var(--text-secondary); opacity:.55; cursor:grab; }
+.column-dragging { opacity:.45; }
+.confirm-dialog { width:min(420px,100%); }
+.confirm-dialog p { line-height:1.55; }
+.pos-remove { width:34px; height:34px; min-height:34px; padding:0; }
+.pos-line[draggable="true"] { cursor:grab; }
+.purchase-form { width:min(700px,100%); }
+.purchase-search-row { display:flex; align-items:end; gap:10px; margin:13px 0 5px; }
+.purchase-search-row .form-label { flex:1; }
+.purchase-lines { display:grid; gap:9px; max-height:45vh; overflow:auto; }
+.purchase-line { display:grid; grid-template-columns:minmax(0,1fr) 82px minmax(130px,190px) 38px; align-items:end; gap:10px; padding:9px; border:1px solid var(--border); border-radius:8px; }
+.purchase-product-name { min-width:0; padding-bottom:8px; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.purchase-line .form-label { min-width:0; }
+.purchase-remove { width:36px; min-height:36px; padding:0; }
+.purchase-summary { display:flex; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+.purchase-summary b { font-size:15px; }
+@media(max-width:720px) {
+  .purchase-line { grid-template-columns:minmax(0,1fr) 74px minmax(110px,140px) 36px; gap:6px; }
+  .purchase-form { padding:16px; }
+  .inline-money-cell { min-width:74px; }
+  .btn { padding-inline:12px; }
+}
 .pos-screen { height:calc(100vh - 95px); }
 @media(max-width:980px) {
   .product-workspace { grid-template-columns:220px minmax(0,1fr); gap:8px; }
