@@ -10,8 +10,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác.' }, { status: 401 });
     }
     const admin = createServiceClient();
-    const { data: profile } = await admin.from('profiles').select('id').eq('username', username).maybeSingle();
-    if (!profile) return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác.' }, { status: 401 });
+    const { data: profile } = await admin.from('profiles').select('id,is_active').eq('username', username).maybeSingle();
+    if (!profile?.is_active) return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác.' }, { status: 401 });
     const { data: account } = await admin.auth.admin.getUserById(profile.id);
     if (!account.user?.email) return NextResponse.json({ error: 'Tên đăng nhập hoặc mật khẩu chưa chính xác.' }, { status: 401 });
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

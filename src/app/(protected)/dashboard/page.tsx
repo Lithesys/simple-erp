@@ -1,17 +1,20 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { formatDate } from '@/lib/date';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { getUserPermissions } from '@/lib/auth';
 
 type Order = { id: string; total: number; subtotal: number; created_at: string };
 type Sold = { product_name: string; quantity: number };
 
 export default function DashboardPage() {
+  const [access, setAccess] = useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
+  useEffect(() => { getUserPermissions().then(setAccess); }, []);
   const supabase = createClient();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
   const { data, isLoading: loading, error: queryError } = useQuery({
@@ -37,6 +40,8 @@ export default function DashboardPage() {
     const hourFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', hourCycle: 'h23' });
     return Array.from({ length: 24 }, (_, hour) => ({ hour: `${String(hour).padStart(2, '0')}:00`, revenue: orders.filter((order) => Number(hourFormatter.format(new Date(order.created_at))) === hour).reduce((sum, order) => sum + Number(order.total), 0) }));
   }, [orders]);
+  if (!access) return <LoadingSkeleton rows={6} />;
+  if (!access.can('orders.read_own') && !access.can('orders.read_all')) return <div className="alert">Tài khoản không có quyền xem thống kê đơn hàng.</div>;
   return <>
     <div className="page-heading"><div><h1>Tổng quan</h1><p>Doanh thu và lượng hàng hóa đã bán hôm nay.</p></div><span className="badge">{formatDate(new Date())}</span></div>
     {error && <div className="alert" role="alert">{error}</div>}

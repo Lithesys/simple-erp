@@ -1,0 +1,33 @@
+/orders
+- Thêm chức năng chỉnh sửa đơn hàng (cần verify số lượng hàng hoá và tổng doanh thu cập nhật đúng)
+- Khi xem một đơn hàng:
+	- Bỏ nút "Đóng" ở dưới (click ra ngoài hoặc bấm dấu "x" là đóng)
+	- Đổi labeling "In lại hoá đơn" thành "In"
+	- Khi bấm mũi tên lên xuống hoặc lướt lên xuống (trên điện thoại), tự động view đơn hàng liền trước/sau
+
+"primary-nav":
+- Bỏ nút "Bán hàng": giờ đã đưa lên header
+- Bỏ nút "Tài khoản của tôi": đã đưa qua action bấm vào tên tài khoản
+- Thêm nút "Tổng quan": điều hướng /dashboard
+- fontsize 12px, bỏ icon
+
+/account:
+- Bây giờ cho phép đăng nhập bằng "username", không phải displayName
+- Cần có nút đổi mật khẩu riêng: nhập oldPw, newPw, confirmPw
+
+/roles:
+- Trong form phân quyền chi tiết:
+	- Chia theo từng categories lớn: Hàng hoá, Đơn hàng, Bán hàng,... (Bạn tìm hiểu và xử lý kỹ giúp tôi)
+
+/pos:
+- Trong "pos-searchbar card" Điều chỉnh lại size fit với content bấm (32px height)
+
+Spec:
+- Thêm skeleton loading cho tất cả các trang với https://www.npmjs.com/package/react-loading-skeleton
+- Sử dụng react-query để lưu result (tránh việc gọi api liên tục).
+- sử dụng dayjs để format toàn bộ ngày ở trong hệ thống thành 2 dạng chính
+	- dd/mm/yyyy
+	- dd/mm/yyyy hh:mm (24h format)
+
+Feature:
+- Trong mỗi trang: Tìm những config mà người dùng có thể chỉnh (VD các cột ẩn hiện, filter) lưu vào localStorage để không phải chỉnh lại mỗi lần vào

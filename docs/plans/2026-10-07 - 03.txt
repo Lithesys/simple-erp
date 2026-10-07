@@ -1,0 +1,23 @@
+/purchase
+- Form Tạo đơn nhập hàng
+	- Dùng chung component với field tìm hàng bên /pos
+	- Giảm chiều ngang của field số lượng: 60px, giá nhập: 100px
+	- Dùng $taste design skill để redesign lại "purchase-lines"
+	- Mặc định giá nhập bằng giá vốn hiện tại
+
+/products
+- Các field giá tiền giờ cần format có dấu "," globally
+- Đưa tổng số lượng hàng hoá lên phần "data-table-tools". Config class này để hiển thị các thông tin của bảng bên trái và tools bên phải
+
+/pos
+- Trên pos-panel, điều chỉnh lại grid để giống với ảnh
+- Bỏ icon "In"
+
+
+Feature:
+- Với các cột thao tác:
+	- Nếu <= 2 actions: Hiển thị flex horizontal
+	- Nếu >2: Hiển thị nút 3 chấm. Khi bấm vào sẽ hiển thị ra list các action.
+- Giảm global size icon xuống 14px (check tất cả các components)
+- Dùng chung icon eye cho action "Xem chi tiết"
+- Giảm sắc đỏ của background icon xoá. Chỉ hiện background color khi hover

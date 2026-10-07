@@ -46,3 +46,8 @@ next-env.d.ts
 
 # Browser verification may contain customer data.
 /.playwright-mcp/
+/.playwright-cli/
+/playwright-report/
+/test-results/
+/playwright/.auth/
+/output/playwright/

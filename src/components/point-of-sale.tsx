@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Printer } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
@@ -223,7 +222,7 @@ export function PointOfSale() {
     {receipt && <div className="modal-backdrop no-print"><div className="modal card" style={{ width: 390, textAlign: 'center' }}>
       <div className="badge badge-green" style={{ margin: '2px auto 14px' }}>Đã thanh toán</div>
       <h2 style={{ margin: '0 0 5px' }}>Đơn hàng {receipt.order_no}</h2><p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>Tổng tiền {formatVnd(receipt.total)}</p>
-      <div className="form-actions" style={{ justifyContent: 'center' }}><button className="btn btn-secondary" onClick={() => setReceipt(null)}>Đóng</button><button className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> In hóa đơn</button></div>
+      <div className="form-actions" style={{ justifyContent: 'center' }}><button className="btn btn-secondary" onClick={() => setReceipt(null)}>Đóng</button><button className="btn btn-primary btn-print" aria-label="In hóa đơn" onClick={() => window.print()}>In hóa đơn</button></div>
     </div></div>}
   </>;
 }

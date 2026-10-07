@@ -10,7 +10,7 @@ import type { Permission } from '@/lib/types';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 
 const nav: { href: string; label: string; icon: LucideIcon; permission: Permission }[] = [
-  { href: '/dashboard', label: 'Tổng quan', icon: ChartNoAxesCombined, permission: 'products.read' },
+  { href: '/dashboard', label: 'Tổng quan', icon: ChartNoAxesCombined, permission: 'orders.read_own' },
   { href: '/management/products', label: 'Hàng hóa', icon: Boxes, permission: 'products.read' },
   { href: '/management/purchase', label: 'Nhập hàng', icon: ShoppingBag, permission: 'purchases.manage' },
   { href: '/management/customers', label: 'Khách hàng', icon: UserRound, permission: 'customers.read' },
@@ -40,8 +40,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const isPos = pathname === '/pos';
   return <div className={`app-shell${isPos ? ' pos-shell' : ''}`}>
     <header className="topbar no-print">
-      <Link href="/pos" className="brand"><span className="brand-mark"><Boxes size={18} /></span><span>LAN DUY LINH</span></Link>
-      <nav className="workspace-switch" aria-label="Khu vực làm việc"><Link href="/pos" aria-current={isPos ? 'page' : undefined}>Bán hàng</Link><Link href="/dashboard" aria-current={!isPos ? 'page' : undefined}>Quản lý</Link></nav>
+      <Link href={access.can('sales.create') ? '/pos' : '/dashboard'} className="brand"><span className="brand-mark"><Boxes size={18} /></span><span>LAN DUY LINH</span></Link>
+      <nav className="workspace-switch" aria-label="Khu vực làm việc">{access.can('sales.create') && <Link href="/pos" aria-current={isPos ? 'page' : undefined}>Bán hàng</Link>}<Link href="/dashboard" aria-current={!isPos ? 'page' : undefined}>Quản lý</Link></nav>
       <div className="topbar-right"><Link href="/account" className="header-account"><UserRound size={16} /><span>{access.name}</span></Link><span className="user-role">{access.role}</span>
         <button className="btn btn-quiet logout-button" title="Đăng xuất" onClick={async () => { await supabase.auth.signOut(); router.replace('/login'); }}><LogOut size={17} /><span>Đăng xuất</span></button>
       </div>
