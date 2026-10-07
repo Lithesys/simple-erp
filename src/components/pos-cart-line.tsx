@@ -1,0 +1,44 @@
+'use client';
+
+import { useCallback, useRef, useState } from 'react';
+import { useDrag, useDrop } from 'react-dnd';
+import { Minus, Plus, Trash2 } from 'lucide-react';
+import { NumberInputField } from '@/components/number-input-field';
+import { formatQuantity, formatVnd } from '@/lib/format';
+import type { CartLine } from '@/lib/types';
+
+export function PosCartLine({ line, index, onMove, onQuantity }: {
+  line: CartLine; index: number; onMove: (sourceId: string, targetId: string, edge: 'before' | 'after') => void;
+  onQuantity: (id: string, quantity: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState<'before' | 'after' | null>(null);
+  const [{ isDragging }, drag] = useDrag(() => ({
+    type: 'pos-cart-line', item: { id: line.product.id }, collect: (monitor) => ({ isDragging: monitor.isDragging() }),
+  }), [line.product.id]);
+  const [{ isOver }, drop] = useDrop(() => ({
+    accept: 'pos-cart-line', hover: (item: { id: string }, monitor) => {
+      if (!ref.current || item.id === line.product.id) { setEdge(null); return; }
+      const pointer = monitor.getClientOffset();
+      if (!pointer) return;
+      const bounds = ref.current.getBoundingClientRect();
+      setEdge(pointer.y < bounds.top + bounds.height / 2 ? 'before' : 'after');
+    },
+    drop: (item: { id: string }) => { if (item.id !== line.product.id && edge) onMove(item.id, line.product.id, edge); setEdge(null); },
+    collect: (monitor) => ({ isOver: monitor.isOver({ shallow: true }) }),
+  }), [edge, line.product.id, onMove]);
+  const setNode = useCallback((node: HTMLDivElement | null) => { ref.current = node; if (node) { drop(node); drag(node); } }, [drag, drop]);
+  const preview = isOver && edge && !isDragging ? <div className="pos-drop-preview" aria-label="Vị trí thả">Thả tại đây</div> : null;
+  return <>
+    {edge === 'before' && preview}
+    <div ref={setNode} className={'card pos-line' + (isDragging ? ' pos-line-dragging' : '')} data-dnd-index={index}>
+      <span className="muted">{index + 1}</span>
+      <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.product.name}</div><div className="muted" style={{ fontSize: 11, marginTop: 5 }}>{line.product.sku} · Tồn {formatQuantity(line.product.stock)} {line.product.unit}</div></div>
+      <span className="line-price" style={{ textAlign: 'right' }}>{formatVnd(line.price)}</span>
+      <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => onQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><NumberInputField className="field" ariaLabel={'Số lượng ' + line.product.name} step={0.001} min={0.001} value={line.quantity} onChange={(value) => onQuantity(line.product.id, Number(value))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const inputs = [...document.querySelectorAll<HTMLInputElement>('.pos-line .qty-control input')]; inputs[index + 1]?.focus(); } }} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => onQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
+      <b className="line-subtotal" style={{ textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</b>
+      <button className="btn btn-danger pos-remove" title="Xóa sản phẩm" aria-label={'Xóa ' + line.product.name} onClick={() => onQuantity(line.product.id, 0)}><Trash2 size={18} /></button>
+    </div>
+    {edge === 'after' && preview}
+  </>;
+}

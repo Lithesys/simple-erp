@@ -1,0 +1,94 @@
+/accounts
+- Khi update user hiện tại mà không đổi role, cần cho phép thay đổi bình thường
+- Khi update user
+
+/pos
+- Danh sách hàng hoá đã chọn cứ stack lên nhau, không cần sort.
+- Icon xoá hàng tăng size lên ngang các số khác, hover hiện background đỏ
+- Khi nhập xong số lượng 1 hàng và bấm enter, tự động focus đến ô chỉnh số lượng của hàng tiếp theo
+
+/products
+- Dưới các cell liên quan đến tiền (vốn, các giá), hiển thị ô có thể edit như trong ảnh.
+	- Khi focus vào, tự động chọn hết để edit. Khi enter, tự động focus sang ô tiền tiếp theo.
+	- Tự động lưu lại giá trị khi unfocus
+	- Cần thiết kế api và query để có thể update nhiều mục liên tục mà không bị block api hay race-condition
+
+/purchase
+- Thêm thao tác xoá, chỉnh sửa
+- Hiển thị form nhập hàng to hơn khoảng 700px.
+- Form nên hiển thị theo dạng:
+	- "Hàng hoá" + "Search input" ngay cạnh. Khi search và chọn hàng trong input thì hiển thị thêm 1 dòng hàng nhập
+	- Nút xoá cũng cần to hơn và có background đỏ
+	- inputfield giảm lại chiều ngang cho hợp lý. VD: "Số lượng" khoảng 60px, giá thì dài hơn
+	-
+
+Styling:
+- Sử dụng "flex" thay cho "inline-flex"
+- Sử dụng $taste-frontend skill để check các styling errors
+
+Feature:
+- Thêm https://react-dnd.github.io/react-dnd/about để:
+	- Kéo thay đổi vị trí hàng hoá đã chọn trong /pos
+	- Kéo thay đổi vị trí các cột trong các bảng (kèm với lưu vào localStorage như các action khác)
+- Global fontsize giảm xuống 12px.
+- Thêm responsive cho các màn hình máy tính bảng và điện thoại
+- Thêm confirm modal cho tất cả các action sử dụng alert của browser hiện tại.
+
+Spec:
+- Thêm useDebounce mặc định 0.3s khi search trong cả "Quản lý" và "Bán hàng"
+
+=> push to main after finish
+
+## Recheck and Playwright CLI validation (2026-10-07)
+
+### Implementation review
+
+- POS line order is insertion order and can now be rearranged with React DnD. The target row shows a dashed `Thả tại đây` preview above or below it while dragging.
+- Table columns can be reordered with React DnD and the order persists in `localStorage`. The `actions` column is not a drag source or drop target.
+- Purchase create/read/update/delete controls are in `src/components/purchase-management.tsx`. Create uses `create_purchase_order`; edit and delete operations require `purchases.manage`. Pending and received orders can be edited. Editing a received order applies stock deltas atomically and rejects any change that would make stock negative. Deleting a received order reverses its stock and marks it cancelled so the order, line snapshots, and inventory movement history remain auditable. Cancelled orders are hidden from the default list and remain available through the cancelled status filter.
+- The `purchases.manage` role label now calls out create, edit, delete, and receive access. The received-order behavior is implemented in migration `20261007040720_manage_received_purchases.sql`.
+- `/purchases` now resolves inside the authenticated route group and redirects to the existing management screen at `/management/purchase`.
+- The purchase form remains about 700px wide and supports adding/removing product lines, quantity/cost edits, and total recalculation.
+
+### Playwright CLI test procedure
+
+Run the app with `npm run dev`, then from the repository root start an isolated CLI session. PowerShell examples:
+
+```powershell
+$env:PLAYWRIGHT_CLI_SESSION = 'erp-plan-02'
+function pwcli { npx.cmd --yes --package @playwright/cli playwright-cli @args }
+pwcli open http://127.0.0.1:3000/purchases
+pwcli snapshot
+```
+
+Sign in with an approved test account, then use a fresh snapshot after each navigation/modal change. Do not put credentials in this document or in shell history.
+
+1. Navigate to `/pos`, search and add at least three products. Confirm their row order matches the insertion order.
+2. Drag the first row over the second, pause while the pointer is over the destination, and capture `output/playwright/pos-drop-preview.png`. Confirm the dashed `Thả tại đây` slot appears at the destination before releasing. Complete the drop and confirm the row order changed.
+3. Navigate to `/purchases`. Drag a regular column header over another header and confirm the blue before/after marker appears while hovering. Drop it, reload, and confirm the column order persisted.
+4. Confirm the `Thao tác` header has no drag handle and cannot be moved.
+5. Exercise purchase CRUD with a clearly identifiable temporary test order: create a pending order with one line; open/read it; edit its quantity or cost and confirm the total; delete the pending test order and confirm it disappears. Do not approve/receive it. If cleanup fails, preserve the purchase number and remove the test data only through the reviewed application flow.
+
+For a repeatable in-flight preview assertion (the CLI `drag` command only reports after release), run a short Playwright snippet through the CLI's `run-code` command while signed in:
+
+```js
+const first = page.locator('.pos-line').nth(0);
+const target = page.locator('.pos-line').nth(1);
+const sourceBox = await first.boundingBox();
+const targetBox = await target.boundingBox();
+await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height - 4, { steps: 8 });
+await page.locator('.pos-drop-preview').waitFor({ state: 'visible' });
+await page.screenshot({ path: 'output/playwright/pos-drop-preview.png' });
+await page.mouse.up();
+```
+
+For table preview, repeat with `th` locators and assert `.column-drop-target` is visible before releasing. Capture the screenshot under `output/playwright/` as well.
+
+### Run result
+
+- The Playwright CLI opened the local app and `/purchases` entered the authenticated app's login gate as expected.
+- The supplied login attempt was rejected by the app. Therefore the authenticated POS/table drag behavior and purchase CRUD flow have **not yet been verified in a real browser**. Re-run the procedure above with a valid approved test account before treating those flows as browser-verified.
+- `npm run typecheck` and `npm run build` passed after the final changes. The full lint command still reports existing errors in `app-select.tsx`, `date-range-input.tsx`, and `vendor.d.ts`; lint on the changed files reports no errors (one existing POS hook warning remains).
+- The Supabase migration was not applied or exercised against a database in this run. The local Supabase stack was unavailable because Docker is not running; review/apply this migration in the intended Supabase environment before relying on the new RPCs.

@@ -37,7 +37,7 @@ textarea.field { height:auto; min-height:90px; padding-top:10px; }
 .btn-secondary { background:var(--secondary); color:var(--surface); }
 .btn-danger { color:var(--danger); background:var(--danger-subtle); border-color:var(--danger-border); }
 .btn-quiet { color:var(--text-icon); background:transparent; }
-.badge { display:inline-flex; align-items:center; border-radius:var(--radius-round); padding:5px 9px; font-size:11px; font-weight:var(--weight-medium); background:var(--surface-subtle); color:var(--text-secondary); }
+.badge { display:flex; width:fit-content; align-items:center; border-radius:var(--radius-round); padding:5px 9px; font-size:11px; font-weight:var(--weight-medium); background:var(--surface-subtle); color:var(--text-secondary); }
 .badge-green { background:var(--success-subtle); color:var(--success); }
 .badge-amber { background:var(--warning-subtle); color:var(--warning); }
 .muted { color:var(--text-secondary); }
@@ -228,10 +228,16 @@ body { background: var(--page-fill); }
 .table-header-content { display:flex; align-items:center; gap:4px; }
 .column-drag-handle { flex:none; color:var(--text-secondary); opacity:.55; cursor:grab; }
 .column-dragging { opacity:.45; }
+.column-drop-target { position:relative; }
+.column-drop-target[data-drop-edge="before"]::before, .column-drop-target[data-drop-edge="after"]::after { content:""; position:absolute; top:4px; bottom:4px; width:3px; border-radius:3px; background:var(--primary); box-shadow:0 0 0 3px var(--primary-subtle); }
+.column-drop-target[data-drop-edge="before"]::before { left:0; }
+.column-drop-target[data-drop-edge="after"]::after { right:0; }
 .confirm-dialog { width:min(420px,100%); }
 .confirm-dialog p { line-height:1.55; }
 .pos-remove { width:34px; height:34px; min-height:34px; padding:0; }
-.pos-line[draggable="true"] { cursor:grab; }
+.pos-line { cursor:grab; }
+.pos-line-dragging { opacity:.38; }
+.pos-drop-preview { min-height:48px; display:flex; align-items:center; justify-content:center; border:2px dashed #60a5fa; border-radius:9px; color:#60a5fa; background:rgba(239,246,255,.55); font-weight:500; }
 .purchase-form { width:min(700px,100%); }
 .purchase-search-row { display:flex; align-items:end; gap:10px; margin:13px 0 5px; }
 .purchase-search-row .form-label { flex:1; }

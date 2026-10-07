@@ -1,18 +1,42 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaSort, FaTable } from 'react-icons/fa6';
 import { GripVertical } from 'lucide-react';
+import { useDrag, useDrop } from 'react-dnd';
 import { usePreference } from '@/lib/preferences';
 
-export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; hideable?: boolean };
+export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; hideable?: boolean; dragDisabled?: boolean };
+
+function DraggableHeader({ column, dragging, sort, setDragging, setSort, onMove }: {
+  column: DataColumn<unknown>; dragging: string | null; sort: { key: string; direction: 'asc' | 'desc' } | null;
+  setDragging: (key: string | null) => void; setSort: (column: DataColumn<unknown>) => void;
+  onMove: (source: string, target: string, edge: 'before' | 'after') => void;
+}) {
+  const ref = useRef<HTMLTableCellElement>(null);
+  const [{ isDragging }, drag] = useDrag(() => ({ type: 'table-column', item: () => { setDragging(column.key); return { key: column.key }; }, canDrag: !column.dragDisabled, end: () => setDragging(null), collect: (monitor) => ({ isDragging: monitor.isDragging() }) }), [column.dragDisabled, column.key, setDragging]);
+  const [{ isOver, edge }, drop] = useDrop(() => ({
+    accept: 'table-column', canDrop: () => !column.dragDisabled,
+    hover: (_item: { key: string }, monitor) => {
+      if (!ref.current || column.dragDisabled) return;
+      const pointer = monitor.getClientOffset();
+      if (pointer) ref.current.dataset.dropEdge = pointer.x < ref.current.getBoundingClientRect().left + ref.current.clientWidth / 2 ? 'before' : 'after';
+    },
+    drop: (item: { key: string }) => { if (item.key !== column.key) onMove(item.key, column.key, ref.current?.dataset.dropEdge === 'after' ? 'after' : 'before'); },
+    collect: (monitor) => ({ isOver: monitor.isOver({ shallow: true }), edge: ref.current?.dataset.dropEdge }),
+  }), [column.dragDisabled, column.key, onMove]);
+  const setNode = useCallback((node: HTMLTableCellElement | null) => { ref.current = node; if (node) { if (!column.dragDisabled) { drop(node); drag(node); } } }, [column.dragDisabled, drag, drop]);
+  return <th ref={setNode} className={[isDragging || dragging === column.key ? 'column-dragging' : '', isOver ? 'column-drop-target' : ''].filter(Boolean).join(' ')} data-drop-edge={isOver ? edge : undefined}>
+    <span className="table-header-content">{!column.dragDisabled && <GripVertical size={12} className="column-drag-handle" aria-hidden="true" />}{column.value ? <button type="button" className="table-sort" aria-label={`Sắp xếp theo ${column.label}`} onClick={() => setSort(column)}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button> : column.label}</span>
+  </th>;
+}
 
 export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initialVisible = columns.map((column) => column.key) }: {
   rows: T[]; columns: DataColumn<T>[]; rowKey: (row: T) => string; empty: React.ReactNode; storageKey: string; initialVisible?: string[];
 }) {
   const [sort, setSort] = usePreference<{ key: string; direction: 'asc' | 'desc' } | null>(`table.${storageKey}.sort`, null);
   const [visible, setVisible] = useState(initialVisible);
-  const [columnOrder, setColumnOrder] = useState<string[]>(columns.map((column) => column.key));
+  const [columnOrder, setColumnOrder] = useState<string[]>(() => [...columns.filter((column) => column.key !== 'actions').map((column) => column.key), ...columns.filter((column) => column.key === 'actions').map((column) => column.key)]);
   const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [columnMenu, setColumnMenu] = useState(false);
@@ -29,7 +53,8 @@ export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initial
       const savedOrder = localStorage.getItem(`erp-table-order:${storageKey}`);
       if (savedOrder) {
         const keys = JSON.parse(savedOrder) as string[];
-        setColumnOrder([...keys.filter((key) => columns.some((column) => column.key === key)), ...columns.map((column) => column.key).filter((key) => !keys.includes(key))]);
+        const order = [...keys.filter((key) => columns.some((column) => column.key === key)), ...columns.map((column) => column.key).filter((key) => !keys.includes(key))];
+        setColumnOrder([...order.filter((key) => key !== 'actions'), ...order.filter((key) => key === 'actions')]);
       }
     } catch { /* Ignore invalid local preferences. */ }
     setPreferencesLoaded(true);
@@ -42,12 +67,13 @@ export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initial
   useEffect(() => {
     if (preferencesLoaded) localStorage.setItem(`erp-table-order:${storageKey}`, JSON.stringify(columnOrder));
   }, [columnOrder, preferencesLoaded, storageKey]);
-  const displayColumns = columnOrder.map((key) => columns.find((column) => column.key === key)).filter((column): column is DataColumn<T> => Boolean(column && visible.includes(column.key)));
-  function moveColumn(target: string) {
-    if (!draggedColumn || draggedColumn === target) return;
-    setColumnOrder((current) => { const order = [...current]; const from = order.indexOf(draggedColumn); const to = order.indexOf(target); if (from < 0 || to < 0) return current; order.splice(from, 1); order.splice(to, 0, draggedColumn); return order; });
-    setDraggedColumn(null);
+  const displayColumns = columnOrder.map((key) => columns.find((column) => column.key === key)).filter((column): column is DataColumn<T> => Boolean(column && visible.includes(column.key))).map((column) => column.key === 'actions' ? { ...column, dragDisabled: true } : column);
+  function moveColumn(source: string, target: string, edge: 'before' | 'after') {
+    if (source === target || columns.find((column) => column.key === source)?.dragDisabled || columns.find((column) => column.key === target)?.dragDisabled) return;
+    setColumnOrder((current) => { const order = [...current]; const from = order.indexOf(source); if (from < 0 || !order.includes(target)) return current; order.splice(from, 1); const to = order.indexOf(target); order.splice(to + (edge === 'after' ? 1 : 0), 0, source); return order; });
   }
+  const onMoveColumn = (source: string, target: string, edge: 'before' | 'after') => moveColumn(source, target, edge);
+  const onSortColumn = (column: DataColumn<unknown>) => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }));
   const ordered = useMemo(() => {
     if (!sort) return rows;
     const column = columns.find((item) => item.key === sort.key);
@@ -63,7 +89,7 @@ export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initial
     <div className="data-table-tools"><button type="button" className="btn btn-outline" aria-expanded={columnMenu} onClick={() => setColumnMenu((value) => !value)}><FaTable /> Cột</button>
       {columnMenu && <div className="column-menu" role="group" aria-label="Hiện cột"><b>Hiện cột</b>{columns.filter((column) => column.hideable !== false).map((column) => <label key={column.key}><input type="checkbox" checked={visible.includes(column.key)} onChange={(event) => setVisible((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}
     </div>
-    <table><thead><tr>{displayColumns.map((column) => <th key={column.key} draggable onDragStart={(event) => { setDraggedColumn(column.key); event.dataTransfer.setData('text/table-column', column.key); event.dataTransfer.effectAllowed = 'move'; }} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); moveColumn(event.dataTransfer.getData('text/table-column') || column.key); }} onDragEnd={() => setDraggedColumn(null)} className={draggedColumn === column.key ? 'column-dragging' : undefined}><span className="table-header-content"><GripVertical size={12} className="column-drag-handle" aria-hidden="true" />{column.value ? <button type="button" className="table-sort" aria-label={`Sắp xếp theo ${column.label}`} onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button> : column.label}</span></th>)}</tr></thead>
+    <table><thead><tr>{displayColumns.map((column) => <DraggableHeader key={column.key} column={column as DataColumn<unknown>} dragging={draggedColumn} setDragging={setDraggedColumn} sort={sort} setSort={onSortColumn} onMove={onMoveColumn} />)}</tr></thead>
       <tbody>{ordered.map((row) => <tr key={rowKey(row)}>{displayColumns.map((column) => <td key={column.key}>{column.render(row)}</td>)}</tr>)}{ordered.length === 0 && <tr><td colSpan={displayColumns.length || 1} className="muted" style={{ textAlign: 'center', padding: 35 }}>{empty}</td></tr>}</tbody></table>
   </>;
 }
