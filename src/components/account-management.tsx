@@ -11,6 +11,8 @@ import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 import { useDebounce } from '@/lib/debounce';
 import { createClient } from '@/lib/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Role = { id: string; name: string };
 type Account = { id: string; email: string; profile: { username: string; display_name: string; is_active: boolean; role_id: string; roles: { id: string; name: string } } | null; last_sign_in_at: string | null };
@@ -18,6 +20,7 @@ type Draft = { id?: string; username: string; email: string; display_name: strin
 
 export function AccountManagement() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [currentUserId, setCurrentUserId] = useState('');
   useEffect(() => { let active = true; supabase.auth.getSession().then((result: { data: { session: { user: { id: string } } | null } }) => { if (active) setCurrentUserId(result.data.session?.user.id || ''); }); return () => { active = false; }; }, [supabase]);
   const [users, setUsers] = useState<Account[]>([]);
@@ -37,8 +40,11 @@ export function AccountManagement() {
     setLoading(true);
     try {
       const params = new URLSearchParams(); params.set('page', String(nextPage)); params.set('size', String(nextSize));
-      const response = await fetch('/api/accounts?' + params.toString()); const body = await response.json().catch(() => ({}));
-      if (!response.ok) { setError(body.error || 'Không tải được tài khoản.'); return; }
+      const body = await fetchCachedQuery(queryClient, supabase, ['accounts', nextPage, nextSize], async () => {
+        const response = await fetch('/api/accounts?' + params.toString()); const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Không tải được tài khoản.');
+        return result;
+      });
       setUsers(body.users || []); setRoles(body.roles || []); setPage(nextPage); setSize(nextSize); setHasMore(body.hasMore);
       setError('');
       const url = new URL(window.location.href); url.searchParams.set('page', String(nextPage)); url.searchParams.set('size', String(nextSize)); window.history.replaceState(null, '', url.toString());
@@ -47,7 +53,7 @@ export function AccountManagement() {
     } finally {
       setLoading(false);
     }
-  }, [page, size]);
+  }, [page, size, queryClient, supabase]);
   useEffect(() => { const params = new URLSearchParams(window.location.search); const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const visible = users.filter((user) => (user.email || '').toLowerCase().includes(debouncedQuery.toLowerCase()) || (user.profile?.username || '').toLowerCase().includes(debouncedQuery.toLowerCase()) || (user.profile?.display_name || '').toLowerCase().includes(debouncedQuery.toLowerCase()));
   function start(user?: Account) { setError(''); setDraft(user ? { id: user.id, username: user.profile?.username || '', email: user.email, display_name: user.profile?.display_name || '', password: '', role_id: user.profile?.role_id || roles[0]?.id || '', is_active: user.profile?.is_active ?? true } : { username: '', email: '', display_name: '', password: '', role_id: roles[0]?.id || '', is_active: true }); }
@@ -57,7 +63,7 @@ export function AccountManagement() {
       const response = await fetch('/api/accounts', { method: draft.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) { setError(body.error || 'Không lưu được tài khoản.'); return; }
-      setDraft(null); await load();
+      setDraft(null); await queryClient.invalidateQueries({ queryKey: ['accounts'] }); await load();
     } catch {
       setError('Không thể kết nối để lưu tài khoản.');
     } finally {
@@ -68,7 +74,7 @@ export function AccountManagement() {
     confirmAction.current = async () => {
     try {
       const response = await fetch('/api/accounts?id=' + encodeURIComponent(user.id), { method: 'DELETE' }); const body = await response.json().catch(() => ({}));
-      if (!response.ok) setError(body.error || 'Không xóa được tài khoản.'); else await load();
+      if (!response.ok) setError(body.error || 'Không xóa được tài khoản.'); else { await queryClient.invalidateQueries({ queryKey: ['accounts'] }); await load(); }
     } catch {
       setError('Không thể kết nối để xóa tài khoản.');
     }

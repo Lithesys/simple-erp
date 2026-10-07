@@ -17,6 +17,8 @@ import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { useDebounce } from '@/lib/debounce';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
 type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
@@ -26,6 +28,7 @@ const emptyDraft = (lists: PriceList[]): Draft => ({ name: '', unit: 'cái', sto
 
 export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canViewCost: boolean; canArchive: boolean }) {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [rows, setRows] = useState<Product[]>([]);
   const [lists, setLists] = useState<PriceList[]>([]);
   const [page, setPage] = useState(1);
@@ -63,6 +66,14 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const priceWriteQueues = useRef(new Map<string, Promise<unknown>>());
   const enterBlurGuards = useRef(new Set<string>());
   const [savingCells, setSavingCells] = useState<string[]>([]);
+  const invalidateProductCaches = async () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['products'] }),
+    queryClient.invalidateQueries({ queryKey: ['pos-products'] }),
+    queryClient.invalidateQueries({ queryKey: ['purchase-products'] }),
+    queryClient.invalidateQueries({ queryKey: ['product-prices'] }),
+    queryClient.invalidateQueries({ queryKey: ['product-inventory-history'] }),
+    queryClient.invalidateQueries({ queryKey: ['product-sales-summary'] }),
+  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -77,14 +88,16 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       .ilike('name', '%' + initialSearch.replace(/[%_]/g, '') + '%');
     if (initialStockFilter === 'in-stock') productsQuery = productsQuery.gt('stock', 0);
     if (initialStockFilter === 'out-of-stock') productsQuery = productsQuery.lte('stock', 0);
+    try {
     const [productsResult, listsResult] = await Promise.all([
-      productsQuery,
-      supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'),
+      fetchCachedQuery(queryClient, supabase, ['products', initialPage, initialSize, initialSearch, initialStockFilter, canViewCost], async () => { const result = await productsQuery; if (result.error) throw result.error; return { data: result.data, count: result.count }; }),
+      fetchCachedQuery(queryClient, supabase, ['active-price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'); if (result.error) throw result.error; return result.data; }),
     ]);
-    if (!productsResult.error) { setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0); }
-    if (!listsResult.error) setLists((listsResult.data ?? []) as PriceList[]);
+    setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0);
+    setLists((listsResult ?? []) as PriceList[]);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được hàng hóa.'); }
     setLoading(false);
-  }, [canViewCost, supabase]);
+  }, [canViewCost, queryClient, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   useEffect(() => { const params = new URLSearchParams(window.location.search); const current = params.get('q') || ''; if (!loading && debouncedSearch !== current) updateUrl(1, size, debouncedSearch, stockFilter); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -126,12 +139,12 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
         const { error: costError } = await supabase.from('product_costs').upsert({ product_id: productId, cost }, { onConflict: 'product_id' });
         if (costError) throw costError;
       }
-      setDraft(null); await load();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không lưu được hàng hóa.'); }
+      setDraft(null); await invalidateProductCaches(); await load();
+    } catch (caught) { await invalidateProductCaches(); setError(caught instanceof Error ? caught.message : 'Không lưu được hàng hóa.'); }
     setBusy(false);
   }
   async function archive(product: Product) {
-    confirmAction.current = async () => { const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id }); if (updateError) setError(updateError.message); else await load(); };
+    confirmAction.current = async () => { const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id }); if (updateError) setError(updateError.message); else { await invalidateProductCaches(); await load(); } };
     setConfirmRequest({ title: 'Ngừng kinh doanh hàng hóa?', message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`, confirmLabel: 'Ngừng kinh doanh' });
   }
 
@@ -155,6 +168,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     priceWriteQueues.current.set(queueKey, write);
     try {
       await write;
+      await invalidateProductCaches();
       setRows((current) => current.map((row) => row.id !== product.id ? row : priceListId
         ? { ...row, product_prices: [...(row.product_prices || []).filter((entry) => entry.price_list_id !== priceListId), { price_list_id: priceListId, price: next }] }
         : { ...row, product_costs: { cost: next } }));
@@ -185,7 +199,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     salesRequestRef.current += 1;
     setExpandedId(product.id); setActiveTab('history'); setMovements([]); setSalesStats(null); setError('');
     setStatsFrom(todayLocal()); setStatsTo(todayLocal()); setHistoryBusy(true); setStatsBusy(false);
-    const { data, error: historyError } = await supabase.rpc('get_product_inventory_history', { p_product_id: product.id });
+    let data: unknown[] | null = null; let historyError: Error | null = null;
+    try { data = await fetchCachedQuery(queryClient, supabase, ['product-inventory-history', product.id], async () => { const result = await supabase.rpc('get_product_inventory_history', { p_product_id: product.id }); if (result.error) throw result.error; return result.data as unknown as unknown[]; }); }
+    catch (caught) { historyError = caught instanceof Error ? caught : new Error('Không tải được nhật ký tồn kho.'); }
     if (historyRequestRef.current !== historyRequest || expandedProductRef.current !== product.id) return;
     setHistoryBusy(false);
     if (historyError) setError(historyError.message); else setMovements((data || []) as Movement[]);
@@ -195,9 +211,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     if (!from || !to) return;
     const request = ++salesRequestRef.current;
     setStatsBusy(true);
-    const { data, error: statsError } = await supabase.rpc('get_product_sales_summary', {
-      p_product_id: productId, p_from: from, p_to: to,
-    });
+    let data: unknown = null; let statsError: Error | null = null;
+    try { data = await fetchCachedQuery(queryClient, supabase, ['product-sales-summary', productId, from, to], async () => { const result = await supabase.rpc('get_product_sales_summary', { p_product_id: productId, p_from: from, p_to: to }); if (result.error) throw result.error; return result.data; }); }
+    catch (caught) { statsError = caught instanceof Error ? caught : new Error('Không tải được thống kê bán.'); }
     if (salesRequestRef.current !== request || expandedProductRef.current !== productId) return;
     setStatsBusy(false);
     if (statsError) setError(statsError.message);
@@ -254,7 +270,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     setExportBusy(true); setError('');
     const from = exportKind === 'sales' ? exportFrom : null;
     const to = exportKind === 'sales' ? exportTo : null;
-    const { data, error: exportError } = await supabase.rpc('export_products', { p_from: from, p_to: to });
+    let data: unknown = null; let exportError: Error | null = null;
+    try { data = await fetchCachedQuery(queryClient, supabase, ['product-export', from, to, canViewCost], async () => { const result = await supabase.rpc('export_products', { p_from: from, p_to: to }); if (result.error) throw result.error; return result.data; }); }
+    catch (caught) { exportError = caught instanceof Error ? caught : new Error('Không xuất được hàng hóa.'); }
     setExportBusy(false);
     if (exportError) { setError(exportError.message); toast.error('Không xuất được hàng hóa.'); return; }
     const exported = (data || []) as ExportProduct[];

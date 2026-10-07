@@ -7,9 +7,12 @@ import { createClient } from '@/lib/supabase/client';
 import type { PriceList } from '@/lib/types';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 export function PriceListManagement() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [lists, setLists] = useState<PriceList[]>([]);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<PriceList | null>(null);
@@ -18,12 +21,18 @@ export function PriceListManagement() {
   const [loading, setLoading] = useState(true);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
+  const invalidateLists = async () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['price-lists'] }),
+    queryClient.invalidateQueries({ queryKey: ['active-price-lists'] }),
+    queryClient.invalidateQueries({ queryKey: ['products'] }),
+    queryClient.invalidateQueries({ queryKey: ['pos-products'] }),
+  ]);
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error: loadError } = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at');
-    if (loadError) setError(loadError.message); else setLists((data || []) as PriceList[]);
+    try { const data = await fetchCachedQuery(queryClient, supabase, ['price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at'); if (result.error) throw result.error; return result.data; }); setLists((data || []) as PriceList[]); setError(''); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được bảng giá.'); }
     setLoading(false);
-  }, [supabase]);
+  }, [queryClient, supabase]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function createList(event: React.FormEvent) {
     event.preventDefault(); if (!name.trim()) return; setBusy(true); setError('');
@@ -31,28 +40,28 @@ export function PriceListManagement() {
     if (createError) { setError(createError.message); setBusy(false); return; }
     const defaultList = lists.find((list) => list.is_default);
     if (defaultList) {
-      const { data: oldPrices, error: readError } = await supabase.from('product_prices').select('product_id,price').eq('price_list_id', defaultList.id);
-      if (!readError && oldPrices?.length) {
+      const oldPrices = await fetchCachedQuery(queryClient, supabase, ['product-prices', defaultList.id], async () => { const result = await supabase.from('product_prices').select('product_id,price').eq('price_list_id', defaultList.id); if (result.error) throw result.error; return result.data; }).catch(() => null);
+      if (oldPrices?.length) {
         const sourcePrices = oldPrices as unknown as { product_id: string; price: number }[];
         const { error: copyError } = await supabase.from('product_prices').insert(sourcePrices.map((item) => ({ product_id: item.product_id, price_list_id: created.id, price: item.price })));
         if (copyError) setError('Bảng giá đã tạo nhưng chưa sao chép giá: ' + copyError.message);
       }
     }
-    setName(''); setBusy(false); await load();
+    setName(''); setBusy(false); await invalidateLists(); await load();
   }
   async function saveName(event: React.FormEvent) {
     event.preventDefault(); if (!renaming) return; setBusy(true);
     const { error: updateError } = await supabase.from('price_lists').update({ name: renaming.name.trim() }).eq('id', renaming.id);
-    setError(updateError?.message || ''); setBusy(false); if (!updateError) { setRenaming(null); await load(); }
+    setError(updateError?.message || ''); setBusy(false); if (!updateError) { setRenaming(null); await invalidateLists(); await load(); }
   }
   async function setDefault(list: PriceList) {
     const { error: updateError } = await supabase.rpc('set_default_price_list', { p_price_list_id: list.id });
-    setError(updateError?.message || ''); if (!updateError) await load();
+    setError(updateError?.message || ''); if (!updateError) { await invalidateLists(); await load(); }
   }
   async function toggle(list: PriceList) {
     if (list.is_default && list.is_active) { setError('Hãy chọn bảng giá mặc định khác trước khi ngừng bảng này.'); return; }
     const { error: updateError } = await supabase.from('price_lists').update({ is_active: !list.is_active }).eq('id', list.id);
-    setError(updateError?.message || ''); if (!updateError) await load();
+    setError(updateError?.message || ''); if (!updateError) { await invalidateLists(); await load(); }
   }
   async function remove(list: PriceList) {
     if (busy || list.is_default) return;
@@ -61,7 +70,7 @@ export function PriceListManagement() {
     const { error: deleteError } = await supabase.rpc('delete_price_list', { p_price_list_id: list.id });
     setBusy(false);
     if (deleteError) setError(deleteError.message);
-    else { toast.success('Đã xóa bảng giá ' + list.name + '.'); await load(); }
+    else { toast.success('Đã xóa bảng giá ' + list.name + '.'); await invalidateLists(); await load(); }
     };
     setConfirmRequest({ title: 'Xóa bảng giá?', message: `Xóa "${list.name}"? Giá liên quan sẽ bị xóa; tên trên hóa đơn cũ vẫn được giữ.`, confirmLabel: 'Xóa bảng giá' });
   }

@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 export function AccountSettings() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState(''); const [name, setName] = useState(''); const [oldPassword, setOldPassword] = useState(''); const [newPassword, setNewPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { void (async () => { const { data: { user } } = await supabase.auth.getUser(); setEmail(user?.email || ''); const { data } = await supabase.from('profiles').select('display_name').eq('id', user?.id).single(); setName(data?.display_name || ''); })(); }, [supabase]);
+  useEffect(() => { let active = true; void fetchCachedQuery(queryClient, supabase, ['account-settings'], async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) throw new Error('Phiên đăng nhập đã hết hạn.'); const { data, error } = await supabase.from('profiles').select('display_name').eq('id', user.id).single(); if (error) throw error; return { email: user.email || '', name: data?.display_name || '' }; }).then((profile) => { if (active) { setEmail(profile.email); setName(profile.name); } }).catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Không tải được thông tin tài khoản.'); }); return () => { active = false; }; }, [queryClient, supabase]);
   async function save(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(''); setMessage('');
     const authUpdate: { email?: string } = {}; if (email) authUpdate.email = email;
     if (Object.keys(authUpdate).length) { const { error: authError } = await supabase.auth.updateUser(authUpdate); if (authError) { setError(authError.message); setBusy(false); return; } }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setError('Phiên đăng nhập đã hết hạn.'); setBusy(false); return; }
     const { error: profileError } = await supabase.from('profiles').update({ display_name: name }).eq('id', user.id);
-    setBusy(false); if (profileError) setError(profileError.message); else { setMessage('Đã lưu thay đổi. Nếu đổi email, hãy xác nhận email mới theo hướng dẫn từ Supabase.'); }
+    setBusy(false); if (profileError) setError(profileError.message); else { await queryClient.invalidateQueries({ queryKey: ['account-settings'] }); setMessage('Đã lưu thay đổi. Nếu đổi email, hãy xác nhận email mới theo hướng dẫn từ Supabase.'); }
   }
   async function changePassword(event: React.FormEvent) {
     event.preventDefault(); setError(''); setMessage('');

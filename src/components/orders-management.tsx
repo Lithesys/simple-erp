@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 import { useDebounce } from '@/lib/debounce';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string };
 type Line = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_price: number; line_total: number };
@@ -60,7 +61,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlQuery) next.set('q', urlQuery); if (urlFrom) next.set('from', urlFrom); if (urlTo) next.set('to', urlTo); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
   }, [canReadAll, debouncedQuery, from, page, queryClient, size, supabase, to, userId]);
   useEffect(() => { const params = new URLSearchParams(window.location.search); const parsedSize = Number(params.get('size')); const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20,50,100].includes(parsedSize) ? parsedSize : 20, params.get('q') || '', params.get('from') || '', params.get('to') || ''); }, 0); return () => window.clearTimeout(timer); }, [load]);
-  const open = useCallback(async (order: Order) => { setItems([]); setOriginalItems([]); setSelected(null); setEditing(false); const { data, error: itemError } = await supabase.from('order_items').select('id,sku,product_name,unit,quantity,unit_price,line_total').eq('order_id', order.id); if (itemError) setError(itemError.message); else { const lines = (data || []) as Line[]; setItems(lines); setOriginalItems(lines); setSelected(order); setEditCustomer({ name: order.customer_name, phone: order.customer_phone || '', address: order.customer_address || '' }); setEditDiscount(String(order.discount)); } }, [supabase]);
+  const open = useCallback(async (order: Order) => { setItems([]); setOriginalItems([]); setSelected(null); setEditing(false); try { const data = await fetchCachedQuery(queryClient, supabase, ['order-items', order.id], async () => { const result = await supabase.from('order_items').select('id,sku,product_name,unit,quantity,unit_price,line_total').eq('order_id', order.id); if (result.error) throw result.error; return result.data; }); const lines = (data || []) as Line[]; setItems(lines); setOriginalItems(lines); setSelected(order); setEditCustomer({ name: order.customer_name, phone: order.customer_phone || '', address: order.customer_address || '' }); setEditDiscount(String(order.discount)); } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết đơn hàng.'); } }, [queryClient, supabase]);
   async function saveOrderEdit() {
     if (!selected || savingEdit) return;
     setSavingEdit(true); setError('');
@@ -68,6 +69,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     setSavingEdit(false);
     if (editError) { setError(editError.message); return; }
     const result = data as { subtotal: number; discount: number; total: number };
+    await queryClient.invalidateQueries({ queryKey: ['order-items', selected.id] });
     const updated = { ...selected, customer_name: editCustomer.name.trim(), customer_phone: editCustomer.phone, customer_address: editCustomer.address, subtotal: Number(result.subtotal), discount: Number(result.discount), total: Number(result.total) };
     setSelected(updated); const updatedItems = items.filter((item) => item.quantity > 0).map((item) => ({ ...item, line_total: Math.round(Number(item.unit_price) * Number(item.quantity)) })); setItems(updatedItems); setOriginalItems(updatedItems);
     setEditing(false); toast.success('Đã cập nhật đơn hàng và tồn kho.');

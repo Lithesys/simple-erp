@@ -5,11 +5,14 @@ import { createClient } from '@/lib/supabase/client';
 import { SearchInputField } from '@/components/search-input-field';
 import type { Customer } from '@/lib/customers';
 import { useDebounce } from '@/lib/debounce';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
 
 export function CustomerPicker({ value, onChange, disabled, inputRef, compact = false }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null>; compact?: boolean }) {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Customer[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -21,13 +24,21 @@ export function CustomerPicker({ value, onChange, disabled, inputRef, compact = 
     let active = true;
     const timer = window.setTimeout(async () => {
       setStatus('Đang tìm…');
-      const { data, error } = await supabase.rpc('search_customers', { p_query: debouncedName, p_offset: 0, p_limit: 8 });
+      let data: { rows?: Customer[] } | null = null;
+      let error: Error | null = null;
+      try {
+        data = await fetchCachedQuery(queryClient, supabase, ['customer-suggestions', debouncedName, 8], async () => {
+          const result = await supabase.rpc('search_customers', { p_query: debouncedName, p_offset: 0, p_limit: 8 });
+          if (result.error) throw result.error;
+          return result.data;
+        });
+      } catch (caught) { error = caught instanceof Error ? caught : new Error('Request failed'); }
       if (!active) return;
       setRows(error ? [] : data?.rows ?? []); setActiveIndex(0);
       setStatus(error ? 'Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin.' : data?.rows?.length ? '' : 'Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.');
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [open, debouncedName, supabase]);
+  }, [open, debouncedName, supabase, queryClient]);
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
   return <div className="pos-customer-picker" style={compact ? { display: 'contents' } : { display: 'grid', gap: 10, marginBottom: 11 }}>
     <div className="pos-customer-search" style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>

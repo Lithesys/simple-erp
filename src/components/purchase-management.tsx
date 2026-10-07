@@ -13,6 +13,8 @@ import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 import { useDebounce } from '@/lib/debounce';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number; product_costs?: { cost: number } | null };
 type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total: number };
@@ -26,6 +28,7 @@ function localDateTimeValue() {
 
 export function PurchaseManagement() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [products, setProducts] = useState<PurchaseProduct[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
@@ -52,15 +55,21 @@ export function PurchaseManagement() {
 
   const load = async () => {
     setLoading(true);
-    const [productResult, orderResult] = await Promise.all([
-      supabase.from('products').select('id,sku,name,unit,stock,product_costs(cost)').eq('is_active', true).order('name').limit(1000),
-      supabase.from('purchase_orders').select('id,purchase_no,purchased_at,received_at,status,total').order('purchased_at', { ascending: false }).limit(200),
+    try {
+    const [productRows, orderRows] = await Promise.all([
+      fetchCachedQuery(queryClient, supabase, ['purchase-products'], async () => { const result = await supabase.from('products').select('id,sku,name,unit,stock,product_costs(cost)').eq('is_active', true).order('name').limit(1000); if (result.error) throw result.error; return result.data; }),
+      fetchCachedQuery(queryClient, supabase, ['purchase-orders'], async () => { const result = await supabase.from('purchase_orders').select('id,purchase_no,purchased_at,received_at,status,total').order('purchased_at', { ascending: false }).limit(200); if (result.error) throw result.error; return result.data; }),
     ]);
-    if (productResult.error) setError(productResult.error.message);
-    else setProducts((productResult.data || []) as PurchaseProduct[]);
-    if (orderResult.error) setError(orderResult.error.message);
-    else setOrders((orderResult.data || []) as PurchaseOrder[]);
+    setProducts((productRows || []) as PurchaseProduct[]);
+    setOrders((orderRows || []) as PurchaseOrder[]);
+    setError('');
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được dữ liệu nhập hàng.'); }
     setLoading(false);
+  };
+
+  const refreshAfterWrite = async () => {
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ['purchase-products'] }), queryClient.invalidateQueries({ queryKey: ['purchase-orders'] }), queryClient.invalidateQueries({ queryKey: ['purchase-order-items'] }), queryClient.invalidateQueries({ queryKey: ['purchase-order-edit-items'] }), queryClient.invalidateQueries({ queryKey: ['product-inventory-history'] }), queryClient.invalidateQueries({ queryKey: ['products'] })]);
+    await load();
   };
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -109,26 +118,22 @@ export function PurchaseManagement() {
     if (saveError) { setError(saveError.message); toast.error('Không tạo được đơn nhập hàng.'); return; }
     setCreateOpen(false); setLines([]); setRetryKey(null);
     toast.success('Đã tạo đơn nhập ' + data.purchase_no + ' · Đang đợi duyệt.');
-    await load();
+    await refreshAfterWrite();
   }
 
   async function openOrder(order: PurchaseOrder) {
     setSelectedOrder(order); setSelectedItems([]); setError('');
-    const { data, error: itemsError } = await supabase.from('purchase_order_items')
-      .select('id,sku,product_name,unit,quantity,unit_cost,line_total')
-      .eq('purchase_order_id', order.id);
-    if (itemsError) setError(itemsError.message);
-    else setSelectedItems((data || []) as PurchaseItem[]);
+    try { const data = await fetchCachedQuery(queryClient, supabase, ['purchase-order-items', order.id], async () => { const result = await supabase.from('purchase_order_items').select('id,sku,product_name,unit,quantity,unit_cost,line_total').eq('purchase_order_id', order.id); if (result.error) throw result.error; return result.data; }); setSelectedItems((data || []) as PurchaseItem[]); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết đơn nhập.'); }
   }
 
 
   async function editOrder(order: PurchaseOrder) {
     if (order.status === 'cancelled') return;
     setSelectedItems([]); setSelectedOrder(order); setEditingOrderId(order.id); setError('');
-    const { data: rawItems, error: itemsError } = await supabase.from('purchase_order_items')
-      .select('id,product_id,quantity,unit_cost,sku,product_name,unit,line_total')
-      .eq('purchase_order_id', order.id);
-    if (itemsError) { setEditingOrderId(null); setSelectedOrder(null); setError(itemsError.message); return; }
+    let rawItems: unknown;
+    try { rawItems = await fetchCachedQuery(queryClient, supabase, ['purchase-order-edit-items', order.id], async () => { const result = await supabase.from('purchase_order_items').select('id,product_id,quantity,unit_cost,sku,product_name,unit,line_total').eq('purchase_order_id', order.id); if (result.error) throw result.error; return result.data; }); }
+    catch (caught) { setEditingOrderId(null); setSelectedOrder(null); setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết đơn nhập.'); return; }
     const data = (rawItems || []) as { id: string; product_id: string | null; quantity: number; unit_cost: number; sku: string; product_name: string; unit: string; line_total: number }[];
     setEditLines(data.map((item) => ({ id: item.id, product_id: item.product_id || '', quantity: String(item.quantity), unit_cost: String(item.unit_cost) })));
     setEditPurchasedAt(new Date(order.purchased_at).toISOString().slice(0, 16));
@@ -149,7 +154,7 @@ export function PurchaseManagement() {
     });
     setBusy(false);
     if (totalError) { setError(totalError.message); return; }
-    setEditingOrderId(null); setSelectedOrder(null); toast.success('Đã cập nhật đơn nhập.'); await load();
+    setEditingOrderId(null); setSelectedOrder(null); toast.success('Đã cập nhật đơn nhập.'); await refreshAfterWrite();
   }
 
   function updateEditLine(id: string, updates: Partial<PurchaseLine>) {
@@ -162,8 +167,8 @@ export function PurchaseManagement() {
     if (order.status === 'cancelled') return;
     confirmAction.current = async () => {
       const { error: deleteError } = await supabase.rpc('delete_purchase_order', { p_purchase_order_id: order.id });
-      if (deleteError) setError(deleteError.message); else { setSelectedOrder(null); toast.success('Đã xóa đơn nhập.'); await load(); }
-    };
+      if (deleteError) setError(deleteError.message); else { setSelectedOrder(null); toast.success('Đã xóa đơn nhập.'); await refreshAfterWrite(); }
+  };
     setConfirmRequest({ title: 'Xóa đơn nhập hàng?', message: order.status === 'received' ? `Hủy ${order.purchase_no} sẽ trừ các mặt hàng đã nhập khỏi tồn kho. Đơn chỉ được xóa nếu số tồn hiện tại đủ để trừ; đơn vẫn được lưu trong lịch sử. ` : `Đơn ${order.purchase_no} sẽ được chuyển vào lịch sử đã hủy.`, confirmLabel: 'Xóa đơn' });
   }
 
@@ -176,7 +181,7 @@ export function PurchaseManagement() {
     if (receiveError) { setError(receiveError.message); toast.error('Không duyệt được đơn nhập hàng.'); return; }
     setSelectedOrder(null); setSelectedItems([]);
     toast.success('Đã nhập kho thành công. Nhật ký tồn kho đã được cập nhật.');
-    await load();
+    await refreshAfterWrite();
     };
     setConfirmRequest({ title: 'Duyệt đơn nhập hàng?', message: `Duyệt ${order.purchase_no}? Số lượng hàng sẽ được cộng vào tồn kho.`, confirmLabel: 'Duyệt và nhập kho' });
   }

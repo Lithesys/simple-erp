@@ -11,9 +11,12 @@ import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 import { useRef } from 'react';
 import { useDebounce } from '@/lib/debounce';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 export function CustomerManagement({ canManage }: { canManage: boolean }) {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [rows, setRows] = useState<Customer[]>([]);
   const [query, setQuery] = usePreference('customers.search', '');
   const debouncedQuery = useDebounce(query);
@@ -30,15 +33,23 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoading(true);
-      const result = await supabase.rpc('search_customers', { p_query: debouncedQuery, p_offset: page * 20, p_limit: 20 });
+      try {
+      const data = await fetchCachedQuery(queryClient, supabase, ['customers', debouncedQuery, page, 20], async () => {
+        const response = await supabase.rpc('search_customers', { p_query: debouncedQuery, p_offset: page * 20, p_limit: 20 });
+        if (response.error) throw response.error;
+        return response.data;
+      });
       if (!active) return;
       setLoading(false);
-      if (result.error) { setError(result.error.message); setRows([]); return; }
-      setRows(result.data?.rows ?? []); setTotal(result.data?.total ?? 0); setError('');
-      if (page > 0 && !result.data?.rows?.length) setPage(page - 1);
+      setRows(data?.rows ?? []); setTotal(data?.total ?? 0); setError('');
+      if (page > 0 && !data?.rows?.length) setPage(page - 1);
+      } catch (caught) {
+        if (!active) return;
+        setLoading(false); setError(caught instanceof Error ? caught.message : 'Không tải được khách hàng.'); setRows([]);
+      }
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [supabase, debouncedQuery, page, revision]);
+  }, [supabase, queryClient, debouncedQuery, page, revision]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!editing || busy) return;
@@ -49,7 +60,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
         ? await supabase.from('customers').update(values).eq('id', editing.id).select('id').single()
         : await supabase.from('customers').insert(values).select('id').single();
       if (result.error) throw result.error;
-      setEditing(null); setRevision((value) => value + 1);
+      setEditing(null); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['customer-suggestions'] })]); setRevision((value) => value + 1);
     } catch (error) { setError(error instanceof Error ? error.message : (error as { message: string }).message); }
     finally { setBusy(false); }
   }
@@ -59,7 +70,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
     setBusy(true); setError('');
     const result = await supabase.from('customers').delete().eq('id', customer.id).select('id').single();
     setBusy(false);
-    if (result.error) setError(result.error.message); else setRevision((value) => value + 1);
+    if (result.error) setError(result.error.message); else { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['customer-suggestions'] })]); setRevision((value) => value + 1); }
     };
     setConfirmRequest({ title: 'Xóa khách hàng?', message: `Xóa "${customer.name}"? Thông tin trên hóa đơn cũ vẫn được giữ nguyên.`, confirmLabel: 'Xóa khách hàng' });
   }

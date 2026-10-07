@@ -14,12 +14,15 @@ import { formatDateTime } from '@/lib/date';
 import { AppSelect } from '@/components/app-select';
 import { normalizeSearchText } from '@/lib/search';
 import { useDebounce } from '@/lib/debounce';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 import type { CartLine, PriceList, Product } from '@/lib/types';
 
 type Receipt = { order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
 
 export function PointOfSale() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [products, setProducts] = useState<Product[]>([]);
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
   const [listId, setListId] = useState('');
@@ -39,29 +42,32 @@ export function PointOfSale() {
   const [activeProductIndex, setActiveProductIndex] = useState(0);
 
   const load = useCallback(async () => {
-    let productError = '';
+    try {
     const loadAllProducts = async () => {
       const all: Product[] = [];
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase.from('products')
           .select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)')
           .eq('is_active', true).order('name').range(offset, offset + 499);
-        if (error) { productError = error.message; return all; }
+        if (error) throw error;
         const batch = (data ?? []) as unknown as Product[];
         all.push(...batch);
         if (batch.length < 500) return all;
       }
     };
-    const [nextProducts, listResult] = await Promise.all([
-      loadAllProducts(),
-      supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'),
+    const [nextProducts, nextLists] = await Promise.all([
+      fetchCachedQuery(queryClient, supabase, ['pos-products'], loadAllProducts),
+      fetchCachedQuery(queryClient, supabase, ['active-price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'); if (result.error) throw result.error; return result.data; }),
     ]);
-    if (productError || listResult.error) { setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.'); return null; }
-    const nextLists = (listResult.data ?? []) as PriceList[];
-    setProducts(nextProducts); setPriceLists(nextLists);
-    setListId((current) => current || nextLists.find((item) => item.is_default)?.id || nextLists[0]?.id || '');
+    const nextListsTyped = (nextLists ?? []) as PriceList[];
+    setProducts(nextProducts); setPriceLists(nextListsTyped);
+    setListId((current) => current || nextListsTyped.find((item) => item.is_default)?.id || nextListsTyped[0]?.id || '');
     return nextProducts;
-  }, [supabase]);
+    } catch {
+      setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.');
+      return null;
+    }
+  }, [queryClient, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   const filtered = useMemo(() => {
@@ -126,6 +132,7 @@ export function PointOfSale() {
       setNotice(stale ? error.message + '. Giá đã được tải mới; vui lòng kiểm tra lại rồi thanh toán.' : error.message.replace(/^Error: /, ''));
       if (stale) {
         setRetryKey(null);
+        await queryClient.invalidateQueries({ queryKey: ['pos-products'] });
         const fresh = await load();
         if (fresh) setCart((current) => current.map((line) => { const product = fresh.find((item) => item.id === line.product.id); return product ? { ...line, product, price: product.product_prices?.find((item) => item.price_list_id === listId)?.price ?? 0 } : line; }));
       }
@@ -136,6 +143,16 @@ export function PointOfSale() {
     setCart([]); setCustomer(''); setCustomerPhone(''); setCustomerAddress(''); setDiscount(0); setRetryKey(null);
     toast.success('Thanh toán thành công · ' + result.order_no);
     window.setTimeout(() => window.print(), 300);
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['pos-products'] }),
+      queryClient.invalidateQueries({ queryKey: ['purchase-products'] }),
+      queryClient.invalidateQueries({ queryKey: ['products'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['orders-summary'] }),
+      queryClient.invalidateQueries({ queryKey: ['product-inventory-history'] }),
+      queryClient.invalidateQueries({ queryKey: ['product-sales-summary'] }),
+    ]);
     await load();
   }
 

@@ -5,6 +5,8 @@ import { Pencil, Plus, Shield, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Role = { id: string; name: string; description: string; permissions: string[]; is_system: boolean };
 const permissionCategories = [
@@ -31,6 +33,7 @@ const permissionGroups = permissionCategories.flatMap((group) => group.permissio
 
 export function RoleManagement() {
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const [roles, setRoles] = useState<Role[]>([]);
   const [editing, setEditing] = useState<Role | null>(null);
   const [error, setError] = useState('');
@@ -38,19 +41,19 @@ export function RoleManagement() {
   const [loading, setLoading] = useState(true);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
-  const load = useCallback(async () => { setLoading(true); const { data, error: loadError } = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (loadError) setError(loadError.message); else setRoles((data || []) as Role[]); setLoading(false); }, [supabase]);
+  const load = useCallback(async () => { setLoading(true); try { const data = await fetchCachedQuery(queryClient, supabase, ['roles'], async () => { const result = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (result.error) throw result.error; return result.data; }); setRoles((data || []) as Role[]); setError(''); } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được vai trò.'); } finally { setLoading(false); } }, [queryClient, supabase]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!editing) return; setBusy(true); setError('');
     const values = { name: editing.name.trim(), description: editing.description.trim(), permissions: editing.permissions };
     const result = editing.id ? await supabase.from('roles').update(values).eq('id', editing.id) : await supabase.from('roles').insert(values);
-    setBusy(false); if (result.error) setError(result.error.message); else { setEditing(null); await load(); }
+    setBusy(false); if (result.error) setError(result.error.message); else { setEditing(null); await Promise.all([queryClient.invalidateQueries({ queryKey: ['roles'] }), queryClient.invalidateQueries({ queryKey: ['accounts'] })]); await load(); }
   }
   async function remove(role: Role) {
     if (role.is_system) return;
     confirmAction.current = async () => {
     const { error: deleteError } = await supabase.from('roles').delete().eq('id', role.id);
-    if (deleteError) setError(deleteError.message); else await load();
+    if (deleteError) setError(deleteError.message); else { await Promise.all([queryClient.invalidateQueries({ queryKey: ['roles'] }), queryClient.invalidateQueries({ queryKey: ['accounts'] })]); await load(); }
     };
     setConfirmRequest({ title: 'Xóa vai trò?', message: `Xóa "${role.name}"? Hãy chuyển tài khoản sang vai trò khác trước.`, confirmLabel: 'Xóa vai trò' });
   }
