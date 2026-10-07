@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Search, X, Boxes } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd, todayLocal } from '@/lib/format';
@@ -24,6 +24,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'out-of-stock'>('all');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,11 +51,15 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     const initialPage = Math.max(1, Number(params.get('page')) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20;
     const initialSearch = params.get('q') || '';
-    setPage(initialPage); setSize(initialSize); setSearch(initialSearch);
+    const initialStockFilter = (['all', 'in-stock', 'out-of-stock'].includes(params.get('stock') || '') ? params.get('stock') : 'all') as 'all' | 'in-stock' | 'out-of-stock';
+    setPage(initialPage); setSize(initialSize); setSearch(initialSearch); setStockFilter(initialStockFilter);
+    let productsQuery = supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)' + (canViewCost ? ',product_costs(cost)' : ''), { count: 'exact' })
+      .eq('is_active', true).order('name').range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
+      .ilike('name', '%' + initialSearch.replace(/[%_]/g, '') + '%');
+    if (initialStockFilter === 'in-stock') productsQuery = productsQuery.gt('stock', 0);
+    if (initialStockFilter === 'out-of-stock') productsQuery = productsQuery.lte('stock', 0);
     const [productsResult, listsResult] = await Promise.all([
-      supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)' + (canViewCost ? ',product_costs(cost)' : ''), { count: 'exact' })
-        .eq('is_active', true).order('name').range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
-        .ilike('name', '%' + initialSearch.replace(/[%_]/g, '') + '%'),
+      productsQuery,
       supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'),
     ]);
     if (!productsResult.error) { setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0); }
@@ -62,9 +67,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   }, [canViewCost, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
-  function updateUrl(nextPage: number, nextSize = size, nextSearch = search) {
-    setPage(nextPage); setSize(nextSize); setSearch(nextSearch);
-    const params = new URLSearchParams(); if (nextPage > 1) params.set('page', String(nextPage)); if (nextSize !== 20) params.set('size', String(nextSize)); if (nextSearch) params.set('q', nextSearch);
+  function updateUrl(nextPage: number, nextSize = size, nextSearch = search, nextStockFilter = stockFilter) {
+    setPage(nextPage); setSize(nextSize); setSearch(nextSearch); setStockFilter(nextStockFilter);
+    const params = new URLSearchParams(); if (nextPage > 1) params.set('page', String(nextPage)); if (nextSize !== 20) params.set('size', String(nextSize)); if (nextSearch) params.set('q', nextSearch); if (nextStockFilter !== 'all') params.set('stock', nextStockFilter);
     window.history.replaceState(null, '', '/management/products' + (params.size ? '?' + params.toString() : ''));
     window.setTimeout(() => { void load(); }, 0);
   }
@@ -199,9 +204,21 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   }
 
   return <>
-    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" onClick={() => { setError(''); setExportKind('inventory'); setSelectedExportFields(['sku', 'name', 'unit', 'stock']); setExportOpen(true); }}><Download size={15} /> Xuất dữ liệu</button>{canCreate && <button className="btn btn-primary" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div></div>
-    <div className="toolbar"><label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" style={{ width: '100%' }} placeholder="Tìm theo tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></label><span className="muted" style={{ fontSize: 12 }}>{total} mặt hàng</span></div>
+    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-outline" onClick={() => { setError(''); setExportKind('inventory'); setSelectedExportFields(['sku', 'name', 'unit', 'stock']); setExportOpen(true); }}><Download size={15} /> Xuất dữ liệu</button>{canCreate && <button className="btn btn-outline" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div></div>
     {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
+    <div className="product-workspace">
+    <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
+      <div className="filter-panel-title"><Boxes size={17} /><span>Bộ lọc</span></div>
+      <label className="filter-label" htmlFor="product-search">Tìm hàng hóa</label>
+      <div className="product-search"><Search size={15} aria-hidden="true" /><input id="product-search" className="field" placeholder="Tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></div>
+      <fieldset className="filter-group"><legend>Tình trạng tồn kho</legend>
+        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'all'} onChange={() => updateUrl(1, size, search, 'all')} />Tất cả hàng hóa</label>
+        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'in-stock'} onChange={() => updateUrl(1, size, search, 'in-stock')} />Còn hàng</label>
+        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'out-of-stock'} onChange={() => updateUrl(1, size, search, 'out-of-stock')} />Hết hàng</label>
+      </fieldset>
+      <button className="btn btn-text filter-reset" onClick={() => updateUrl(1, size, '', 'all')}>Xóa bộ lọc</button>
+    </aside>
+    <div className="product-results"><div className="results-toolbar"><span className="muted">{total} mặt hàng</span></div>
     <section className="card table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th>Tồn kho</th>{lists.map((list) => <th key={list.id}>{list.name}</th>)}{canViewCost && <th>Giá vốn</th>}<th></th></tr></thead>
       <tbody>{rows.map((product) => <Fragment key={product.id}>
         <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
@@ -238,6 +255,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       </div>{error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}
       <div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setExportOpen(false)}>Hủy</button><button className="btn btn-primary" disabled={exportBusy || selectedExportFields.length === 0 || (exportKind === 'sales' && (!exportFrom || !exportTo))} onClick={() => void exportProducts()}>{exportBusy ? 'Đang xuất…' : 'Tải CSV'}</button></div>
     </section></div>}
+    </div></div>
     {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Chỉnh sửa hàng hóa' : 'Thêm hàng hóa'}</h2><button className="btn btn-quiet" onClick={() => { setDraft(null); setError(''); }}><X size={18} /></button></div>
       <form onSubmit={save}><div className="modal-form"><label className="form-label span-2">Tên hàng hóa<input className="field" required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="form-label">Đơn vị tính<input className="field" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="cái, kg, lít…" /></label>

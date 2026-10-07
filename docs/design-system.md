@@ -32,15 +32,22 @@ Roboto được nạp một lần bằng `next/font/google` trong root layout, c
 - Bo góc: input 5px, button 8px, lớn 10px, panel phụ 12px, tròn 999px.
 - Bóng: `--shadow-card`, `--shadow-search`, `--shadow-focus`.
 
-Ô `.field` dùng chiều cao 32px và chữ 12px để phù hợp luồng thao tác POS gọn. Các select React và menu ngày dùng cùng kích thước, màu và focus state từ token. Giữ kích thước chữ chuyên biệt của bảng và hóa đơn in.
+Ô `.field` trong POS dùng chiều cao 32px và chữ 12px; các select React và menu ngày theo cùng kích thước, màu và focus state. Khu vực quản trị dùng chiều cao compact 34px. Hóa đơn in và bảng giữ kích thước chữ chuyên biệt.
+
+## Bố cục quản trị compact
+
+Các trang quản trị dùng thanh tiện ích 48px và navbar xanh 47px. Nội dung bắt đầu với lề 16px. Bảng hàng hóa dùng panel lọc 264px và khoảng cách 10px trên desktop; dưới 980px panel thu còn 220px, dưới 720px panel xếp lên trên bảng. Header và dòng bảng cao 44px, control compact cao 34px. Các số đo này là token `--utility-bar-height`, `--primary-nav-height`, `--page-inset`, `--filter-panel-width`, `--table-row-height` và `--control-height-compact`.
+
+Panel có tìm theo tên và lọc Tất cả / Còn hàng / Hết hàng. Lọc được áp dụng ở truy vấn dữ liệu và lưu cùng tham số URL; Xóa bộ lọc đặt lại cả từ khóa lẫn trạng thái tồn. Các cột giá và tồn kho canh phải.
 
 ## Thành phần và trạng thái
 
 - `.btn.btn-primary`: nền primary, chữ trắng.
 - `.btn.btn-secondary`: nền secondary, chữ trắng.
 - `.btn.btn-text`: trong suốt, chữ primary, độ đậm 400.
-- `.btn.btn-xl`, `.btn-pay`, `.btn-print`: chữ 16px/500, padding 13px 26px, bo góc 10px. Nút In giữ padding ngang 8px cho cột 90px hiện có.
-- `.field`: ô nhập có border và focus ring. `.card`, `.pos-panel`: nền surface.
+- `.btn` trong khu vực quản trị: cao tối thiểu 36px, padding ngang 12px. Nút thêm hàng hóa là nền trắng, viền xanh; nút phân trang nền trắng, viền xám.
+- `.btn.btn-xl`, `.btn-pay`, `.btn-print`: chữ 16px/500, padding 13px 26px, bo góc 10px.
+- `.field` quản trị: cao 34px, padding ngang 10px, bo góc 8px. `.card`, `.pos-panel`: nền surface.
 
 Hover, focus và disabled là **quy ước bổ sung của dự án**, chưa được xác minh với KiotViet: hover dùng `--primary-hover`/`--secondary-hover`; focus bàn phím có outline; disabled giảm opacity và đổi con trỏ. Focus trên thanh xanh dùng outline trắng.
 
@@ -68,9 +75,14 @@ Tailwind cũng có semantic utilities như `bg-primary`, `bg-surface`, `text-tex
 
 Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Kiểm tra trực quan đăng nhập, POS, bảng quản lý, modal, focus, disabled, màn hình nhỏ và hóa đơn in. Kiểm tra trang được bảo vệ cần phiên đăng nhập; build thành công không thay thế việc kiểm tra các trạng thái này.
 
-### Kết quả triển khai ngày 06/10/2026
+### Kết quả triển khai bộ token ngày 06/10/2026
 
 - Lint, typecheck, 11 bài test và production build thành công.
 - Trang đăng nhập đã được xem trên trình duyệt ở 1280 × 720: font tính toán là Roboto, nút có nền `rgb(0, 112, 244)`, chữ trắng và bo góc 8px.
 - Quét source không còn mã màu hex/RGB/HSL ngoài `tokens.css`, không có token được tham chiếu nhưng chưa định nghĩa.
-- Chưa kiểm tra trực quan các trang sau đăng nhập, responsive và bản in trong phiên này.
+
+### Bố cục compact ngày 07/10/2026
+
+- Các trang quản trị dùng thanh tiện ích và navbar riêng; bỏ sidebar dọc để tăng không gian nội dung.
+- Bảng hàng hóa có cột bộ lọc tồn kho, truy vấn thực và kiểu dáng compact.
+- Lint, typecheck và build thành công; chưa kiểm tra trực quan sau đăng nhập hoặc trên màn hình nhỏ.

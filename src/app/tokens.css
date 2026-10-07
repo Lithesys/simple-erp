@@ -20,6 +20,10 @@
   --surface-subtle: #f7f8f9;
   --background: #f0f1f3;
   --background-end: #e8eaed;
+  --page-fill: #f5f6f8;
+  --header-fill: #e4f2ff;
+  --admin-nav: #0875e1;
+  --admin-nav-active: #075bb0;
 
   /* Project extensions, not measured KiotViet states. */
   --primary-hover: #005dc9;
@@ -55,6 +59,13 @@
   --shadow-card: 0 4px 10px rgb(0 0 0 / 8%);
   --shadow-search: 0 0 4px rgb(0 0 0 / 25%);
   --shadow-focus: 0 0 0 3px var(--focus-ring);
+
+  --utility-bar-height: 48px;
+  --primary-nav-height: 47px;
+  --page-inset: 16px;
+  --filter-panel-width: 264px;
+  --table-row-height: 44px;
+  --control-height-compact: 34px;
 }
 
 /* Tailwind utilities share the same semantic palette as plain CSS. */
