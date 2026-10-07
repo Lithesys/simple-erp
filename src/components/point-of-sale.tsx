@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { Minus, Plus, Printer, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { calculateTotals } from '@/lib/pricing';
 import { CustomerPicker } from '@/components/customer-picker';
+import { SearchInputField } from '@/components/search-input-field';
+import { NumberInputField } from '@/components/number-input-field';
 import { AppSelect } from '@/components/app-select';
 import { normalizeSearchText } from '@/lib/search';
 import type { CartLine, PriceList, Product } from '@/lib/types';
@@ -30,6 +32,7 @@ export function PointOfSale() {
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const productSearchRef = useRef<HTMLInputElement>(null);
   const customerInputRef = useRef<HTMLInputElement>(null);
+  const [activeProductIndex, setActiveProductIndex] = useState(0);
 
   const load = useCallback(async () => {
     let productError = '';
@@ -143,14 +146,17 @@ export function PointOfSale() {
     <div className="pos-screen no-print">
       <section className="pos-left">
         <div className="pos-searchbar card">
-          <Search size={17} className="muted" />
-          <input ref={productSearchRef} className="field" autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && filtered[0]) addProduct(filtered[0]); if (e.key === 'Escape') setQuery(''); }} />
-          {query && <button className="btn btn-quiet" onClick={() => setQuery('')}><X size={16} /></button>}
+          <SearchInputField ref={productSearchRef} autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(value) => { setQuery(value); setActiveProductIndex(0); }} onClear={() => { setQuery(''); setActiveProductIndex(0); }} onKeyDown={(e) => {
+            if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index + 1) % filtered.length); }
+            if (e.key === 'ArrowUp' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index - 1 + filtered.length) % filtered.length); }
+            if (e.key === 'Enter' && filtered[activeProductIndex]) { e.preventDefault(); addProduct(filtered[activeProductIndex]); }
+            if (e.key === 'Escape') setQuery('');
+          }} />
         </div>
         {query && <div className="card" style={{ padding: 5, display: 'grid', gap: 2 }}>
-          {filtered.length === 0 ? <div className="muted" style={{ padding: 12, fontSize: 13 }}>Không tìm thấy hàng phù hợp.</div> : filtered.map((product) => {
+          {filtered.length === 0 ? <div className="muted" style={{ padding: 12, fontSize: 13 }}>Không tìm thấy hàng phù hợp.</div> : filtered.map((product, index) => {
             const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
-            return <button key={product.id} className="btn btn-quiet" style={{ display: 'flex', justifyContent: 'space-between', minHeight: 44, textAlign: 'left' }} onClick={() => addProduct(product)}>
+            return <button key={product.id} className={'btn btn-quiet' + (index === activeProductIndex ? ' search-option-active' : '')} aria-selected={index === activeProductIndex} style={{ display: 'flex', justifyContent: 'space-between', minHeight: 44, textAlign: 'left' }} onMouseEnter={() => setActiveProductIndex(index)} onClick={() => addProduct(product)}>
               <span><b>{product.name}</b><span className="muted" style={{ marginLeft: 9 }}>{product.sku}</span></span><span>{price === undefined ? 'Chưa có giá' : formatVnd(price)}</span>
             </button>;
           })}
@@ -160,7 +166,7 @@ export function PointOfSale() {
             <span className="muted">{index + 1}</span>
             <div style={{ minWidth: 0 }}><div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{line.product.name}</div><div className="muted" style={{ fontSize: 11, marginTop: 5 }}>{line.product.sku} · Tồn {formatQuantity(line.product.stock)} {line.product.unit}</div></div>
             <span className="line-price" style={{ textAlign: 'right' }}>{formatVnd(line.price)}</span>
-            <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => setQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><input className="field" aria-label="Số lượng" type="number" step="0.001" min="0.001" value={line.quantity} onChange={(e) => setQuantity(line.product.id, Number(e.target.value))} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => setQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
+            <div className="qty-control"><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Giảm số lượng" onClick={() => setQuantity(line.product.id, line.quantity - 1)}><Minus size={13} /></button><NumberInputField className="field" ariaLabel="Số lượng" step={0.001} min={0.001} value={line.quantity} onChange={(value) => setQuantity(line.product.id, Number(value))} /><button className="btn btn-secondary" style={{ padding: 0, width: 27, minHeight: 29 }} aria-label="Tăng số lượng" onClick={() => setQuantity(line.product.id, line.quantity + 1)}><Plus size={13} /></button></div>
             <b className="line-subtotal" style={{ textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</b>
             <button className="btn btn-quiet" title="Xóa sản phẩm" onClick={() => setQuantity(line.product.id, 0)}><Trash2 size={16} /></button>
           </div>)}
@@ -174,7 +180,7 @@ export function PointOfSale() {
         {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
         <div className="pos-summary">
           <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
-          <div className="summary-row"><label htmlFor="discount">Giảm giá (VNĐ)</label><input id="discount" className="field" style={{ width: 150, textAlign: 'right' }} type="number" min="0" max={subtotal} step="1000" value={discount} onChange={(e) => { setDiscount(Number(e.target.value)); setRetryKey(null); }} /></div>
+          <div className="summary-row"><label htmlFor="discount">Giảm giá (VNĐ)</label><NumberInputField id="discount" style={{ width: 150, textAlign: 'right' }} min={0} step={1000} value={discount} onChange={(value) => { setDiscount(Number(value)); setRetryKey(null); }} /></div>
           <div className="summary-row" style={{ fontWeight: 700 }}><span>Khách cần trả</span><strong className="summary-total">{formatVnd(total)}</strong></div>
         </div>
         {cart.some((line) => line.quantity > line.product.stock) && <div className="notice" style={{ marginTop: 13 }}>Có sản phẩm vượt tồn kho. Đơn vẫn có thể thanh toán và tồn sẽ âm.</div>}

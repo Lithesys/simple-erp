@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { customerValues, type Customer } from '@/lib/customers';
+import { DataTable } from '@/components/data-table';
+import { SearchInputField } from '@/components/search-input-field';
 
 export function CustomerManagement({ canManage }: { canManage: boolean }) {
   const supabase = createClient();
@@ -52,12 +54,14 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
   }
   return <>
     <div className="page-heading"><div><h1>Khách hàng</h1><p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p></div>{canManage && <button className="btn btn-primary" onClick={() => { setError(''); setEditing({ id: '', name: '', phone: '', address: '' }); }}><Plus size={16} /> Thêm khách hàng</button>}</div>
-    <div className="toolbar"><input className="field" style={{ width: '100%' }} aria-label="Tìm khách hàng" placeholder="Tên, số điện thoại hoặc địa chỉ" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} /></div>
+    <div className="customer-table-workspace"><aside className="product-filters card"><label className="filter-label" htmlFor="customer-search">Tìm khách hàng</label><SearchInputField id="customer-search" aria-label="Tìm khách hàng" placeholder="Tên, số điện thoại hoặc địa chỉ" value={query} onChange={(value) => { setQuery(value); setPage(0); }} /></aside><div>
     {error && <div className="alert" role="alert">{error}</div>}
-    <section className="card table-wrap"><table><thead><tr><th>Tên khách hàng</th><th>Số điện thoại</th><th>Địa chỉ</th>{canManage && <th>Thao tác</th>}</tr></thead><tbody>
-      {rows.map((customer) => <tr key={customer.id}><td>{customer.name}</td><td>{customer.phone || '—'}</td><td style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{customer.address || '—'}</td>{canManage && <td><button className="btn btn-quiet" aria-label={`Sửa ${customer.name}`} onClick={() => { setError(''); setEditing(customer); }}><Pencil size={16} /></button><button className="btn btn-quiet" disabled={busy} aria-label={`Xóa ${customer.name}`} onClick={() => remove(customer)}><Trash2 size={16} /></button></td>}</tr>)}
-      {!rows.length && <tr><td colSpan={canManage ? 4 : 3}>{loading ? 'Đang tải…' : 'Không tìm thấy khách hàng.'}</td></tr>}
-    </tbody></table><div className="pagination"><span>Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}</span><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" disabled={loading || page === 0} onClick={() => setPage(page - 1)}>Trước</button><button className="btn btn-secondary" disabled={loading || (page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>Sau</button></div></div></section>
+    <section className="card table-wrap"><DataTable rows={rows} rowKey={(row) => row.id} empty={loading ? 'Đang tải…' : 'Không tìm thấy khách hàng.'} columns={[
+      { key: 'name', label: 'Tên khách hàng', value: (row) => row.name, render: (row) => row.name },
+      { key: 'phone', label: 'Số điện thoại', value: (row) => row.phone, render: (row) => row.phone || '—' },
+      { key: 'address', label: 'Địa chỉ', value: (row) => row.address, render: (row) => <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{row.address || '—'}</span> },
+      ...(canManage ? [{ key: 'actions', label: 'Thao tác', hideable: false, render: (row: Customer) => <><button className="btn btn-quiet" aria-label={`Sửa ${row.name}`} onClick={() => { setError(''); setEditing(row); }}><Pencil size={16} /></button><button className="btn btn-quiet" disabled={busy} aria-label={`Xóa ${row.name}`} onClick={() => remove(row)}><Trash2 size={16} /></button></> }] : []),
+    ]} /><div className="pagination"><span>Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}</span><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" disabled={loading || page === 0} onClick={() => setPage(page - 1)}>Trước</button><button className="btn btn-secondary" disabled={loading || (page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>Sau</button></div></div></section></div></div>
     {editing && <div className="modal-backdrop"><form className="modal card" role="dialog" aria-modal="true" aria-label={editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'} onSubmit={save}><h2>{editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'}</h2><div style={{ display: 'grid', gap: 13 }}>
       <label className="form-label">Tên khách hàng<input className="field" autoFocus required maxLength={300} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
       <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></label>

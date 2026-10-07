@@ -1,0 +1,20 @@
+# Kiến trúc hệ thống
+
+## Thành phần
+
+- `src/app/`: Next.js App Router, chia route công khai, protected, API và layout.
+- `src/components/`: giao diện nghiệp vụ phía client.
+- `src/lib/`: Supabase client, quyền hạn, định dạng, tìm kiếm và logic dùng chung.
+- `supabase/migrations/`: schema, RLS, function/RPC và trigger theo thứ tự thời gian.
+
+## Truy cập dữ liệu
+
+Các trang protected được bọc bởi `AppFrame`, nơi đọc quyền từ phiên Supabase và lọc điều hướng. Client truy vấn dữ liệu nghiệp vụ qua Supabase; RLS là ranh giới truy cập dữ liệu. Quản trị Auth dùng API route phía server và kiểm tra quyền trước khi thao tác.
+
+## POS và tồn kho
+
+POS gửi các dòng đơn hàng tới `checkout_order` cùng idempotency key và giá kỳ vọng. Database chịu trách nhiệm hoàn tất giao dịch và cập nhật tồn kho. Nhật ký tồn kho được tạo bởi trigger. Nhập hàng dùng các RPC tạo và nhận đơn để trạng thái duyệt, số lượng và nhật ký cùng được xử lý phía database.
+
+## Điều hướng
+
+Topbar chuyển giữa `/pos` và `/dashboard`. POS ẩn primary navigation để ưu tiên màn hình bán hàng; các route quản lý giữ thanh điều hướng nghiệp vụ.

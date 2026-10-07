@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AppSelect } from '@/components/app-select';
+import { DataTable } from '@/components/data-table';
+import { SearchInputField } from '@/components/search-input-field';
 
 type Role = { id: string; name: string };
 type Account = { id: string; email: string; profile: { display_name: string; is_active: boolean; role_id: string; roles: { id: string; name: string } } | null; last_sign_in_at: string | null };
@@ -58,10 +60,16 @@ export function AccountManagement() {
   return <>
     <div className="page-heading"><div><h1>Tài khoản</h1><p>Tạo người dùng và gán vai trò truy cập.</p></div><button className="btn btn-primary" onClick={() => start()}><Plus size={16} /> Tạo tài khoản</button></div>
     {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
-    <div className="toolbar"><div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}><Search size={16} className="muted" /><input className="field" placeholder="Tìm email hoặc tên trong trang hiện tại" value={query} onChange={(e) => setQuery(e.target.value)} /></div></div>
-    <section className="card table-wrap"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th></tr></thead><tbody>{visible.map((user) => <tr key={user.id}><td><div style={{ fontWeight: 600 }}>{user.profile?.display_name || 'Chưa đặt tên'}</div><div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{user.email}</div></td><td>{user.profile?.roles?.name || 'Chưa gán vai trò'}</td><td><span className={'badge ' + (user.profile?.is_active ? 'badge-green' : 'badge-amber')}>{user.profile?.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span></td><td>{user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString('vi-VN') : 'Chưa đăng nhập'}</td><td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => start(user)}><Pencil size={15} /></button><button className="btn btn-quiet" title="Xóa" onClick={() => remove(user)}><Trash2 size={15} /></button></td></tr>)}{visible.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 35 }}>Không có tài khoản phù hợp trong trang này.</td></tr>}</tbody></table>
+    <div className="customer-table-workspace"><aside className="product-filters card"><label className="filter-label">Tìm tài khoản</label><SearchInputField placeholder="Email hoặc tên hiển thị" value={query} onChange={setQuery} /></aside><div>
+    <section className="card table-wrap"><DataTable rows={visible} rowKey={(user) => user.id} empty="Không có tài khoản phù hợp trong trang này." columns={[
+      { key: 'account', label: 'Tài khoản', value: (user) => user.profile?.display_name || user.email, render: (user) => <><div style={{ fontWeight: 600 }}>{user.profile?.display_name || 'Chưa đặt tên'}</div><div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{user.email}</div></> },
+      { key: 'role', label: 'Vai trò', value: (user) => user.profile?.roles?.name || '', render: (user) => user.profile?.roles?.name || 'Chưa gán vai trò' },
+      { key: 'status', label: 'Trạng thái', value: (user) => user.profile?.is_active ? 1 : 0, render: (user) => <span className={'badge ' + (user.profile?.is_active ? 'badge-green' : 'badge-amber')}>{user.profile?.is_active ? 'Đang hoạt động' : 'Đã khóa'}</span> },
+      { key: 'last_sign_in', label: 'Đăng nhập gần nhất', value: (user) => user.last_sign_in_at || '', render: (user) => user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString('vi-VN') : 'Chưa đăng nhập' },
+      { key: 'actions', label: '', hideable: false, render: (user: Account) => <><button className="btn btn-quiet" title="Chỉnh sửa" onClick={() => start(user)}><Pencil size={15} /></button><button className="btn btn-quiet" title="Xóa" onClick={() => void remove(user)}><Trash2 size={15} /></button></> },
+    ]} />
       <div className="pagination"><span>Trang {page} · {size} tài khoản/trang</span><div style={{ display: 'flex', gap: 8 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số tài khoản trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => void load(1, Number(value))} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => void load(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={!hasMore} onClick={() => void load(page + 1)}><ChevronRight size={15} /></button></div></div>
-    </section>
+    </section></div></div>
     {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Cập nhật tài khoản' : 'Tạo tài khoản'}</h2><button className="btn btn-quiet" onClick={() => setDraft(null)}><X size={18} /></button></div><form onSubmit={save}><div className="modal-form">
       <label className="form-label span-2">Email đăng nhập<input className="field" type="email" required value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></label>
       <label className="form-label">Tên hiển thị<input className="field" value={draft.display_name} onChange={(e) => setDraft({ ...draft, display_name: e.target.value })} /></label>

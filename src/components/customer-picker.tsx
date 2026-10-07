@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { SearchInputField } from '@/components/search-input-field';
 import type { Customer } from '@/lib/customers';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
@@ -28,7 +29,7 @@ export function CustomerPicker({ value, onChange, disabled, inputRef }: { value:
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
   return <div style={{ display: 'grid', gap: 10, marginBottom: 11 }}>
     <div style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <label className="form-label">Tên khách hàng<input ref={inputRef} className="field" role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(event) => { onChange({ name: event.target.value, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
+      <label className="form-label">Tên khách hàng<SearchInputField ref={inputRef} role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(name) => { onChange({ name, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
         if (!open || !rows.length) return;
         if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((activeIndex + 1) % rows.length); }
@@ -36,7 +37,7 @@ export function CustomerPicker({ value, onChange, disabled, inputRef }: { value:
         if (event.key === 'Enter') { event.preventDefault(); choose(rows[activeIndex]); }
       }} /></label>
       {open && <div className="card" id="customer-suggestions" role="listbox" aria-label="Gợi ý khách hàng" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 25, maxHeight: 280, overflowY: 'auto', padding: 4 }}>
-        {rows.map((customer, index) => <button type="button" role="option" aria-selected={activeIndex === index} id={`customer-option-${index}`} key={customer.id} className="btn btn-quiet" style={{ width: '100%', display: 'block', textAlign: 'left', whiteSpace: 'normal', background: activeIndex === index ? 'var(--primary-subtle)' : undefined }} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(customer)}><b>{customer.name}</b><div className="muted" style={{ fontSize: 11 }}>{customer.phone || 'Chưa có số điện thoại'}{customer.address && ` · ${customer.address}`}</div></button>)}
+        {rows.map((customer, index) => <button type="button" role="option" aria-selected={activeIndex === index} id={`customer-option-${index}`} key={customer.id} className="btn btn-quiet" style={{ width: '100%', display: 'block', textAlign: 'left', whiteSpace: 'normal', background: activeIndex === index ? 'var(--primary-subtle)' : undefined }} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(customer)}><b>{customer.name}</b><div className="muted" style={{ fontSize: 11 }}>{customer.phone || 'Chưa có số điện thoại'}{customer.address && ` · ${customer.address}`}</div></button>)}
         {status && <div role="status" className="muted" style={{ padding: 10, fontSize: 12 }}>{status}</div>}
       </div>}
     </div>

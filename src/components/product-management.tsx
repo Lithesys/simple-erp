@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Search, X, Boxes } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, X, Boxes } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd, todayLocal } from '@/lib/format';
@@ -9,6 +9,9 @@ import { productCost } from '@/lib/products';
 import type { PriceList, Product } from '@/lib/types';
 import { AppSelect } from '@/components/app-select';
 import { DateRangeInput } from '@/components/date-range-input';
+import { NumberInputField } from '@/components/number-input-field';
+import { SearchInputField } from '@/components/search-input-field';
+import { FaSort, FaTable } from 'react-icons/fa6';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
 type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
@@ -45,6 +48,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [exportTo, setExportTo] = useState(todayLocal());
   const [exportBusy, setExportBusy] = useState(false);
   const [selectedExportFields, setSelectedExportFields] = useState<string[]>(['sku', 'name', 'unit', 'stock']);
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+  const [columnMenuOpen, setColumnMenuOpen] = useState(false);
+  const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams(window.location.search);
@@ -84,7 +90,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     try {
       if (!draft.name.trim()) throw new Error('Vui lòng nhập tên hàng hóa.');
       const stock = Number(draft.stock); const cost = Number(draft.cost);
-      if (!Number.isFinite(stock) || !Number.isFinite(cost) || stock < -999999999 || cost < 0) throw new Error('Số tồn hoặc giá vốn không hợp lệ.');
+      if (!Number.isFinite(stock) || !Number.isFinite(cost) || stock < 0 || cost < 0) throw new Error('Số tồn hoặc giá vốn không hợp lệ.');
       let productId = draft.id;
       if (productId) {
         const { error: updateError } = await supabase.from('products').update({ name: draft.name.trim(), unit: draft.unit.trim() || 'cái', stock }).eq('id', productId);
@@ -177,6 +183,22 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       read: (item: ExportProduct) => item.quantity_sold,
     }] : []),
   ];
+  const tableColumns = [
+    { key: 'sku', label: 'Mã hàng', value: (product: Product) => product.sku },
+    { key: 'name', label: 'Tên hàng', value: (product: Product) => product.name },
+    { key: 'unit', label: 'Đơn vị', value: (product: Product) => product.unit },
+    { key: 'stock', label: 'Tồn kho', value: (product: Product) => Number(product.stock) },
+    ...lists.map((list) => ({ key: 'price:' + list.id, label: list.name, value: (product: Product) => Number(product.product_prices?.find((price) => price.price_list_id === list.id)?.price ?? 0) })),
+    ...(canViewCost ? [{ key: 'cost', label: 'Giá vốn', value: (product: Product) => Number(productCost(product)) }] : []),
+  ];
+  const visibleColumns = tableColumns.filter((column) => !hiddenColumns.includes(column.key));
+  const visibleProducts = sort ? [...rows].sort((left, right) => {
+    const column = tableColumns.find((item) => item.key === sort.key);
+    if (!column) return 0;
+    const a = column.value(left); const b = column.value(right);
+    const comparison = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'vi', { numeric: true, sensitivity: 'base' });
+    return sort.direction === 'asc' ? comparison : -comparison;
+  }) : rows;
 
   async function exportProducts() {
     if (exportBusy || selectedExportFields.length === 0) return;
@@ -210,7 +232,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
       <div className="filter-panel-title"><Boxes size={17} /><span>Bộ lọc</span></div>
       <label className="filter-label" htmlFor="product-search">Tìm hàng hóa</label>
-      <div className="product-search"><Search size={15} aria-hidden="true" /><input id="product-search" className="field" placeholder="Tên hàng hóa" value={search} onChange={(e) => updateUrl(1, size, e.target.value)} /></div>
+      <div className="product-search"><SearchInputField id="product-search" aria-label="Tìm hàng hóa" placeholder="Tên hàng hóa" value={search} onChange={(value) => updateUrl(1, size, value)} onClear={() => updateUrl(1, size, '')} /></div>
       <fieldset className="filter-group"><legend>Tình trạng tồn kho</legend>
         <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'all'} onChange={() => updateUrl(1, size, search, 'all')} />Tất cả hàng hóa</label>
         <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'in-stock'} onChange={() => updateUrl(1, size, search, 'in-stock')} />Còn hàng</label>
@@ -219,13 +241,13 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       <button className="btn btn-text filter-reset" onClick={() => updateUrl(1, size, '', 'all')}>Xóa bộ lọc</button>
     </aside>
     <div className="product-results"><div className="results-toolbar"><span className="muted">{total} mặt hàng</span></div>
-    <section className="card table-wrap"><table><thead><tr><th>Mã hàng</th><th>Tên hàng</th><th>Đơn vị</th><th>Tồn kho</th>{lists.map((list) => <th key={list.id}>{list.name}</th>)}{canViewCost && <th>Giá vốn</th>}<th></th></tr></thead>
-      <tbody>{rows.map((product) => <Fragment key={product.id}>
+    <section className="card table-wrap"><div className="data-table-tools"><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}><button className="table-sort" onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button></th>)}<th></th></tr></thead>
+      <tbody>{visibleProducts.map((product) => <Fragment key={product.id}>
         <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
-          <td className="muted">{product.sku}</td><td style={{ fontWeight: 600 }}>{product.name}</td><td>{product.unit}</td><td>{formatQuantity(product.stock)}</td>{lists.map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && <td>{formatVnd(productCost(product))}</td>}
+          {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td>{formatVnd(productCost(product))}</td>}
           <td style={{ whiteSpace: 'nowrap' }}>{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" onClick={(event) => { event.stopPropagation(); startEdit(product); }}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-quiet" title="Ngừng kinh doanh" onClick={(event) => { event.stopPropagation(); void archive(product); }}><X size={16} /></button>}</td>
         </tr>
-        {expandedId === product.id && <tr><td colSpan={5 + lists.length + (canViewCost ? 1 : 0)} style={{ padding: 0 }}>
+        {expandedId === product.id && <tr><td colSpan={visibleColumns.length + 1} style={{ padding: 0 }}>
           <div className="product-expanded">
             <div className="stock-tabs" role="tablist" aria-label="Thông tin hàng hóa">
               <button type="button" className={'stock-tab' + (activeTab === 'history' ? ' active' : '')} role="tab" aria-selected={activeTab === 'history'} onClick={() => setActiveTab('history')}>Nhật ký tồn kho</button>
@@ -259,9 +281,9 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Chỉnh sửa hàng hóa' : 'Thêm hàng hóa'}</h2><button className="btn btn-quiet" onClick={() => { setDraft(null); setError(''); }}><X size={18} /></button></div>
       <form onSubmit={save}><div className="modal-form"><label className="form-label span-2">Tên hàng hóa<input className="field" required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="form-label">Đơn vị tính<input className="field" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="cái, kg, lít…" /></label>
-        <label className="form-label">Tồn kho<input className="field" type="number" step="0.001" value={draft.stock} onChange={(e) => setDraft({ ...draft, stock: e.target.value })} /></label>
-        {canViewCost && <label className="form-label span-2">Giá vốn (VNĐ)<input className="field" type="number" min="0" step="1" value={draft.cost} onChange={(e) => setDraft({ ...draft, cost: e.target.value })} /></label>}
-        {lists.map((list) => <label className="form-label" key={list.id}>{list.name} (VNĐ)<input className="field" type="number" min="0" step="1" value={draft.prices[list.id] ?? '0'} onChange={(e) => setDraft({ ...draft, prices: { ...draft.prices, [list.id]: e.target.value } })} /></label>)}
+      <label className="form-label">Tồn kho<NumberInputField min={0} step={0.001} value={draft.stock} onChange={(stock) => setDraft({ ...draft, stock })} /></label>
+        {canViewCost && <label className="form-label span-2">Giá vốn (VNĐ)<NumberInputField min={0} step={1} value={draft.cost} onChange={(cost) => setDraft({ ...draft, cost })} /></label>}
+        {lists.map((list) => <label className="form-label" key={list.id}>{list.name} (VNĐ)<NumberInputField min={0} step={1} value={draft.prices[list.id] ?? '0'} onChange={(price) => setDraft({ ...draft, prices: { ...draft.prices, [list.id]: price } })} /></label>)}
       </div>{error && <div className="alert" style={{ marginTop: 14 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu hàng hóa'}</button></div></form>
     </section></div>}
   </>;

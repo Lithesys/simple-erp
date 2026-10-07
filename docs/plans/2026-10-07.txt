@@ -1,0 +1,23 @@
+/pos:
+- Tìm sản phẩm: Đưa icon search vào trong inputField để giảm size lại.
+- Tìm sản phẩm: Khi hiện menu của sản phẩm tìm được, cho phép người dùng bấm phím mũi tên trên keyboard để duyệt qua các sản phẩm (áp dụng tương tự với tất cả các menu tìm kiếm)
+Sử dụng chung component cho searchInputField của cả "Bán hàng" và "Quản lý"
+- NumberInputField: 
+	- Khi focus vào, tự động bôi đen toàn bộ value để chỉnh nhanh (Hiện tại đang mặc định hiển thị số 0 và phải thao tác thêm mới xoá được)
+	- Các số khi hiển thị tự động thêm dấu "," ở mỗi hàng nghìn
+	- Khi điều chỉnh số lượng hàng hoá trong "Quản lý", cho phép để số "0" nhưng không cho phép số âm
+
+Update:
+- Trên "topbar": Hiện 2 nút "Bán hàng" và "Quản lý" (/pos và /dashboard)
+- Khi bấm "Quản lý": Tạo thêm 1 trang /dashboard thống kê doanh thu, số lượng bán các loại hàng hoá
+- Trong trang "Quản lý": Hiển thị "primary-nav" bình thường. Ẩn component này trong trang "Bán hàng"
+- Trong các trang có table, đưa search + filter sang bên trái giống trang "/products"
+- Trong các trang có table, thêm nút ẩn hiện các cột được chọn sử dụng icon import { FaTable } from "react-icons/fa6";
+
+Spec:
+- Sử dụng Rechart để vẽ thống kê
+- Trong table, khi click vào header, tự động sort theo A-Z và ngược lại. Kèm thêm icon import { FaSort } from "react-icons/fa6" (khi sort chiều nào thì blur chiều còn lại)
+
+Feature:
+- Thêm docs mô tả các function và thiết kế trong hệ thống, chia thành nhiều folder nhỏ tránh việc doc phồng to
+

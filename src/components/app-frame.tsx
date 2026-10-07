@@ -37,15 +37,18 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   if (!access) return <div className="auth-page"><div className="muted">Đang kiểm tra tài khoản…</div></div>;
 
-  return <div className="app-shell">
+  const isPos = pathname === '/pos';
+  return <div className={`app-shell${isPos ? ' pos-shell' : ''}`}>
     <header className="topbar no-print">
       <Link href="/pos" className="brand"><span className="brand-mark"><Boxes size={18} /></span><span>LAN DUY LINH</span></Link>
+      <nav className="workspace-switch" aria-label="Khu vực làm việc"><Link href="/pos" aria-current={isPos ? 'page' : undefined}>Bán hàng</Link><Link href="/dashboard" aria-current={!isPos ? 'page' : undefined}>Quản lý</Link></nav>
       <div className="topbar-right"><Link href="/account" className="header-account"><UserRound size={16} /><span>{access.name}</span></Link><span className="user-role">{access.role}</span>
         <button className="btn btn-quiet logout-button" title="Đăng xuất" onClick={async () => { await supabase.auth.signOut(); router.replace('/login'); }}><LogOut size={17} /><span>Đăng xuất</span></button>
       </div>
     </header>
-    <nav className="primary-nav no-print" aria-label="Điều hướng chính">{nav.filter((item) => item.href === '/account' || (item.href === '/management/orders' ? access.can('orders.read_own') || access.can('orders.read_all') : (item.href === '/management/customers' ? access.can('customers.read') || access.can('customers.manage') || access.can('sales.create') : access.can(item.permission)))).map(({ href, label, icon: Icon }) =>
+    {!isPos && <nav className="primary-nav no-print" aria-label="Điều hướng chính">{nav.filter((item) => item.href === '/account' || (item.href === '/management/orders' ? access.can('orders.read_own') || access.can('orders.read_all') : (item.href === '/management/customers' ? access.can('customers.read') || access.can('customers.manage') || access.can('sales.create') : access.can(item.permission)))).map(({ href, label, icon: Icon }) =>
       <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined} className={`primary-nav-link ${pathname === href || pathname.startsWith(href + '/') ? 'active' : ''}`}><Icon size={16} /><span>{label}</span></Link>)}</nav>
+    }
     {pathname === '/pos' ? children : <main className="main">{children}</main>}
   </div>;
 }

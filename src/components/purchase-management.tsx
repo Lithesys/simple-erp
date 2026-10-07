@@ -6,6 +6,9 @@ import { toast } from 'react-toastify';
 import { AppSelect } from '@/components/app-select';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
+import { DataTable } from '@/components/data-table';
+import { SearchInputField } from '@/components/search-input-field';
+import { NumberInputField } from '@/components/number-input-field';
 
 type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number };
 type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received'; total: number };
@@ -29,6 +32,8 @@ export function PurchaseManagement() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [retryKey, setRetryKey] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'received'>('all');
 
   const load = useCallback(async () => {
     const [productResult, orderResult] = await Promise.all([
@@ -48,6 +53,7 @@ export function PurchaseManagement() {
     const unitCost = Number(line.unit_cost) || 0;
     return sum + Math.round(quantity * unitCost);
   }, 0), [lines]);
+  const visibleOrders = useMemo(() => orders.filter((order) => (statusFilter === 'all' || order.status === statusFilter) && order.purchase_no.toLocaleLowerCase().includes(query.toLocaleLowerCase())), [orders, query, statusFilter]);
 
   function startCreate() {
     setError(''); setLines([]); setPurchasedAt(localDateTimeValue()); setRetryKey(crypto.randomUUID()); setCreateOpen(true);
@@ -113,16 +119,13 @@ export function PurchaseManagement() {
   return <>
     <div className="page-heading"><div><h1>Nhập hàng</h1><p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p></div><button className="btn btn-primary" onClick={startCreate}><Plus size={16} /> Tạo đơn nhập</button></div>
     {error && !createOpen && !selectedOrder && <div className="alert" style={{ marginBottom: 12 }} role="alert">{error}</div>}
-    <section className="card table-wrap"><table><thead><tr><th>Mã đơn nhập</th><th>Thời gian</th><th>Tổng tiền nhập</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-      {orders.map((order) => <tr key={order.id}>
-        <td style={{ fontWeight: 650 }}>{order.purchase_no}</td>
-        <td>{new Date(order.purchased_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td>
-        <td style={{ fontWeight: 600 }}>{formatVnd(Number(order.total))}</td>
-        <td><span className={'badge ' + (order.status === 'received' ? 'badge-green' : 'badge-amber')}>{order.status === 'received' ? 'Đã nhập hàng' : 'Đợi duyệt'}</span></td>
-        <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-quiet" title="Xem hàng hóa" onClick={() => void openOrder(order)}><ChevronDown size={16} /></button>{order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /></button>}</td>
-      </tr>)}
-      {!orders.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có đơn nhập hàng.</td></tr>}
-    </tbody></table></section>
+    <div className="orders-workspace"><aside className="product-filters card"><label className="filter-label">Tìm và lọc đơn nhập</label><SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /><label className="form-label">Trạng thái<select className="field" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">Tất cả</option><option value="pending">Đợi duyệt</option><option value="received">Đã nhập hàng</option></select></label></aside><section className="card table-wrap"><DataTable rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
+      { key: 'purchase_no', label: 'Mã đơn nhập', value: (order) => order.purchase_no, render: (order) => <strong>{order.purchase_no}</strong> },
+      { key: 'purchased_at', label: 'Thời gian', value: (order) => order.purchased_at, render: (order) => new Date(order.purchased_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) },
+      { key: 'total', label: 'Tổng tiền nhập', value: (order) => Number(order.total), render: (order) => formatVnd(Number(order.total)) },
+      { key: 'status', label: 'Trạng thái', value: (order) => order.status, render: (order) => <span className={'badge ' + (order.status === 'received' ? 'badge-green' : 'badge-amber')}>{order.status === 'received' ? 'Đã nhập hàng' : 'Đợi duyệt'}</span> },
+      { key: 'actions', label: 'Thao tác', hideable: false, render: (order: PurchaseOrder) => <><button className="btn btn-quiet" title="Xem hàng hóa" onClick={() => void openOrder(order)}><ChevronDown size={16} /></button>{order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /></button>}</> },
+    ]} /></section></div>
 
     {createOpen && <div className="modal-backdrop"><form className="modal card" onSubmit={savePurchase} role="dialog" aria-modal="true" aria-label="Tạo đơn nhập hàng">
       <div className="modal-title"><h2>Tạo đơn nhập hàng</h2><button type="button" className="btn btn-quiet" onClick={() => setCreateOpen(false)}><X size={18} /></button></div>
@@ -130,8 +133,8 @@ export function PurchaseManagement() {
       <div className="form-label" style={{ margin: '15px 0 8px' }}>Hàng hóa</div>
       <div className="purchase-lines">{lines.map((line) => <div className="purchase-line" key={line.id}>
         <div className="form-label"><label>Hàng hóa</label><AppSelect ariaLabel="Chọn hàng hóa nhập" value={line.product_id} options={products.filter((product) => product.id === line.product_id || !lines.some((other) => other.id !== line.id && other.product_id === product.id)).map((product) => ({ value: product.id, label: product.name + ' · ' + product.sku + ' · Tồn ' + formatQuantity(product.stock) }))} onChange={(product_id) => updateLine(line.id, { product_id })} isSearchable /></div>
-        <label className="form-label">Số lượng<input className="field" type="number" min="0.001" step="0.001" value={line.quantity} onChange={(event) => updateLine(line.id, { quantity: event.target.value })} required /></label>
-        <label className="form-label">Giá nhập / đơn vị<input className="field" type="number" min="0" step="1" value={line.unit_cost} onChange={(event) => updateLine(line.id, { unit_cost: event.target.value })} required /></label>
+        <label className="form-label">Số lượng<NumberInputField min={0.001} step={0.001} value={line.quantity} onChange={(quantity) => updateLine(line.id, { quantity })} /></label>
+        <label className="form-label">Giá nhập / đơn vị<NumberInputField min={0} step={1} value={line.unit_cost} onChange={(unit_cost) => updateLine(line.id, { unit_cost })} /></label>
         <button type="button" className="btn btn-quiet" aria-label="Xóa hàng hóa khỏi đơn nhập" onClick={() => { setLines((current) => current.filter((item) => item.id !== line.id)); setRetryKey(crypto.randomUUID()); }}><Trash2 size={16} /></button>
       </div>)}</div>
       <button type="button" className="btn btn-secondary" style={{ marginTop: 10 }} disabled={lines.length >= products.length} onClick={addLine}><Plus size={15} /> Thêm hàng hóa</button>

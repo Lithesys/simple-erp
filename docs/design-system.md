@@ -86,3 +86,9 @@ Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Kiểm 
 - Các trang quản trị dùng thanh tiện ích và navbar riêng; bỏ sidebar dọc để tăng không gian nội dung.
 - Bảng hàng hóa có cột bộ lọc tồn kho, truy vấn thực và kiểu dáng compact.
 - Lint, typecheck và build thành công; chưa kiểm tra trực quan sau đăng nhập hoặc trên màn hình nhỏ.
+# Components và tương tác dùng chung
+
+- Input tìm kiếm đặt icon bên trong trường nhập; danh sách gợi ý hỗ trợ mũi tên lên/xuống, Enter để chọn và Escape để đóng/xóa.
+- Bảng danh sách có sort hai chiều theo header và menu `Cột` để chọn cột hiển thị. Sort client-side áp dụng cho tập dữ liệu đã tải về.
+- Trường số tự chọn giá trị khi focus và hiển thị dấu phẩy phân nhóm hàng nghìn. Tồn kho trong form sản phẩm chấp nhận 0 và không chấp nhận số âm.
+- Topbar giữ đường dẫn nhanh `Bán hàng` và `Quản lý`; primary navigation chỉ xuất hiện trong khu vực quản lý.
