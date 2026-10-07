@@ -1,14 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Pencil, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { AppSelect } from '@/components/app-select';
 import { DateRangeInput } from '@/components/date-range-input';
 import { DataTable } from '@/components/data-table';
-import { SearchInputField } from '@/components/search-input-field';
 import { NumberInputField } from '@/components/number-input-field';
 import { formatDateTime } from '@/lib/date';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,13 +18,21 @@ import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string };
 type Line = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_price: number; line_total: number };
+type OrderFilters = { invoice: string; customer: string; productSkus: string[]; from: string; to: string };
+type ProductFilterOption = { sku: string; product_name: string };
+const emptyOrderFilters: OrderFilters = { invoice: '', customer: '', productSkus: [], from: '', to: '' };
+const safeFilterText = (value: string) => value.trim().replace(/[%_,()."\\]/g, '');
 
 export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { canReadAll: boolean; canDelete: boolean; canEdit: boolean; userId: string }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]); const [total, setTotal] = useState(0); const [page, setPage] = useState(1); const [size, setSize] = useState(20);
-  const [query, setQuery] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [selected, setSelected] = useState<Order | null>(null); const [items, setItems] = useState<Line[]>([]); const [error, setError] = useState('');
-  const debouncedQuery = useDebounce(query);
+  const [filters, setFilters] = useState<OrderFilters>(emptyOrderFilters); const [draftFilters, setDraftFilters] = useState<OrderFilters>(emptyOrderFilters);
+  const [filtersOpen, setFiltersOpen] = useState(true); const [showDateFilters, setShowDateFilters] = useState(false);
+  const [productSearch, setProductSearch] = useState(''); const [productOptions, setProductOptions] = useState<ProductFilterOption[]>([]); const [loadedProductSearch, setLoadedProductSearch] = useState<string | null>(null);
+  const debouncedProductSearch = useDebounce(productSearch);
+  const productOptionsLoading = loadedProductSearch !== safeFilterText(debouncedProductSearch) || safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
+  const [selected, setSelected] = useState<Order | null>(null); const [items, setItems] = useState<Line[]>([]); const [error, setError] = useState('');
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
@@ -33,15 +40,21 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false); const [savingEdit, setSavingEdit] = useState(false);
   const [editCustomer, setEditCustomer] = useState({ name: '', phone: '', address: '' }); const [editDiscount, setEditDiscount] = useState('0');
-  const load = useCallback(async (nextPage = page, nextSize = size, nextQuery = debouncedQuery, nextFrom = from, nextTo = to) => {
+  const load = useCallback(async (nextPage = page, nextSize = size, nextFilters: OrderFilters = filters) => {
     setLoading(true);
-    const urlPage = Math.max(1, nextPage); const urlSize = nextSize; const urlQuery = nextQuery; const urlFrom = nextFrom; const urlTo = nextTo;
-    const lower = (urlPage - 1) * urlSize; let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id', { count: 'exact' }).eq('status', 'completed').order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
+    const urlPage = Math.max(1, nextPage); const urlSize = nextSize;
+    const urlFilters: OrderFilters = { ...nextFilters, productSkus: [...nextFilters.productSkus].sort() };
+    const lower = (urlPage - 1) * urlSize;
+    const itemJoin = urlFilters.productSkus.length ? ',order_items!inner(sku)' : '';
+    let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id' + itemJoin, { count: 'exact' }).eq('status', 'completed').order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
     if (!canReadAll) request = request.eq('cashier_id', userId);
-    if (urlQuery.trim()) { const safe = urlQuery.trim().replace(/[%_,()]/g, ''); request = request.or('order_no.ilike.%' + safe + '%,customer_name.ilike.%' + safe + '%'); }
-    if (urlFrom) request = request.gte('created_at', urlFrom + 'T00:00:00+07:00');
-    if (urlTo) request = request.lte('created_at', urlTo + 'T23:59:59.999+07:00');
-    const key = ['orders', userId, canReadAll, urlPage, urlSize, urlQuery, urlFrom, urlTo];
+    const invoice = safeFilterText(urlFilters.invoice); const customer = safeFilterText(urlFilters.customer);
+    if (invoice) request = request.ilike('order_no', '%' + invoice + '%');
+    if (customer) request = request.or('customer_name.ilike.%' + customer + '%,customer_phone.ilike.%' + customer + '%');
+    if (urlFilters.productSkus.length) request = request.in('order_items.sku', urlFilters.productSkus);
+    if (urlFilters.from) request = request.gte('created_at', urlFilters.from + 'T00:00:00+07:00');
+    if (urlFilters.to) request = request.lte('created_at', urlFilters.to + 'T23:59:59.999+07:00');
+    const key = ['orders', userId, canReadAll, urlPage, urlSize, invoice, customer, urlFilters.productSkus, urlFilters.from, urlFilters.to];
     try {
       const result = await queryClient.fetchQuery({ queryKey: key, staleTime: 30_000, queryFn: async () => {
         const response = await request;
@@ -49,18 +62,44 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
         return { data: response.data || [], count: response.count || 0 };
       } });
       setRows(result.data as Order[]); setTotal(result.count); setError('');
-      const summaryData = await queryClient.fetchQuery({ queryKey: ['orders-summary', userId, canReadAll, urlQuery, urlFrom, urlTo], staleTime: 30_000, queryFn: async () => {
-        const response = await supabase.rpc('orders_summary', { p_query: urlQuery, p_from: urlFrom || null, p_to: urlTo || null });
+      const summaryData = await queryClient.fetchQuery({ queryKey: ['orders-summary-filtered', userId, canReadAll, invoice, customer, urlFilters.productSkus, urlFilters.from, urlFilters.to], staleTime: 30_000, queryFn: async () => {
+        const response = await supabase.rpc('orders_summary_filtered', { p_invoice_query: invoice, p_customer_query: customer, p_product_skus: urlFilters.productSkus, p_from: urlFilters.from || null, p_to: urlFilters.to || null });
         if (response.error) throw response.error;
         return response.data as { count: number; subtotal: number; total: number };
       } });
       setSummary(summaryData);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được đơn hàng.'); }
-    setPage(urlPage); setSize(urlSize); if (urlQuery !== query) setQuery(urlQuery); setFrom(urlFrom); setTo(urlTo);
+    setPage(urlPage); setSize(urlSize); setFilters(urlFilters); setDraftFilters(urlFilters);
     setLoading(false);
-    const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlQuery) next.set('q', urlQuery); if (urlFrom) next.set('from', urlFrom); if (urlTo) next.set('to', urlTo); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
-  }, [canReadAll, debouncedQuery, from, page, queryClient, size, supabase, to, userId]);
-  useEffect(() => { const params = new URLSearchParams(window.location.search); const parsedSize = Number(params.get('size')); const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20,50,100].includes(parsedSize) ? parsedSize : 20, params.get('q') || '', params.get('from') || '', params.get('to') || ''); }, 0); return () => window.clearTimeout(timer); }, [load]);
+    const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlFilters.invoice) next.set('invoice', urlFilters.invoice); if (urlFilters.customer) next.set('customer', urlFilters.customer); for (const sku of urlFilters.productSkus) next.append('sku', sku); if (urlFilters.from) next.set('from', urlFilters.from); if (urlFilters.to) next.set('to', urlFilters.to); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
+  }, [canReadAll, filters, page, queryClient, size, supabase, userId]);
+  const initialLoad = useRef(false);
+  useEffect(() => {
+    if (initialLoad.current) return;
+    initialLoad.current = true;
+    const params = new URLSearchParams(window.location.search); const parsedSize = Number(params.get('size'));
+    const initialFilters: OrderFilters = { invoice: params.get('invoice') || '', customer: params.get('customer') || '', productSkus: params.getAll('sku'), from: params.get('from') || '', to: params.get('to') || '' };
+    const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20,50,100].includes(parsedSize) ? parsedSize : 20, initialFilters); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  useEffect(() => {
+    let active = true;
+    const term = safeFilterText(debouncedProductSearch);
+    queryClient.fetchQuery({ queryKey: ['order-product-filter-options', userId, term], staleTime: 30_000, queryFn: async () => {
+      let request = supabase.from('order_items').select('sku,product_name').order('sku').limit(500);
+      if (term) request = request.or('sku.ilike.%' + term + '%,product_name.ilike.%' + term + '%');
+      const result = await request;
+      if (result.error) throw result.error;
+      return result.data || [];
+    } }).then((result) => {
+      if (!active) return;
+      const unique = new Map<string, ProductFilterOption>();
+      for (const row of result as ProductFilterOption[]) if (!unique.has(row.sku)) unique.set(row.sku, row);
+      setProductOptions([...unique.values()]);
+      setLoadedProductSearch(term);
+    }).catch(() => { if (active) { setProductOptions([]); setLoadedProductSearch(term); } });
+    return () => { active = false; };
+  }, [debouncedProductSearch, queryClient, supabase, userId]);
   const open = useCallback(async (order: Order) => { setItems([]); setOriginalItems([]); setSelected(null); setEditing(false); try { const data = await fetchCachedQuery(queryClient, supabase, ['order-items', order.id], async () => { const result = await supabase.from('order_items').select('id,sku,product_name,unit,quantity,unit_price,line_total').eq('order_id', order.id); if (result.error) throw result.error; return result.data; }); const lines = (data || []) as Line[]; setItems(lines); setOriginalItems(lines); setSelected(order); setEditCustomer({ name: order.customer_name, phone: order.customer_phone || '', address: order.customer_address || '' }); setEditDiscount(String(order.discount)); } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết đơn hàng.'); } }, [queryClient, supabase]);
   async function saveOrderEdit() {
     if (!selected || savingEdit) return;
@@ -74,8 +113,9 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     setSelected(updated); const updatedItems = items.filter((item) => item.quantity > 0).map((item) => ({ ...item, line_total: Math.round(Number(item.unit_price) * Number(item.quantity)) })); setItems(updatedItems); setOriginalItems(updatedItems);
     setEditing(false); toast.success('Đã cập nhật đơn hàng và tồn kho.');
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
-    await queryClient.invalidateQueries({ queryKey: ['orders-summary'] });
-    void load(page, size, query, from, to);
+    await queryClient.invalidateQueries({ queryKey: ['orders-summary-filtered'] });
+    await queryClient.invalidateQueries({ queryKey: ['order-product-filter-options'] });
+    void load(page, size, filters);
   }
   async function deleteOrder() {
     if (!selected || !canDelete || deleting) return;
@@ -89,12 +129,18 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     setSelected(null); setItems([]);
     toast.success('Đã xóa ' + removedOrder.order_no + ' và hoàn số lượng về kho.');
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
-    await queryClient.invalidateQueries({ queryKey: ['orders-summary'] });
-    await load(rows.length === 1 && page > 1 ? page - 1 : page, size, query, from, to);
+    await queryClient.invalidateQueries({ queryKey: ['orders-summary-filtered'] });
+    await queryClient.invalidateQueries({ queryKey: ['order-product-filter-options'] });
+    await load(rows.length === 1 && page > 1 ? page - 1 : page, size, filters);
     };
     setConfirmRequest({ title: 'Xóa đơn hàng?', message: `Xóa ${target.order_no}? Số lượng hàng sẽ được hoàn lại kho.`, confirmLabel: 'Xóa đơn' });
   }
-  function change(next: Partial<{ page: number; size: number; query: string; from: string; to: string }>) { const newPage = next.page ?? (next.query !== undefined || next.from !== undefined || next.to !== undefined ? 1 : page); const newSize = next.size ?? size; const newQuery = next.query ?? query; const newFrom = next.from ?? from; const newTo = next.to ?? to; if (next.query !== undefined) { setQuery(newQuery); setPage(newPage); return; } void load(newPage,newSize,debouncedQuery,newFrom,newTo); }
+  function change(next: Partial<{ page: number; size: number }>) { void load(next.page ?? page, next.size ?? size, filters); }
+  function applyFilters() { setFiltersOpen(true); void load(1, size, draftFilters); }
+  function clearFilters() { setDraftFilters(emptyOrderFilters); void load(1, size, emptyOrderFilters); }
+  function toggleProduct(sku: string) {
+    setDraftFilters((current) => ({ ...current, productSkus: current.productSkus.includes(sku) ? current.productSkus.filter((value) => value !== sku) : [...current.productSkus, sku] }));
+  }
   useEffect(() => {
     if (!selected || editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +155,30 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
   return <>
     <div className="page-heading"><div><h1>Đơn hàng hoàn thành</h1><p>Tra cứu hóa đơn đã được thanh toán.</p></div><span className="badge badge-green">{total} đơn</span></div>
     <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', gap: 16, marginBottom: 13 }}><span>{summary.count} đơn hàng · Tổng tiền hàng {formatVnd(summary.subtotal)}</span><b>Tổng thanh toán {formatVnd(summary.total)}</b></div>
-    <div className="orders-workspace"><aside className="product-filters card"><label className="filter-label">Tìm và lọc đơn hàng</label><SearchInputField aria-label="Tìm mã đơn hoặc tên khách hàng" placeholder="Mã đơn hoặc tên khách hàng" value={query} onChange={(value) => change({ query: value })} /><DateRangeInput start={from} end={to} ariaLabel="Lọc đơn hàng theo ngày" onChange={(nextFrom, nextTo) => change({ from: nextFrom, to: nextTo })} /></aside><div>
+    <div className="orders-workspace"><aside className="product-filters card orders-filter">
+      <button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
+        <span><Search size={17} aria-hidden="true" />{draftFilters.invoice || draftFilters.customer || draftFilters.productSkus.length ? <span>{[draftFilters.invoice && `Mã hóa đơn: ${draftFilters.invoice}`, draftFilters.productSkus.length > 0 && `${draftFilters.productSkus.length} sản phẩm`, draftFilters.customer && `Khách hàng: ${draftFilters.customer}`].filter(Boolean).join(' · ')}</span> : <span>Tìm hóa đơn theo mã, sản phẩm hoặc khách hàng</span>}</span>
+        <SlidersHorizontal size={18} aria-hidden="true" />
+      </button>
+      {filtersOpen && <div className="orders-filter-panel">
+        <div className="orders-filter-grid">
+          <label className="form-label">Theo mã hóa đơn<input className="field" placeholder="Theo mã hóa đơn" value={draftFilters.invoice} onChange={(event) => setDraftFilters((current) => ({ ...current, invoice: event.target.value }))} /></label>
+          <div className="form-label orders-product-filter">Theo mã, tên hàng
+            <input className="field" aria-label="Tìm sản phẩm theo mã hoặc tên" placeholder="Tìm mã hoặc tên sản phẩm" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} />
+            <div className="orders-product-options" role="listbox" aria-label="Chọn sản phẩm" aria-multiselectable="true">
+              {productOptionsLoading ? <span className="muted">Đang tải sản phẩm…</span> : productOptions.length ? productOptions.map((product) => {
+                const checked = draftFilters.productSkus.includes(product.sku);
+                return <button type="button" role="option" aria-selected={checked} key={product.sku} className={'orders-product-option' + (checked ? ' selected' : '')} onClick={() => toggleProduct(product.sku)}><span><b>{product.sku}</b><span>{product.product_name}</span></span>{checked && <Check size={16} aria-hidden="true" />}</button>;
+              }) : <span className="muted">Không tìm thấy sản phẩm trong các hóa đơn bạn có quyền xem.</span>}
+            </div>
+            {draftFilters.productSkus.length > 0 && <div className="orders-product-chips">{draftFilters.productSkus.map((sku) => <button type="button" className="orders-product-chip" key={sku} title={`Bỏ ${sku}`} onClick={() => toggleProduct(sku)}>{productOptions.find((product) => product.sku === sku)?.product_name || sku}<X size={13} aria-hidden="true" /></button>)}</div>}
+          </div>
+          <label className="form-label">Theo tên hoặc SĐT khách hàng<input className="field" placeholder="Theo tên hoặc số điện thoại khách hàng" value={draftFilters.customer} onChange={(event) => setDraftFilters((current) => ({ ...current, customer: event.target.value }))} /></label>
+        </div>
+        {showDateFilters && <div className="orders-date-filter"><DateRangeInput start={draftFilters.from} end={draftFilters.to} ariaLabel="Lọc đơn hàng theo ngày" onChange={(from, to) => setDraftFilters((current) => ({ ...current, from, to }))} /></div>}
+        <div className="orders-filter-actions"><button type="button" className="btn btn-secondary" onClick={() => setShowDateFilters((visible) => !visible)}>{showDateFilters ? 'Thu gọn' : 'Mở rộng'}</button><div>{(filters.invoice || filters.customer || filters.productSkus.length || filters.from || filters.to) && <button type="button" className="btn btn-quiet" onClick={clearFilters}>Xóa lọc</button>}<button type="button" className="btn btn-primary" onClick={applyFilters}><Search size={15} />Tìm kiếm</button></div></div>
+      </div>}
+    </aside><div>
     {error && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
     {loading ? <LoadingSkeleton rows={7} /> : <section className="card table-wrap"><DataTable storageKey="orders" rows={rows} rowKey={(order) => order.id} empty="Chưa có đơn hàng phù hợp." columns={[
       { key: 'order_no', label: 'Mã đơn', value: (order) => order.order_no, render: (order) => <strong>{order.order_no}</strong> },

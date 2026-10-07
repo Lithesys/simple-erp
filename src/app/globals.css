@@ -81,9 +81,35 @@ textarea.field { height:auto; min-height:90px; padding-top:10px; }
 .sort-icon.asc { transform:rotate(180deg); }
 .customer-table-workspace { display:grid; grid-template-columns:var(--filter-panel-width) minmax(0,1fr); gap:10px; align-items:start; }
 .customer-table-workspace > div { min-width:0; }
-.orders-workspace { display:grid; grid-template-columns:var(--filter-panel-width) minmax(0,1fr); gap:10px; align-items:start; }
+.orders-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; }
 .orders-workspace > div { min-width:0; }
 .orders-workspace .product-filters { display:grid; gap:12px; }
+.orders-filter { padding:10px 12px !important; }
+.orders-filter-trigger { display:flex; width:100%; min-width:0; min-height:36px; align-items:center; justify-content:space-between; gap:12px; padding:0 10px; border:1px solid var(--border); border-radius:var(--radius-input); background:var(--surface); color:var(--text-primary); text-align:left; }
+.orders-filter-trigger > span { display:flex; min-width:0; align-items:center; gap:8px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.orders-filter-trigger > span > span { overflow:hidden; text-overflow:ellipsis; }
+.orders-filter-trigger > svg { flex:none; color:var(--text-secondary); }
+.orders-filter-panel { display:grid; gap:14px; padding:4px 3px 2px; }
+.orders-filter-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; gap:12px; }
+.orders-filter-grid .form-label { min-width:0; margin:0; }
+.orders-filter-grid .field { width:100%; margin-top:7px; }
+.orders-product-filter { display:grid; gap:7px; }
+.orders-product-filter .field { margin-top:0; }
+.orders-product-options { display:grid; max-height:190px; overflow:auto; padding:3px; border:1px solid var(--border); border-radius:var(--radius-input); background:var(--surface); }
+.orders-product-options > .muted { padding:9px 7px; font-size:var(--font-size-sm); }
+.orders-product-option { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:8px; padding:7px; border:0; border-radius:6px; background:transparent; color:var(--text-primary); text-align:left; }
+.orders-product-option:hover,.orders-product-option.selected { background:var(--primary-subtle); }
+.orders-product-option > span { display:grid; min-width:0; gap:2px; }
+.orders-product-option b,.orders-product-option span span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.orders-product-option b { font-size:var(--font-size-sm); }
+.orders-product-option span span { color:var(--text-secondary); font-size:var(--font-size-sm); }
+.orders-product-option > svg { flex:none; color:var(--primary); }
+.orders-product-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.orders-product-chip { display:inline-flex; max-width:100%; align-items:center; gap:5px; padding:4px 7px; border:1px solid var(--border); border-radius:999px; background:var(--surface-subtle); color:var(--text-primary); font-size:var(--font-size-sm); }
+.orders-product-chip svg { flex:none; color:var(--text-secondary); }
+.orders-date-filter { padding-top:12px; border-top:1px solid var(--border-subtle); }
+.orders-filter-actions,.orders-filter-actions > div { display:flex; align-items:center; gap:8px; }
+.orders-filter-actions { justify-content:space-between; padding-top:12px; border-top:1px solid var(--border-subtle); }
 .pos-shell .pos-screen { height:calc(100vh - var(--utility-bar-height)); }
 .dashboard-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
 .dashboard-metric { display:grid; gap:8px; padding:16px; color:var(--text-secondary); font-size:13px; }
@@ -310,6 +336,8 @@ svg.lucide { width:14px !important; height:14px !important; flex:none; }
 @media(max-width:720px) {
   .customer-table-workspace { grid-template-columns:1fr; }
   .orders-workspace { grid-template-columns:1fr; }
+  .orders-filter-grid { grid-template-columns:1fr; }
+  .orders-filter-actions { flex-wrap:wrap; }
   .dashboard-metrics { grid-template-columns:1fr; }
   .dashboard-chart { height:240px; }
   .workspace-switch { margin-right:6px; }
