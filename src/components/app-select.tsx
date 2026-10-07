@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useState } from 'react';
 import Select, { type GroupBase, type StylesConfig } from 'react-select';
+import { components, type InputProps } from 'react-select';
+import { Search } from 'lucide-react';
 
 export type AppSelectOption = { value: string; label: string };
 
@@ -64,6 +66,13 @@ const styles: StylesConfig<AppSelectOption, false, GroupBase<AppSelectOption>> =
   }),
 };
 
+function SearchInput(props: InputProps<AppSelectOption, false, GroupBase<AppSelectOption>>) {
+  return <div className="app-select-search-input">
+    <Search size={15} aria-hidden="true" />
+    <components.Input {...props} />
+  </div>;
+}
+
 export function AppSelect({
   id,
   ariaLabel,
@@ -95,6 +104,7 @@ export function AppSelect({
       isDisabled={isDisabled}
       isClearable={isClearable}
       isSearchable={isSearchable}
+      components={isSearchable ? { Input: SearchInput } : undefined}
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? 'fixed' : 'absolute'}
       styles={styles}
