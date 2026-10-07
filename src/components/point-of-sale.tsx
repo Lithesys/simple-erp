@@ -80,7 +80,7 @@ export function PointOfSale() {
     setCart((current) => {
       const present = current.find((line) => line.product.id === product.id);
       return present ? current.map((line) => line.product.id === product.id ? { ...line, quantity: Math.round((line.quantity + 1) * 1000) / 1000 } : line)
-        : [...current, { product, quantity: 1, price }];
+        : [{ product, quantity: 1, price }, ...current];
     });
     setQuery(''); setNotice(''); setRetryKey(null);
   }
@@ -186,18 +186,17 @@ export function PointOfSale() {
       </section>
       <aside className="pos-panel">
         <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
-        <CustomerPicker inputRef={customerInputRef} value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
+        <CustomerPicker compact inputRef={customerInputRef} value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
         <div className="form-label"><label htmlFor="pos-price-list">Bảng giá</label><AppSelect id="pos-price-list" ariaLabel="Bảng giá" value={listId} isDisabled={!priceLists.length} options={priceLists.map((item) => ({ value: item.id, label: item.name + (item.is_default ? ' · Mặc định' : '') }))} onChange={changeList} /></div>
         {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
         <div className="pos-summary">
           <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
-          <div className="summary-row"><label htmlFor="discount">Giảm giá (VNĐ)</label><NumberInputField id="discount" style={{ width: 150, textAlign: 'right' }} min={0} step={1000} value={discount} onChange={(value) => { setDiscount(Number(value)); setRetryKey(null); }} /></div>
-          <div className="summary-row" style={{ fontWeight: 700 }}><span>Khách cần trả</span><strong className="summary-total">{formatVnd(total)}</strong></div>
+          <div className="summary-row"><label htmlFor="discount">Giảm giá</label><NumberInputField id="discount" className="pos-discount-input" min={0} step={1000} value={discount} onChange={(value) => { setDiscount(Number(value)); setRetryKey(null); }} /></div>
+          <div className="summary-row summary-payable"><span>Khách cần trả</span><strong className="summary-total">{formatVnd(total)}</strong></div>
         </div>
         {cart.some((line) => line.quantity > line.product.stock) && <div className="notice" style={{ marginTop: 13 }}>Có sản phẩm vượt tồn kho. Đơn vẫn có thể thanh toán và tồn sẽ âm.</div>}
         {notice && <div className="alert" style={{ marginTop: 13 }}>{notice}</div>}
         <div className="pos-actions">
-          <button className="btn-print" disabled={!cart.length} onClick={() => window.print()}><Printer size={16} style={{ verticalAlign: 'middle', marginRight: 5 }} /> IN</button>
           <button className="btn-pay" aria-keyshortcuts="F9" title="Thanh toán và tự in hóa đơn · F9" disabled={!cart.length || busy || !listId} onClick={pay}>{busy ? 'ĐANG LƯU…' : 'THANH TOÁN'}</button>
         </div>
       </aside>

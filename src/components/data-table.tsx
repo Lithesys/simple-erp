@@ -1,12 +1,48 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, Fragment, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FaSort, FaTable } from 'react-icons/fa6';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, MoreHorizontal } from 'lucide-react';
 import { useDrag, useDrop } from 'react-dnd';
 import { usePreference } from '@/lib/preferences';
 
 export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; hideable?: boolean; dragDisabled?: boolean };
+
+function actionNodes(node: React.ReactNode): React.ReactNode[] {
+  return Children.toArray(node).flatMap((child) => isValidElement<{ children?: React.ReactNode }>(child) && child.type === Fragment
+    ? actionNodes(child.props.children)
+    : child == null || typeof child === 'boolean' ? [] : [child]);
+}
+
+function ActionCell({ children }: { children: React.ReactNode }) {
+  const items = actionNodes(children);
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function closeOutside(event: PointerEvent) {
+      if (triggerRef.current?.contains(event.target as Node) || menuRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) { if (event.key === 'Escape') setOpen(false); }
+    window.addEventListener('pointerdown', closeOutside);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => { window.removeEventListener('pointerdown', closeOutside); window.removeEventListener('keydown', closeOnEscape); };
+  }, [open]);
+  if (items.length <= 2) return <div className="action-list">{items}</div>;
+  return <div className="action-menu">
+    <button ref={triggerRef} type="button" className="btn btn-quiet action-menu-trigger" aria-label="Thêm thao tác" aria-expanded={open} onClick={() => {
+      if (open) { setOpen(false); return; }
+      const bounds = triggerRef.current?.getBoundingClientRect();
+      if (bounds) setMenuPosition({ top: Math.min(bounds.bottom + 4, window.innerHeight - 180), left: Math.max(8, Math.min(bounds.right - 168, window.innerWidth - 176)) });
+      setOpen(true);
+    }}><MoreHorizontal aria-hidden="true" /></button>
+    {open && menuPosition && createPortal(<div ref={menuRef} className="action-menu-items" role="menu" style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, right: 'auto', width: 168 }} onClick={() => setOpen(false)}>{items.map((item, index) => <div role="menuitem" key={index}>{item}</div>)}</div>, document.body)}
+  </div>;
+}
 
 function DraggableHeader({ column, dragging, sort, setDragging, setSort, onMove }: {
   column: DataColumn<unknown>; dragging: string | null; sort: { key: string; direction: 'asc' | 'desc' } | null;
@@ -90,6 +126,6 @@ export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initial
       {columnMenu && <div className="column-menu" role="group" aria-label="Hiện cột"><b>Hiện cột</b>{columns.filter((column) => column.hideable !== false).map((column) => <label key={column.key}><input type="checkbox" checked={visible.includes(column.key)} onChange={(event) => setVisible((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}
     </div>
     <table><thead><tr>{displayColumns.map((column) => <DraggableHeader key={column.key} column={column as DataColumn<unknown>} dragging={draggedColumn} setDragging={setDraggedColumn} sort={sort} setSort={onSortColumn} onMove={onMoveColumn} />)}</tr></thead>
-      <tbody>{ordered.map((row) => <tr key={rowKey(row)}>{displayColumns.map((column) => <td key={column.key}>{column.render(row)}</td>)}</tr>)}{ordered.length === 0 && <tr><td colSpan={displayColumns.length || 1} className="muted" style={{ textAlign: 'center', padding: 35 }}>{empty}</td></tr>}</tbody></table>
+      <tbody>{ordered.map((row) => <tr key={rowKey(row)}>{displayColumns.map((column) => <td key={column.key}>{column.key === 'actions' ? <ActionCell>{column.render(row)}</ActionCell> : column.render(row)}</td>)}</tr>)}{ordered.length === 0 && <tr><td colSpan={displayColumns.length || 1} className="muted" style={{ textAlign: 'center', padding: 35 }}>{empty}</td></tr>}</tbody></table>
   </>;
 }

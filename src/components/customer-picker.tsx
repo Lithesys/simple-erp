@@ -8,7 +8,7 @@ import { useDebounce } from '@/lib/debounce';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
 
-export function CustomerPicker({ value, onChange, disabled, inputRef }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null> }) {
+export function CustomerPicker({ value, onChange, disabled, inputRef, compact = false }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null>; compact?: boolean }) {
   const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Customer[]>([]);
@@ -29,8 +29,8 @@ export function CustomerPicker({ value, onChange, disabled, inputRef }: { value:
     return () => { active = false; window.clearTimeout(timer); };
   }, [open, debouncedName, supabase]);
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
-  return <div style={{ display: 'grid', gap: 10, marginBottom: 11 }}>
-    <div style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+  return <div className="pos-customer-picker" style={compact ? { display: 'contents' } : { display: 'grid', gap: 10, marginBottom: 11 }}>
+    <div className="pos-customer-search" style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <label className="form-label">Tên khách hàng<SearchInputField ref={inputRef} role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(name) => { onChange({ name, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
         if (!open || !rows.length) return;
@@ -43,7 +43,12 @@ export function CustomerPicker({ value, onChange, disabled, inputRef }: { value:
         {status && <div role="status" className="muted" style={{ padding: 10, fontSize: 12 }}>{status}</div>}
       </div>}
     </div>
-    <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
-    <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
+    {compact ? <details className="pos-customer-contacts"><summary>Thông tin liên hệ</summary><div className="pos-customer-contact-fields">
+      <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
+      <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
+    </div></details> : <>
+      <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
+      <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
+    </>}
   </div>;
 }

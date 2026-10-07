@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Plus, Trash2, X, Pencil } from 'lucide-react';
+import { Check, Eye, Plus, Trash2, X, Pencil } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { AppSelect } from '@/components/app-select';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { DataTable } from '@/components/data-table';
@@ -15,7 +14,7 @@ import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
 import { useDebounce } from '@/lib/debounce';
 
-type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number };
+type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number; product_costs?: { cost: number } | null };
 type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total: number };
 type PurchaseLine = { id: string; product_id: string; quantity: string; unit_cost: string };
 type PurchaseItem = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_cost: number; line_total: number };
@@ -47,11 +46,14 @@ export function PurchaseManagement() {
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
+  const [productQuery, setProductQuery] = useState('');
+  const debouncedProductQuery = useDebounce(productQuery);
+  const [activeProductIndex, setActiveProductIndex] = useState(0);
 
   const load = async () => {
     setLoading(true);
     const [productResult, orderResult] = await Promise.all([
-      supabase.from('products').select('id,sku,name,unit,stock').eq('is_active', true).order('name').limit(1000),
+      supabase.from('products').select('id,sku,name,unit,stock,product_costs(cost)').eq('is_active', true).order('name').limit(1000),
       supabase.from('purchase_orders').select('id,purchase_no,purchased_at,received_at,status,total').order('purchased_at', { ascending: false }).limit(200),
     ]);
     if (productResult.error) setError(productResult.error.message);
@@ -64,9 +66,21 @@ export function PurchaseManagement() {
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visibleOrders = useMemo(() => orders.filter((order) => (statusFilter === 'all' ? order.status !== 'cancelled' : order.status === statusFilter) && order.purchase_no.toLocaleLowerCase().includes(debouncedQuery.toLocaleLowerCase())), [orders, debouncedQuery, statusFilter]);
+  const availableProducts = useMemo(() => {
+    const queryText = debouncedProductQuery.trim().toLocaleLowerCase();
+    return products.filter((product) => !(editingOrderId ? editLines : lines).some((line) => line.product_id === product.id)
+      && (!queryText || `${product.name} ${product.sku}`.toLocaleLowerCase().includes(queryText))).slice(0, 8);
+  }, [products, debouncedProductQuery, editingOrderId, editLines, lines]);
 
   function startCreate() {
-    setError(''); setLines([]); setPurchasedAt(localDateTimeValue()); setRetryKey(crypto.randomUUID()); setCreateOpen(true);
+    setError(''); setLines([]); setProductQuery(''); setPurchasedAt(localDateTimeValue()); setRetryKey(crypto.randomUUID()); setCreateOpen(true);
+  }
+
+  function addPurchaseProduct(product: PurchaseProduct) {
+    const target = editingOrderId ? setEditLines : setLines;
+    target((current) => [...current, { id: crypto.randomUUID(), product_id: product.id, quantity: '1', unit_cost: String(product.product_costs?.cost ?? 0) }]);
+    if (!editingOrderId) setRetryKey(crypto.randomUUID());
+    setProductQuery(''); setActiveProductIndex(0);
   }
 
   function updateLine(id: string, updates: Partial<PurchaseLine>) {
@@ -175,17 +189,23 @@ export function PurchaseManagement() {
       { key: 'purchased_at', label: 'Thời gian', value: (order) => order.purchased_at, render: (order) => formatDateTime(order.purchased_at) },
       { key: 'total', label: 'Tổng tiền nhập', value: (order) => Number(order.total), render: (order) => formatVnd(Number(order.total)) },
       { key: 'status', label: 'Trạng thái', value: (order) => order.status, render: (order) => <span className={'badge ' + (order.status === 'received' ? 'badge-green' : order.status === 'cancelled' ? '' : 'badge-amber')}>{order.status === 'received' ? 'Đã nhập hàng' : order.status === 'cancelled' ? 'Đã hủy' : 'Đợi duyệt'}</span> },
-      { key: 'actions', label: 'Thao tác', hideable: false, render: (order: PurchaseOrder) => <><button className="btn btn-quiet" title="Xem hàng hóa" onClick={() => void openOrder(order)}><ChevronDown size={16} /></button>{order.status !== 'cancelled' && <><button className="btn btn-quiet" title="Chỉnh sửa đơn nhập" disabled={busy} onClick={() => void editOrder(order)}><Pencil size={16} /></button><button className="btn btn-danger" title="Xóa đơn nhập" disabled={busy} onClick={() => void removeOrder(order)}><Trash2 size={16} /></button>{order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /></button>}</>}</> },
+      { key: 'actions', label: 'Thao tác', hideable: false, render: (order: PurchaseOrder) => <><button className="btn btn-quiet" title="Xem hàng hóa" aria-label="Xem hàng hóa" onClick={() => void openOrder(order)}><Eye size={16} /></button>{order.status !== 'cancelled' && <><button className="btn btn-quiet" title="Chỉnh sửa đơn nhập" aria-label="Chỉnh sửa đơn nhập" disabled={busy} onClick={() => void editOrder(order)}><Pencil size={16} /></button><button className="btn btn-danger" title="Xóa đơn nhập" aria-label="Xóa đơn nhập" disabled={busy} onClick={() => void removeOrder(order)}><Trash2 size={16} /></button>{order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" aria-label="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /></button>}</>}</> },
     ]} /></section>}</div>
 
     {(createOpen || editingOrderId) && <div className="modal-backdrop"><form className="modal card purchase-form" onSubmit={editingOrderId ? saveEdit : savePurchase} role="dialog" aria-modal="true" aria-label={editingOrderId ? 'Sửa đơn nhập hàng' : 'Tạo đơn nhập hàng'}>
       <div className="modal-title"><h2>{editingOrderId ? `Sửa ${selectedOrder?.purchase_no || 'đơn nhập'}` : 'Tạo đơn nhập hàng'}</h2><button type="button" className="btn btn-quiet" onClick={() => { setCreateOpen(false); setEditingOrderId(null); }}><X size={18} /></button></div>
       <label className="form-label">Thời gian nhập<input className="field" type="datetime-local" value={editingOrderId ? editPurchasedAt : purchasedAt} onChange={(event) => editingOrderId ? setEditPurchasedAt(event.target.value) : (setPurchasedAt(event.target.value), setRetryKey(crypto.randomUUID()))} required /></label>
-      <div className="purchase-search-row"><label className="form-label">Hàng hóa<AppSelect ariaLabel="Tìm hàng hóa để thêm dòng" placeholder="Tìm tên hoặc mã hàng hóa" options={products.filter((product) => !(editingOrderId ? editLines : lines).some((line) => line.product_id === product.id)).map((product) => ({ value: product.id, label: product.name + ' · ' + product.sku + ' · Tồn ' + formatQuantity(product.stock) }))} value="" onChange={(product_id) => { const target = editingOrderId ? setEditLines : setLines; target((current) => [...current, { id: crypto.randomUUID(), product_id, quantity: '1', unit_cost: '0' }]); if (!editingOrderId) setRetryKey(crypto.randomUUID()); }} isSearchable /></label></div>
+      <div className="purchase-search-row"><label className="form-label">Thêm hàng hóa<SearchInputField autoComplete="off" aria-label="Tìm hàng hóa để thêm dòng" placeholder="Tìm tên hoặc mã hàng hóa" value={productQuery} onChange={(value) => { setProductQuery(value); setActiveProductIndex(0); }} onClear={() => { setProductQuery(''); setActiveProductIndex(0); }} onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' && availableProducts.length) { event.preventDefault(); setActiveProductIndex((index) => (index + 1) % availableProducts.length); }
+        if (event.key === 'ArrowUp' && availableProducts.length) { event.preventDefault(); setActiveProductIndex((index) => (index - 1 + availableProducts.length) % availableProducts.length); }
+        if (event.key === 'Enter' && debouncedProductQuery === productQuery && availableProducts[activeProductIndex]) { event.preventDefault(); addPurchaseProduct(availableProducts[activeProductIndex]); }
+        if (event.key === 'Escape') setProductQuery('');
+      }} /></label></div>
+      {productQuery && <div className="purchase-search-results" role="listbox" aria-label="Hàng hóa phù hợp">{availableProducts.length ? availableProducts.map((product, index) => <button key={product.id} type="button" role="option" aria-selected={index === activeProductIndex} className={'purchase-search-option' + (index === activeProductIndex ? ' active' : '')} onMouseEnter={() => setActiveProductIndex(index)} onClick={() => addPurchaseProduct(product)}><span><b>{product.name}</b><small>{product.sku} · Tồn {formatQuantity(product.stock)}</small></span><span className="muted">Vốn {formatVnd(product.product_costs?.cost ?? 0)}</span></button>) : <div className="muted purchase-search-empty">Không tìm thấy hàng hóa phù hợp.</div>}</div>}
       <div className="purchase-lines">{(editingOrderId ? editLines : lines).map((line) => <div className="purchase-line" key={line.id}>
         <div className="purchase-product-name">{products.find((product) => product.id === line.product_id)?.name || selectedItems.find((item) => item.id === line.id)?.product_name || 'Chọn hàng hóa'}</div>
-        <label className="form-label">Số lượng<NumberInputField min={0.001} step={0.001} value={line.quantity} onChange={(quantity) => editingOrderId ? updateEditLine(line.id, { quantity }) : updateLine(line.id, { quantity })} /></label>
-        <label className="form-label">Giá nhập / đơn vị<NumberInputField min={0} step={1} value={line.unit_cost} onChange={(unit_cost) => editingOrderId ? updateEditLine(line.id, { unit_cost }) : updateLine(line.id, { unit_cost })} /></label>
+        <label className="form-label purchase-quantity">Số lượng<NumberInputField min={0.001} step={0.001} value={line.quantity} onChange={(quantity) => editingOrderId ? updateEditLine(line.id, { quantity }) : updateLine(line.id, { quantity })} /></label>
+        <label className="form-label purchase-cost">Giá nhập<NumberInputField min={0} step={1} value={line.unit_cost} onChange={(unit_cost) => editingOrderId ? updateEditLine(line.id, { unit_cost }) : updateLine(line.id, { unit_cost })} /></label>
         <button type="button" className="btn btn-danger purchase-remove" aria-label="Xóa hàng hóa khỏi đơn nhập" onClick={() => { const target = editingOrderId ? setEditLines : setLines; target((current) => current.filter((item) => item.id !== line.id)); if (!editingOrderId) setRetryKey(crypto.randomUUID()); }}><Trash2 size={19} /></button>
       </div>)}</div>
       <div className="purchase-summary"><span>Tổng tiền nhập</span><b>{formatVnd((editingOrderId ? editLines : lines).reduce((sum, line) => sum + Math.round(Number(line.quantity || 0) * Number(line.unit_cost || 0)), 0))}</b></div>
