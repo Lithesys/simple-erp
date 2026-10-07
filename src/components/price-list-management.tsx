@@ -5,6 +5,7 @@ import { Check, CircleDollarSign, Plus, Power, Star, Trash2 } from 'lucide-react
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import type { PriceList } from '@/lib/types';
+import { LoadingSkeleton } from '@/components/loading-skeleton';
 
 export function PriceListManagement() {
   const supabase = createClient();
@@ -13,9 +14,12 @@ export function PriceListManagement() {
   const [renaming, setRenaming] = useState<PriceList | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
+    setLoading(true);
     const { data, error: loadError } = await supabase.from('price_lists').select('id,name,is_default,is_active').order('created_at');
     if (loadError) setError(loadError.message); else setLists((data || []) as PriceList[]);
+    setLoading(false);
   }, [supabase]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function createList(event: React.FormEvent) {
@@ -60,14 +64,14 @@ export function PriceListManagement() {
     <div className="page-heading"><div><h1>Bảng giá</h1><p>Tạo bảng giá riêng cho từng nhóm khách hàng.</p></div></div>
     {error && <div className="alert" style={{ marginBottom: 14 }}>{error}</div>}
     <form className="card" onSubmit={createList} style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 10, marginBottom: 15 }}><CircleDollarSign size={19} className="muted" /><input className="field" style={{ flex: 1 }} required placeholder="Tên bảng giá mới" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn btn-primary" disabled={busy}><Plus size={15} /> Tạo bảng giá</button></form>
-    <div style={{ display: 'grid', gap: 10 }}>{lists.map((list) => <section key={list.id} className="card" style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 13 }}>
+    {loading ? <LoadingSkeleton rows={5} /> : <div style={{ display: 'grid', gap: 10 }}>{lists.map((list) => <section key={list.id} className="card" style={{ padding: 17, display: 'flex', alignItems: 'center', gap: 13 }}>
       <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: list.is_default ? 'var(--primary-subtle)' : 'var(--surface-subtle)', color: 'var(--primary)' }}><CircleDollarSign size={18} /></div>
       <div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{list.name} {list.is_default && <span className="badge" style={{ marginLeft: 6 }}><Star size={11} fill="currentColor" /> Mặc định</span>}</div><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{list.is_active ? 'Đang sử dụng' : 'Đã ngừng sử dụng'}</div></div>
       {!list.is_default && list.is_active && <button className="btn btn-secondary" onClick={() => setDefault(list)}>Chọn mặc định</button>}
       <button className="btn btn-secondary" onClick={() => setRenaming(list)}>Đổi tên</button>
       <button className="btn btn-quiet" title={list.is_active ? 'Ngừng sử dụng' : 'Kích hoạt'} onClick={() => toggle(list)}>{list.is_active ? <Power size={16} /> : <Check size={16} />}</button>
       <button className="btn btn-quiet" title={list.is_default ? 'Không thể xóa bảng giá mặc định' : 'Xóa bảng giá'} aria-label={'Xóa bảng giá ' + list.name} disabled={busy || list.is_default} onClick={() => void remove(list)}><Trash2 size={16} /></button>
-    </section>)}</div>
+    </section>)}</div>}
     <p className="muted" style={{ fontSize: 12, marginTop: 16 }}>Bảng giá mới được khởi tạo với giá sao chép từ bảng mặc định. Hãy cập nhật giá riêng trong trang Hàng hóa.</p>
     {renaming && <div className="modal-backdrop"><form className="modal card" onSubmit={saveName}><div className="modal-title"><h2>Đổi tên bảng giá</h2></div><label className="form-label">Tên bảng giá<input className="field" required autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} /></label><div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setRenaming(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>Lưu</button></div></form></div>}
   </>;

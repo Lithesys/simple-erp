@@ -11,6 +11,8 @@
 
 Các trang protected được bọc bởi `AppFrame`, nơi đọc quyền từ phiên Supabase và lọc điều hướng. Client truy vấn dữ liệu nghiệp vụ qua Supabase; RLS là ranh giới truy cập dữ liệu. Quản trị Auth dùng API route phía server và kiểm tra quyền trước khi thao tác.
 
+Tài khoản có username duy nhất trong `profiles`. Route đăng nhập phía server tìm tài khoản theo username, xác thực mật khẩu qua Supabase Auth bằng email tài khoản, rồi trả session token để client thiết lập phiên. API quản lý tài khoản dùng service role chỉ ở server. Mật khẩu cá nhân được đổi sau khi xác minh lại mật khẩu hiện tại.
+
 ## POS và tồn kho
 
 POS gửi các dòng đơn hàng tới `checkout_order` cùng idempotency key và giá kỳ vọng. Database chịu trách nhiệm hoàn tất giao dịch và cập nhật tồn kho. Nhật ký tồn kho được tạo bởi trigger. Nhập hàng dùng các RPC tạo và nhận đơn để trạng thái duyệt, số lượng và nhật ký cùng được xử lý phía database.

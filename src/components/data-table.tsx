@@ -1,16 +1,36 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FaSort, FaTable } from 'react-icons/fa6';
+import { usePreference } from '@/lib/preferences';
 
 export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; hideable?: boolean };
 
-export function DataTable<T>({ rows, columns, rowKey, empty, initialVisible = columns.map((column) => column.key) }: {
-  rows: T[]; columns: DataColumn<T>[]; rowKey: (row: T) => string; empty: React.ReactNode; initialVisible?: string[];
+export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initialVisible = columns.map((column) => column.key) }: {
+  rows: T[]; columns: DataColumn<T>[]; rowKey: (row: T) => string; empty: React.ReactNode; storageKey: string; initialVisible?: string[];
 }) {
-  const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+  const [sort, setSort] = usePreference<{ key: string; direction: 'asc' | 'desc' } | null>(`table.${storageKey}.sort`, null);
   const [visible, setVisible] = useState(initialVisible);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [columnMenu, setColumnMenu] = useState(false);
+  const availableColumns = columns.map((column) => column.key).join('|');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`erp-table-columns:${storageKey}`);
+      if (saved) {
+        const keys = JSON.parse(saved) as string[];
+        // localStorage is the persisted source of this client-side preference.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setVisible(keys.filter((key) => columns.some((column) => column.key === key)));
+      }
+    } catch { /* Ignore invalid local preferences. */ }
+    setPreferencesLoaded(true);
+  // The table's data key and column definitions identify its preference namespace.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [availableColumns, storageKey]);
+  useEffect(() => {
+    if (preferencesLoaded) localStorage.setItem(`erp-table-columns:${storageKey}`, JSON.stringify(visible));
+  }, [preferencesLoaded, storageKey, visible]);
   const displayColumns = columns.filter((column) => visible.includes(column.key));
   const ordered = useMemo(() => {
     if (!sort) return rows;

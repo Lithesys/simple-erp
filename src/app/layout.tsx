@@ -3,7 +3,9 @@ import { Roboto } from 'next/font/google';
 import './globals.css';
 import 'react-toastify/dist/ReactToastify.css';
 import 'daterangepicker/daterangepicker.css';
+import 'react-loading-skeleton/dist/skeleton.css';
 import { ToastContainer } from 'react-toastify';
+import { AppProviders } from '@/components/app-providers';
 
 const roboto = Roboto({
   subsets: ['latin', 'vietnamese'],
@@ -17,5 +19,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="vi" className={roboto.variable}><body>{children}<ToastContainer position="top-right" autoClose={3200} newestOnTop /></body></html>;
+  return <html lang="vi" className={roboto.variable}><body><AppProviders>{children}<ToastContainer position="top-right" autoClose={3200} newestOnTop /></AppProviders></body></html>;
 }

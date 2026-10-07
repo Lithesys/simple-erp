@@ -3,25 +3,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Shield, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { LoadingSkeleton } from '@/components/loading-skeleton';
 
 type Role = { id: string; name: string; description: string; permissions: string[]; is_system: boolean };
-const permissionGroups = [
-  { permission: 'customers.read', label: 'Xem khách hàng' },
-  { permission: 'customers.manage', label: 'Thêm, sửa và xóa khách hàng' },
-  { permission: 'sales.create', label: 'Bán hàng' },
-  { permission: 'orders.read_own', label: 'Xem đơn của mình' },
-  { permission: 'orders.read_all', label: 'Xem toàn bộ đơn hàng' },
-  { permission: 'orders.delete', label: 'Xóa đơn hàng và hoàn hàng vào kho' },
-  { permission: 'products.read', label: 'Xem hàng hóa' },
-  { permission: 'products.create', label: 'Tạo hàng hóa' },
-  { permission: 'products.update', label: 'Sửa hàng hóa, giá và tồn kho' },
-  { permission: 'products.archive', label: 'Ngừng kinh doanh hàng hóa' },
-  { permission: 'products.cost.read', label: 'Xem giá vốn' },
-  { permission: 'price_lists.manage', label: 'Quản lý bảng giá' },
-  { permission: 'purchases.manage', label: 'Tạo và duyệt đơn nhập hàng' },
-  { permission: 'accounts.manage', label: 'Quản lý tài khoản' },
-  { permission: 'roles.manage', label: 'Quản lý vai trò' },
+const permissionCategories = [
+  { category: 'Hàng hóa', permissions: [
+    { permission: 'products.read', label: 'Xem hàng hóa' }, { permission: 'products.create', label: 'Tạo hàng hóa' },
+    { permission: 'products.update', label: 'Sửa hàng hóa, giá và tồn kho' }, { permission: 'products.archive', label: 'Ngừng kinh doanh hàng hóa' },
+    { permission: 'products.cost.read', label: 'Xem giá vốn' },
+  ] },
+  { category: 'Đơn hàng', permissions: [
+    { permission: 'orders.read_own', label: 'Xem đơn của mình' }, { permission: 'orders.read_all', label: 'Xem toàn bộ đơn hàng' },
+    { permission: 'orders.edit', label: 'Chỉnh sửa đơn hàng, số lượng và khách hàng' }, { permission: 'orders.delete', label: 'Xóa đơn hàng và hoàn hàng vào kho' },
+  ] },
+  { category: 'Bán hàng', permissions: [{ permission: 'sales.create', label: 'Tạo và thanh toán đơn hàng' }] },
+  { category: 'Khách hàng', permissions: [
+    { permission: 'customers.read', label: 'Tìm và xem khách hàng' }, { permission: 'customers.manage', label: 'Thêm, sửa và xóa khách hàng' },
+  ] },
+  { category: 'Nhập hàng', permissions: [{ permission: 'purchases.manage', label: 'Tạo và duyệt đơn nhập hàng' }] },
+  { category: 'Bảng giá', permissions: [{ permission: 'price_lists.manage', label: 'Quản lý bảng giá' }] },
+  { category: 'Tài khoản và phân quyền', permissions: [
+    { permission: 'accounts.manage', label: 'Quản lý tài khoản' }, { permission: 'roles.manage', label: 'Quản lý vai trò' },
+  ] },
 ];
+const permissionGroups = permissionCategories.flatMap((group) => group.permissions);
 
 export function RoleManagement() {
   const supabase = createClient();
@@ -29,7 +34,8 @@ export function RoleManagement() {
   const [editing, setEditing] = useState<Role | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { const { data, error: loadError } = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (loadError) setError(loadError.message); else setRoles((data || []) as Role[]); }, [supabase]);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => { setLoading(true); const { data, error: loadError } = await supabase.from('roles').select('id,name,description,permissions,is_system').order('is_system', { ascending: false }).order('name'); if (loadError) setError(loadError.message); else setRoles((data || []) as Role[]); setLoading(false); }, [supabase]);
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   async function save(event: React.FormEvent) {
     event.preventDefault(); if (!editing) return; setBusy(true); setError('');
@@ -46,10 +52,10 @@ export function RoleManagement() {
   return <>
     <div className="page-heading"><div><h1>Vai trò & quyền</h1><p>Gán quyền theo nhóm chức năng cho tài khoản.</p></div><button className="btn btn-primary" onClick={() => setEditing({ id: '', name: '', description: '', permissions: [], is_system: false })}><Plus size={16} /> Tạo vai trò</button></div>
     {error && <div className="alert" style={{ marginBottom: 13 }}>{error}</div>}
-    <div style={{ display: 'grid', gap: 10 }}>{roles.map((role) => <section className="card" key={role.id} style={{ padding: 18, display: 'flex', gap: 13 }}><div className="brand-mark" style={{ color: 'var(--primary)', background: 'var(--primary-subtle)', flexShrink: 0 }}><Shield size={17} /></div><div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{role.name}{role.is_system && <span className="badge" style={{ marginLeft: 8 }}>Hệ thống</span>}</div><p className="muted" style={{ fontSize: 12, margin: '5px 0 9px' }}>{role.description || 'Chưa có mô tả'}</p><div className="muted" style={{ fontSize: 11 }}>{role.is_system && role.name === 'Admin' ? 'Toàn quyền quản trị' : role.permissions.map((key) => permissionGroups.find((item) => item.permission === key)?.label || key).join(' · ') || 'Chưa được cấp quyền'}</div></div>
-      <button className="btn btn-quiet" title="Chỉnh sửa quyền" disabled={role.is_system} onClick={() => setEditing(role)}><Pencil size={16} /></button><button className="btn btn-quiet" title="Xóa vai trò" disabled={role.is_system} onClick={() => remove(role)}><Trash2 size={16} /></button></section>)}</div>
+    {loading ? <LoadingSkeleton rows={5} /> : <div style={{ display: 'grid', gap: 10 }}>{roles.map((role) => <section className="card" key={role.id} style={{ padding: 18, display: 'flex', gap: 13 }}><div className="brand-mark" style={{ color: 'var(--primary)', background: 'var(--primary-subtle)', flexShrink: 0 }}><Shield size={17} /></div><div style={{ flex: 1 }}><div style={{ fontWeight: 650 }}>{role.name}{role.is_system && <span className="badge" style={{ marginLeft: 8 }}>Hệ thống</span>}</div><p className="muted" style={{ fontSize: 12, margin: '5px 0 9px' }}>{role.description || 'Chưa có mô tả'}</p><div className="muted" style={{ fontSize: 11 }}>{role.is_system && role.name === 'Admin' ? 'Toàn quyền quản trị' : role.permissions.map((key) => permissionGroups.find((item) => item.permission === key)?.label || key).join(' · ') || 'Chưa được cấp quyền'}</div></div>
+      <button className="btn btn-quiet" title="Chỉnh sửa quyền" disabled={role.is_system} onClick={() => setEditing(role)}><Pencil size={16} /></button><button className="btn btn-quiet" title="Xóa vai trò" disabled={role.is_system} onClick={() => remove(role)}><Trash2 size={16} /></button></section>)}</div>}
     {editing && <div className="modal-backdrop"><form className="modal card" onSubmit={save}><div className="modal-title"><h2>{editing.id ? 'Sửa vai trò' : 'Tạo vai trò'}</h2><button type="button" className="btn btn-quiet" onClick={() => setEditing(null)}><X size={18} /></button></div>
-      <div className="modal-form"><label className="form-label">Tên vai trò<input className="field" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label><label className="form-label">Mô tả<input className="field" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label><div className="span-2"><div className="form-label" style={{ marginBottom: 9 }}>Quyền theo nhóm</div><div className="permission-grid">{permissionGroups.map((item) => <label className="permission-option" key={item.permission}><input type="checkbox" checked={editing.permissions.includes(item.permission)} onChange={(e) => setEditing({ ...editing, permissions: e.target.checked ? [...editing.permissions, item.permission] : editing.permissions.filter((value) => value !== item.permission) })} />{item.label}</label>)}</div></div></div>
+      <div className="modal-form"><label className="form-label">Tên vai trò<input className="field" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label><label className="form-label">Mô tả<input className="field" value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} /></label><div className="span-2"><div className="form-label" style={{ marginBottom: 9 }}>Quyền theo nhóm chức năng</div><div className="permission-categories">{permissionCategories.map((group) => <fieldset className="permission-category" key={group.category}><legend>{group.category}</legend>{group.permissions.map((item) => <label className="permission-option" key={item.permission}><input type="checkbox" checked={editing.permissions.includes(item.permission)} onChange={(e) => setEditing({ ...editing, permissions: e.target.checked ? [...editing.permissions, item.permission] : editing.permissions.filter((value) => value !== item.permission) })} />{item.label}</label>)}</fieldset>)}</div></div></div>
       {error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu vai trò'}</button></div>
     </form></div>}
   </>;

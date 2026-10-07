@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
   const { data: profiles, error: profileError } = userIds.length
     ? await supabase
         .from("profiles")
-        .select("id,display_name,is_active,role_id,roles(id,name)")
+        .select("id,username,display_name,is_active,role_id,roles(id,name)")
         .in("id", userIds)
     : { data: [], error: null };
   if (profileError)
@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
   );
   const users = userData.users.map((user) => ({
     id: user.id,
-    email: user.email || "",
+      email: user.email || "",
     last_sign_in_at: user.last_sign_in_at || null,
     profile: profileMap.get(user.id) || null,
   }));
@@ -116,15 +116,18 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       email?: string;
+      username?: string;
       password?: string;
       display_name?: string;
       role_id?: string;
     };
     const email = body.email?.trim().toLowerCase() || "";
+    const username = body.username?.trim().toLowerCase() || "";
     const displayName = body.display_name?.trim() || "";
     if (
       !email ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !/^[a-z0-9._-]{3,32}$/.test(username) ||
       typeof body.password !== "string" ||
       body.password.length < 8 ||
       !body.role_id ||
@@ -132,10 +135,13 @@ export async function POST(request: NextRequest) {
         typeof body.display_name !== "string")
     )
       return NextResponse.json(
-        { error: "Email, mật khẩu tối thiểu 8 ký tự và vai trò là bắt buộc." },
+        { error: "Tên đăng nhập, email, mật khẩu tối thiểu 8 ký tự và vai trò là bắt buộc." },
         { status: 400 },
       );
     const admin = createServiceClient();
+    const { data: existingUsername, error: usernameError } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
+    if (usernameError) return NextResponse.json({ error: usernameError.message }, { status: 500 });
+    if (existingUsername) return NextResponse.json({ error: "Tên đăng nhập đã được sử dụng." }, { status: 409 });
     if (displayName.length > 300)
       return NextResponse.json(
         { error: "Tên hiển thị không được vượt quá 300 ký tự." },
@@ -170,6 +176,7 @@ export async function POST(request: NextRequest) {
       .upsert(
         {
           id: created.user.id,
+          username,
           display_name: displayName,
           role_id: body.role_id,
           is_active: true,
@@ -205,6 +212,7 @@ export async function PATCH(request: NextRequest) {
     const body = (await request.json()) as {
       id: string;
       email?: string;
+      username?: string;
       password?: string;
       display_name?: string;
       role_id?: string;
@@ -225,6 +233,7 @@ export async function PATCH(request: NextRequest) {
       (body.email !== undefined &&
         (!body.email.trim() ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))) ||
+      (body.username !== undefined && (typeof body.username !== "string" || !/^[a-zA-Z0-9._-]{3,32}$/.test(body.username.trim()))) ||
       (body.display_name !== undefined &&
         (typeof body.display_name !== "string" ||
           body.display_name.trim().length > 300)) ||
@@ -237,7 +246,7 @@ export async function PATCH(request: NextRequest) {
       );
     const { data: currentProfile, error: profileReadError } = await admin
       .from("profiles")
-      .select("id,display_name,is_active,role_id")
+      .select("id,username,display_name,is_active,role_id")
       .eq("id", body.id)
       .maybeSingle();
     if (profileReadError)
@@ -263,6 +272,12 @@ export async function PATCH(request: NextRequest) {
           { error: "Vai trò không còn tồn tại." },
           { status: 400 },
         );
+    }
+    if (body.username !== undefined) {
+      const nextUsername = body.username.trim().toLowerCase();
+      const { data: existingUsername, error: usernameError } = await admin.from("profiles").select("id").eq("username", nextUsername).neq("id", body.id).maybeSingle();
+      if (usernameError) return NextResponse.json({ error: usernameError.message }, { status: 500 });
+      if (existingUsername) return NextResponse.json({ error: "Tên đăng nhập đã được sử dụng." }, { status: 409 });
     }
     const userUpdate: {
       email?: string;
@@ -292,6 +307,7 @@ export async function PATCH(request: NextRequest) {
       userUpdate.password = body.password;
     }
     const profileUpdate: Record<string, unknown> = {};
+    if (body.username !== undefined) profileUpdate.username = body.username.trim().toLowerCase();
     if (body.display_name !== undefined)
       profileUpdate.display_name = body.display_name.trim();
     if (body.role_id) profileUpdate.role_id = body.role_id;

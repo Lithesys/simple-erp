@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { BadgeDollarSign, Boxes, ClipboardList, LogOut, Shield, ShoppingBag, ShoppingCart, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { BadgeDollarSign, Boxes, ChartNoAxesCombined, ClipboardList, LogOut, Shield, ShoppingBag, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getUserPermissions } from '@/lib/auth';
 import type { Permission } from '@/lib/types';
+import { LoadingSkeleton } from '@/components/loading-skeleton';
 
 const nav: { href: string; label: string; icon: LucideIcon; permission: Permission }[] = [
-  { href: '/pos', label: 'Bán hàng', icon: ShoppingCart, permission: 'sales.create' },
+  { href: '/dashboard', label: 'Tổng quan', icon: ChartNoAxesCombined, permission: 'products.read' },
   { href: '/management/products', label: 'Hàng hóa', icon: Boxes, permission: 'products.read' },
   { href: '/management/purchase', label: 'Nhập hàng', icon: ShoppingBag, permission: 'purchases.manage' },
   { href: '/management/customers', label: 'Khách hàng', icon: UserRound, permission: 'customers.read' },
@@ -17,7 +18,6 @@ const nav: { href: string; label: string; icon: LucideIcon; permission: Permissi
   { href: '/management/orders', label: 'Đơn hàng', icon: ClipboardList, permission: 'orders.read_own' },
   { href: '/management/accounts', label: 'Tài khoản', icon: Users, permission: 'accounts.manage' },
   { href: '/management/roles', label: 'Vai trò', icon: Shield, permission: 'roles.manage' },
-  { href: '/account', label: 'Tài khoản của tôi', icon: UserRound, permission: 'products.read' },
 ];
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
@@ -35,7 +35,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [router, supabase]);
 
-  if (!access) return <div className="auth-page"><div className="muted">Đang kiểm tra tài khoản…</div></div>;
+  if (!access) return <div className="main"><LoadingSkeleton rows={7} /></div>;
 
   const isPos = pathname === '/pos';
   return <div className={`app-shell${isPos ? ' pos-shell' : ''}`}>
@@ -46,8 +46,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <button className="btn btn-quiet logout-button" title="Đăng xuất" onClick={async () => { await supabase.auth.signOut(); router.replace('/login'); }}><LogOut size={17} /><span>Đăng xuất</span></button>
       </div>
     </header>
-    {!isPos && <nav className="primary-nav no-print" aria-label="Điều hướng chính">{nav.filter((item) => item.href === '/account' || (item.href === '/management/orders' ? access.can('orders.read_own') || access.can('orders.read_all') : (item.href === '/management/customers' ? access.can('customers.read') || access.can('customers.manage') || access.can('sales.create') : access.can(item.permission)))).map(({ href, label, icon: Icon }) =>
-      <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined} className={`primary-nav-link ${pathname === href || pathname.startsWith(href + '/') ? 'active' : ''}`}><Icon size={16} /><span>{label}</span></Link>)}</nav>
+    {!isPos && <nav className="primary-nav no-print" aria-label="Điều hướng chính">{nav.filter((item) => item.href === '/management/orders' ? access.can('orders.read_own') || access.can('orders.read_all') : (item.href === '/management/customers' ? access.can('customers.read') || access.can('customers.manage') || access.can('sales.create') : access.can(item.permission))).map(({ href, label }) =>
+      <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined} className={`primary-nav-link ${pathname === href || pathname.startsWith(href + '/') ? 'active' : ''}`}><span>{label}</span></Link>)}</nav>
     }
     {pathname === '/pos' ? children : <main className="main">{children}</main>}
   </div>;

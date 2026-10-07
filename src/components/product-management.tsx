@@ -12,6 +12,9 @@ import { DateRangeInput } from '@/components/date-range-input';
 import { NumberInputField } from '@/components/number-input-field';
 import { SearchInputField } from '@/components/search-input-field';
 import { FaSort, FaTable } from 'react-icons/fa6';
+import { formatDateTime } from '@/lib/date';
+import { usePreference } from '@/lib/preferences';
+import { LoadingSkeleton } from '@/components/loading-skeleton';
 
 type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
 type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
@@ -48,11 +51,13 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
   const [exportTo, setExportTo] = useState(todayLocal());
   const [exportBusy, setExportBusy] = useState(false);
   const [selectedExportFields, setSelectedExportFields] = useState<string[]>(['sku', 'name', 'unit', 'stock']);
-  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [hiddenColumns, setHiddenColumns] = usePreference<string[]>('products.hiddenColumns', []);
   const [columnMenuOpen, setColumnMenuOpen] = useState(false);
   const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
     const params = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, Number(params.get('page')) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20;
@@ -70,6 +75,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     ]);
     if (!productsResult.error) { setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0); }
     if (!listsResult.error) setLists((listsResult.data ?? []) as PriceList[]);
+    setLoading(false);
   }, [canViewCost, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
@@ -241,7 +247,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       <button className="btn btn-text filter-reset" onClick={() => updateUrl(1, size, '', 'all')}>Xóa bộ lọc</button>
     </aside>
     <div className="product-results"><div className="results-toolbar"><span className="muted">{total} mặt hàng</span></div>
-    <section className="card table-wrap"><div className="data-table-tools"><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}><button className="table-sort" onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button></th>)}<th></th></tr></thead>
+    {loading ? <LoadingSkeleton rows={8} /> : <section className="card table-wrap"><div className="data-table-tools"><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}><button className="table-sort" onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button></th>)}<th></th></tr></thead>
       <tbody>{visibleProducts.map((product) => <Fragment key={product.id}>
         <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
           {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id}>{formatVnd(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td>{formatVnd(productCost(product))}</td>}
@@ -254,7 +260,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
               <button type="button" className={'stock-tab' + (activeTab === 'stats' ? ' active' : '')} role="tab" aria-selected={activeTab === 'stats'} onClick={() => { setActiveTab('stats'); void loadSalesStats(product.id, statsFrom || todayLocal(), statsTo || todayLocal()); }}>Thống kê bán</button>
             </div>
             {activeTab === 'history' ? <div className="table-wrap"><table style={{ minWidth: 600 }}><thead><tr><th>Thời gian</th><th>Khách / đơn nhập</th><th>Thay đổi</th><th>Tồn sau giao dịch</th><th>Người thực hiện</th></tr></thead><tbody>
-              {movements.map((movement) => <tr key={movement.id}><td>{new Date(movement.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</td><td>{movement.counterparty}</td><td>{formatQuantity(Number(movement.quantity_change))} · {movement.reason}</td><td>{movement.stock_after == null ? '—' : formatQuantity(Number(movement.stock_after))}</td><td>{movement.actor_name}</td></tr>)}
+              {movements.map((movement) => <tr key={movement.id}><td>{formatDateTime(movement.created_at)}</td><td>{movement.counterparty}</td><td>{formatQuantity(Number(movement.quantity_change))} · {movement.reason}</td><td>{movement.stock_after == null ? '—' : formatQuantity(Number(movement.stock_after))}</td><td>{movement.actor_name}</td></tr>)}
               {!movements.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>{historyBusy ? 'Đang tải nhật ký…' : 'Chưa có giao dịch tồn kho.'}</td></tr>}
             </tbody></table></div> : <div style={{ display: 'grid', gap: 12 }}>
               <DateRangeInput start={statsFrom} end={statsTo} ariaLabel="Khoảng thời gian thống kê bán" onChange={changeStatsRange} />
@@ -268,7 +274,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       </Fragment>)}
       {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
       <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số hàng hóa trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => updateUrl(1, Number(value))} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
-    </section>
+    </section>}
     {exportOpen && <div className="modal-backdrop"><section className="modal card" role="dialog" aria-modal="true" aria-label="Cấu hình xuất hàng hóa"><div className="modal-title"><h2>Xuất hàng hóa</h2><button className="btn btn-quiet" onClick={() => setExportOpen(false)}><X size={18} /></button></div>
       <div className="form-label">Loại dữ liệu</div><div style={{ display: 'flex', gap: 8, margin: '7px 0 14px' }}><button type="button" className={'btn ' + (exportKind === 'inventory' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('inventory')}>Tồn kho hiện tại</button><button type="button" className={'btn ' + (exportKind === 'sales' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('sales')}>Số lượng đã bán</button></div>
       {exportKind === 'sales' && <div style={{ marginBottom: 14 }}><DateRangeInput start={exportFrom} end={exportTo} ariaLabel="Khoảng thời gian xuất số lượng bán" onChange={(from, to) => { setExportFrom(from); setExportTo(to); }} /></div>}

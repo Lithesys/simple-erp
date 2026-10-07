@@ -9,6 +9,7 @@ import { calculateTotals } from '@/lib/pricing';
 import { CustomerPicker } from '@/components/customer-picker';
 import { SearchInputField } from '@/components/search-input-field';
 import { NumberInputField } from '@/components/number-input-field';
+import { formatDateTime } from '@/lib/date';
 import { AppSelect } from '@/components/app-select';
 import { normalizeSearchText } from '@/lib/search';
 import type { CartLine, PriceList, Product } from '@/lib/types';
@@ -90,7 +91,7 @@ export function PointOfSale() {
     setCart((current) => current.map((line) => ({ ...line, price: line.product.product_prices?.find((item) => item.price_list_id === id)?.price ?? 0 })));
     setRetryKey(null);
   }
-  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', customer_phone: customerPhone.trim(), customer_address: customerAddress.trim(), price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: new Date().toLocaleString('vi-VN'), items: cart };
+  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', customer_phone: customerPhone.trim(), customer_address: customerAddress.trim(), price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: formatDateTime(new Date()), items: cart };
 
   async function pay() {
     if (cart.length === 0 || busy) return;
@@ -98,7 +99,7 @@ export function PointOfSale() {
     if (cart.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 100000000)) { setNotice('Số lượng không hợp lệ.'); return; }
     setBusy(true); setNotice('');
     const attemptKey = retryKey || crypto.randomUUID(); setRetryKey(attemptKey);
-    const expected: Receipt = { ...draft, order_no: '', created_at: new Date().toLocaleString('vi-VN') };
+    const expected: Receipt = { ...draft, order_no: '', created_at: formatDateTime(new Date()) };
     const { data, error } = await supabase.rpc('checkout_order', {
       p_idempotency_key: attemptKey, p_price_list_id: listId, p_customer_name: customer,
       p_discount: validDiscount, p_customer_phone: customerPhone, p_customer_address: customerAddress,
