@@ -10,5 +10,5 @@ export default function OrdersPage() {
   useEffect(() => { getUserPermissions().then(setAccess); }, []);
   if (!access) return <LoadingSkeleton rows={6} />;
   if (!access.can('orders.read_own') && !access.can('orders.read_all')) return <div className="alert">Tài khoản không có quyền xem đơn hàng.</div>;
-  return <OrdersManagement canReadAll={access.can('orders.read_all')} canDelete={access.can('orders.delete')} canEdit={access.can('orders.edit')} userId={access.user.id} />;
+  return <OrdersManagement canReadAll={access.can('orders.read_all')} canDelete={access.can('orders.delete')} canEdit={access.can('orders.edit')} canSearchCustomers={access.can('customers.read') || access.can('customers.manage') || access.can('sales.create')} userId={access.user.id} />;
 }

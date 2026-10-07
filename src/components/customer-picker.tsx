@@ -10,7 +10,7 @@ import { fetchCachedQuery } from '@/lib/query-cache';
 
 type Contact = Pick<Customer, 'name' | 'phone' | 'address'>;
 
-export function CustomerPicker({ value, onChange, disabled, inputRef, compact = false }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null>; compact?: boolean }) {
+export function CustomerPicker({ value, onChange, disabled, inputRef, compact = false, searchOnly = false, searchLabel = 'Tên khách hàng', suggestionsEnabled = true }: { value: Contact; onChange: (value: Contact) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null>; compact?: boolean; searchOnly?: boolean; searchLabel?: string; suggestionsEnabled?: boolean }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -20,7 +20,7 @@ export function CustomerPicker({ value, onChange, disabled, inputRef, compact = 
   const [selected, setSelected] = useState(false);
   const debouncedName = useDebounce(value.name);
   useEffect(() => {
-    if (!open) return;
+    if (!open || !suggestionsEnabled) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       setStatus('Đang tìm…');
@@ -38,28 +38,28 @@ export function CustomerPicker({ value, onChange, disabled, inputRef, compact = 
       setStatus(error ? 'Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin.' : data?.rows?.length ? '' : 'Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.');
     }, 200);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [open, debouncedName, supabase, queryClient]);
+  }, [open, debouncedName, suggestionsEnabled, supabase, queryClient]);
   function choose(customer: Customer) { onChange({ name: customer.name, phone: customer.phone, address: customer.address }); setSelected(true); setOpen(false); }
-  return <div className="pos-customer-picker" style={compact ? { display: 'contents' } : { display: 'grid', gap: 10, marginBottom: 11 }}>
+  return <div className="pos-customer-picker" style={searchOnly ? { display: 'grid', gap: 0 } : compact ? { display: 'contents' } : { display: 'grid', gap: 10, marginBottom: 11 }}>
     <div className="pos-customer-search" style={{ position: 'relative' }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <label className="form-label">Tên khách hàng<SearchInputField ref={inputRef} role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open} aria-controls="customer-suggestions" aria-activedescendant={open && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(name) => { onChange({ name, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
+      <label className="form-label">{searchLabel}<SearchInputField ref={inputRef} role="combobox" aria-keyshortcuts="F4" aria-autocomplete="list" aria-expanded={open && suggestionsEnabled} aria-controls={suggestionsEnabled ? 'customer-suggestions' : undefined} aria-activedescendant={open && suggestionsEnabled && rows[activeIndex] ? `customer-option-${activeIndex}` : undefined} autoComplete="off" disabled={disabled} maxLength={300} placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4" value={value.name} onFocus={() => setOpen(true)} onChange={(name) => { onChange({ name, phone: selected ? '' : value.phone, address: selected ? '' : value.address }); setSelected(false); setRows([]); setOpen(true); }} onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
         if (!open || !rows.length) return;
         if (event.key === 'ArrowDown') { event.preventDefault(); setActiveIndex((activeIndex + 1) % rows.length); }
         if (event.key === 'ArrowUp') { event.preventDefault(); setActiveIndex((activeIndex + rows.length - 1) % rows.length); }
         if (event.key === 'Enter') { event.preventDefault(); choose(rows[activeIndex]); }
       }} /></label>
-      {open && <div className="card" id="customer-suggestions" role="listbox" aria-label="Gợi ý khách hàng" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 25, maxHeight: 280, overflowY: 'auto', padding: 4 }}>
+      {open && suggestionsEnabled && <div className="card" id="customer-suggestions" role="listbox" aria-label="Gợi ý khách hàng" style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 25, maxHeight: 280, overflowY: 'auto', padding: 4 }}>
         {rows.map((customer, index) => <button type="button" role="option" aria-selected={activeIndex === index} id={`customer-option-${index}`} key={customer.id} className="btn btn-quiet" style={{ width: '100%', display: 'block', textAlign: 'left', whiteSpace: 'normal', background: activeIndex === index ? 'var(--primary-subtle)' : undefined }} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActiveIndex(index)} onClick={() => choose(customer)}><b>{customer.name}</b><div className="muted" style={{ fontSize: 11 }}>{customer.phone || 'Chưa có số điện thoại'}{customer.address && ` · ${customer.address}`}</div></button>)}
         {status && <div role="status" className="muted" style={{ padding: 10, fontSize: 12 }}>{status}</div>}
       </div>}
     </div>
-    {compact ? <details className="pos-customer-contacts"><summary>Thông tin liên hệ</summary><div className="pos-customer-contact-fields">
+    {!searchOnly && (compact ? <details className="pos-customer-contacts"><summary>Thông tin liên hệ</summary><div className="pos-customer-contact-fields">
       <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
       <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
     </div></details> : <>
       <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} disabled={disabled} value={value.phone} onChange={(event) => onChange({ ...value, phone: event.target.value })} /></label>
       <label className="form-label">Địa chỉ<input className="field" maxLength={1000} disabled={disabled} value={value.address} onChange={(event) => onChange({ ...value, address: event.target.value })} /></label>
-    </>}
+    </>)}
   </div>;
 }

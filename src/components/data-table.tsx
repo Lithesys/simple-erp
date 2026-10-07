@@ -7,7 +7,7 @@ import { GripVertical, MoreHorizontal } from 'lucide-react';
 import { useDrag, useDrop } from 'react-dnd';
 import { usePreference } from '@/lib/preferences';
 
-export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; hideable?: boolean; dragDisabled?: boolean };
+export type DataColumn<T> = { key: string; label: string; render: (row: T) => React.ReactNode; value?: (row: T) => string | number | null; summary?: React.ReactNode; hideable?: boolean; dragDisabled?: boolean };
 
 function actionNodes(node: React.ReactNode): React.ReactNode[] {
   return Children.toArray(node).flatMap((child) => isValidElement<{ children?: React.ReactNode }>(child) && child.type === Fragment
@@ -67,8 +67,8 @@ function DraggableHeader({ column, dragging, sort, setDragging, setSort, onMove 
   </th>;
 }
 
-export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initialVisible = columns.map((column) => column.key) }: {
-  rows: T[]; columns: DataColumn<T>[]; rowKey: (row: T) => string; empty: React.ReactNode; storageKey: string; initialVisible?: string[];
+export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initialVisible = columns.map((column) => column.key), toolbarSummary }: {
+  rows: T[]; columns: DataColumn<T>[]; rowKey: (row: T) => string; empty: React.ReactNode; storageKey: string; initialVisible?: string[]; toolbarSummary?: React.ReactNode;
 }) {
   const [sort, setSort] = usePreference<{ key: string; direction: 'asc' | 'desc' } | null>(`table.${storageKey}.sort`, null);
   const [visible, setVisible] = useState(initialVisible);
@@ -122,10 +122,14 @@ export function DataTable<T>({ rows, columns, rowKey, empty, storageKey, initial
     });
   }, [columns, rows, sort]);
   return <>
-    <div className="data-table-tools"><button type="button" className="btn btn-outline" aria-expanded={columnMenu} onClick={() => setColumnMenu((value) => !value)}><FaTable /> Cột</button>
-      {columnMenu && <div className="column-menu" role="group" aria-label="Hiện cột"><b>Hiện cột</b>{columns.filter((column) => column.hideable !== false).map((column) => <label key={column.key}><input type="checkbox" checked={visible.includes(column.key)} onChange={(event) => setVisible((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}
+    <div className="data-table-tools">{toolbarSummary !== undefined && <div className="table-tools-summary">{toolbarSummary}</div>}
+      <div className="data-table-tools-actions"><button type="button" className="btn btn-outline" aria-expanded={columnMenu} onClick={() => setColumnMenu((value) => !value)}><FaTable /> Cột</button>
+        {columnMenu && <div className="column-menu" role="group" aria-label="Hiện cột"><b>Hiện cột</b>{columns.filter((column) => column.hideable !== false).map((column) => <label key={column.key}><input type="checkbox" checked={visible.includes(column.key)} onChange={(event) => setVisible((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}
+      </div>
     </div>
-    <table><thead><tr>{displayColumns.map((column) => <DraggableHeader key={column.key} column={column as DataColumn<unknown>} dragging={draggedColumn} setDragging={setDraggedColumn} sort={sort} setSort={onSortColumn} onMove={onMoveColumn} />)}</tr></thead>
+    <table><thead><tr>{displayColumns.map((column) => <DraggableHeader key={column.key} column={column as DataColumn<unknown>} dragging={draggedColumn} setDragging={setDraggedColumn} sort={sort} setSort={onSortColumn} onMove={onMoveColumn} />)}</tr>
+      {displayColumns.some((column) => column.summary !== undefined) && <tr className="table-summary-row">{displayColumns.map((column) => <th key={column.key}>{column.summary}</th>)}</tr>}
+    </thead>
       <tbody>{ordered.map((row) => <tr key={rowKey(row)}>{displayColumns.map((column) => <td key={column.key}>{column.key === 'actions' ? <ActionCell>{column.render(row)}</ActionCell> : column.render(row)}</td>)}</tr>)}{ordered.length === 0 && <tr><td colSpan={displayColumns.length || 1} className="muted" style={{ textAlign: 'center', padding: 35 }}>{empty}</td></tr>}</tbody></table>
   </>;
 }

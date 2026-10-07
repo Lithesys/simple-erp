@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { AppSelect } from '@/components/app-select';
+import { CustomerPicker } from '@/components/customer-picker';
 import { DateRangeInput } from '@/components/date-range-input';
 import { DataTable } from '@/components/data-table';
 import { NumberInputField } from '@/components/number-input-field';
@@ -16,27 +17,31 @@ import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog'
 import { useDebounce } from '@/lib/debounce';
 import { fetchCachedQuery } from '@/lib/query-cache';
 
-type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string };
+type OrderStatus = 'completed' | 'cancelled';
+type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string; status: OrderStatus };
 type Line = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_price: number; line_total: number };
-type OrderFilters = { invoice: string; customer: string; productSkus: string[]; from: string; to: string };
+type OrderFilters = { invoice: string; customer: string; productSkus: string[]; statuses: OrderStatus[]; from: string; to: string };
 type ProductFilterOption = { sku: string; product_name: string };
-const emptyOrderFilters: OrderFilters = { invoice: '', customer: '', productSkus: [], from: '', to: '' };
+const todayBangkok = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const defaultOrderFilters = (): OrderFilters => ({ invoice: '', customer: '', productSkus: [], statuses: ['completed'], from: todayBangkok(), to: todayBangkok() });
 const safeFilterText = (value: string) => value.trim().replace(/[%_,()."\\]/g, '');
 
-export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { canReadAll: boolean; canDelete: boolean; canEdit: boolean; userId: string }) {
+export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCustomers, userId }: { canReadAll: boolean; canDelete: boolean; canEdit: boolean; canSearchCustomers: boolean; userId: string }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]); const [total, setTotal] = useState(0); const [page, setPage] = useState(1); const [size, setSize] = useState(20);
-  const [filters, setFilters] = useState<OrderFilters>(emptyOrderFilters); const [draftFilters, setDraftFilters] = useState<OrderFilters>(emptyOrderFilters);
-  const [filtersOpen, setFiltersOpen] = useState(true); const [showDateFilters, setShowDateFilters] = useState(false);
+  const [filters, setFilters] = useState<OrderFilters>(() => defaultOrderFilters()); const [draftFilters, setDraftFilters] = useState<OrderFilters>(() => defaultOrderFilters());
+  const [filtersOpen, setFiltersOpen] = useState(false); const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState(''); const [productOptions, setProductOptions] = useState<ProductFilterOption[]>([]); const [loadedProductSearch, setLoadedProductSearch] = useState<string | null>(null);
+  const [draftContact, setDraftContact] = useState({ name: '', phone: '', address: '' });
   const debouncedProductSearch = useDebounce(productSearch);
   const productOptionsLoading = loadedProductSearch !== safeFilterText(debouncedProductSearch) || safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
   const [selected, setSelected] = useState<Order | null>(null); const [items, setItems] = useState<Line[]>([]); const [error, setError] = useState('');
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
+  const filterRootRef = useRef<HTMLElement>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
-  const [summary, setSummary] = useState({ count: 0, subtotal: 0, total: 0 }); const [deleting, setDeleting] = useState(false);
+  const [summary, setSummary] = useState({ count: 0, subtotal: 0, discount: 0, total: 0 }); const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false); const [savingEdit, setSavingEdit] = useState(false);
   const [editCustomer, setEditCustomer] = useState({ name: '', phone: '', address: '' }); const [editDiscount, setEditDiscount] = useState('0');
@@ -46,15 +51,16 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     const urlFilters: OrderFilters = { ...nextFilters, productSkus: [...nextFilters.productSkus].sort() };
     const lower = (urlPage - 1) * urlSize;
     const itemJoin = urlFilters.productSkus.length ? ',order_items!inner(sku)' : '';
-    let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id' + itemJoin, { count: 'exact' }).eq('status', 'completed').order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
+    let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status' + itemJoin, { count: 'exact' }).order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
     if (!canReadAll) request = request.eq('cashier_id', userId);
     const invoice = safeFilterText(urlFilters.invoice); const customer = safeFilterText(urlFilters.customer);
     if (invoice) request = request.ilike('order_no', '%' + invoice + '%');
     if (customer) request = request.or('customer_name.ilike.%' + customer + '%,customer_phone.ilike.%' + customer + '%');
     if (urlFilters.productSkus.length) request = request.in('order_items.sku', urlFilters.productSkus);
+    if (urlFilters.statuses.length) request = request.in('status', urlFilters.statuses);
     if (urlFilters.from) request = request.gte('created_at', urlFilters.from + 'T00:00:00+07:00');
     if (urlFilters.to) request = request.lte('created_at', urlFilters.to + 'T23:59:59.999+07:00');
-    const key = ['orders', userId, canReadAll, urlPage, urlSize, invoice, customer, urlFilters.productSkus, urlFilters.from, urlFilters.to];
+    const key = ['orders', userId, canReadAll, urlPage, urlSize, invoice, customer, urlFilters.productSkus, urlFilters.statuses, urlFilters.from, urlFilters.to];
     try {
       const result = await queryClient.fetchQuery({ queryKey: key, staleTime: 30_000, queryFn: async () => {
         const response = await request;
@@ -62,27 +68,29 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
         return { data: response.data || [], count: response.count || 0 };
       } });
       setRows(result.data as Order[]); setTotal(result.count); setError('');
-      const summaryData = await queryClient.fetchQuery({ queryKey: ['orders-summary-filtered', userId, canReadAll, invoice, customer, urlFilters.productSkus, urlFilters.from, urlFilters.to], staleTime: 30_000, queryFn: async () => {
-        const response = await supabase.rpc('orders_summary_filtered', { p_invoice_query: invoice, p_customer_query: customer, p_product_skus: urlFilters.productSkus, p_from: urlFilters.from || null, p_to: urlFilters.to || null });
+      const summaryData = await queryClient.fetchQuery({ queryKey: ['orders-summary-filtered', userId, canReadAll, invoice, customer, urlFilters.productSkus, urlFilters.statuses, urlFilters.from, urlFilters.to], staleTime: 30_000, queryFn: async () => {
+        const response = await supabase.rpc('orders_summary_filtered', { p_invoice_query: invoice, p_customer_query: customer, p_product_skus: urlFilters.productSkus, p_statuses: urlFilters.statuses, p_from: urlFilters.from || null, p_to: urlFilters.to || null });
         if (response.error) throw response.error;
-        return response.data as { count: number; subtotal: number; total: number };
+        return response.data as { count: number; subtotal: number; discount: number; total: number };
       } });
       setSummary(summaryData);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được đơn hàng.'); }
-    setPage(urlPage); setSize(urlSize); setFilters(urlFilters); setDraftFilters(urlFilters);
+    setPage(urlPage); setSize(urlSize); setFilters(urlFilters); setDraftFilters(urlFilters); setDraftContact({ name: urlFilters.customer, phone: '', address: '' });
     setLoading(false);
-    const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlFilters.invoice) next.set('invoice', urlFilters.invoice); if (urlFilters.customer) next.set('customer', urlFilters.customer); for (const sku of urlFilters.productSkus) next.append('sku', sku); if (urlFilters.from) next.set('from', urlFilters.from); if (urlFilters.to) next.set('to', urlFilters.to); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
+    const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlFilters.invoice) next.set('invoice', urlFilters.invoice); if (urlFilters.customer) next.set('customer', urlFilters.customer); for (const sku of urlFilters.productSkus) next.append('sku', sku); if (urlFilters.statuses.length) for (const status of urlFilters.statuses) next.append('status', status); else next.set('status', 'all'); if (urlFilters.from) next.set('from', urlFilters.from); if (urlFilters.to) next.set('to', urlFilters.to); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
   }, [canReadAll, filters, page, queryClient, size, supabase, userId]);
   const initialLoad = useRef(false);
   useEffect(() => {
     if (initialLoad.current) return;
     initialLoad.current = true;
     const params = new URLSearchParams(window.location.search); const parsedSize = Number(params.get('size'));
-    const initialFilters: OrderFilters = { invoice: params.get('invoice') || '', customer: params.get('customer') || '', productSkus: params.getAll('sku'), from: params.get('from') || '', to: params.get('to') || '' };
+    const defaults = defaultOrderFilters(); const requestedStatuses = params.getAll('status'); const statuses = requestedStatuses.includes('all') ? [] : requestedStatuses.filter((status): status is OrderStatus => status === 'completed' || status === 'cancelled');
+    const initialFilters: OrderFilters = { invoice: params.get('invoice') || '', customer: params.get('customer') || '', productSkus: params.getAll('sku'), statuses: requestedStatuses.length ? statuses : defaults.statuses, from: params.get('from') || defaults.from, to: params.get('to') || defaults.to };
     const timer = window.setTimeout(() => { void load(Math.max(1, Number(params.get('page')) || 1), [20,50,100].includes(parsedSize) ? parsedSize : 20, initialFilters); }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
   useEffect(() => {
+    if (!filtersOpen) return;
     let active = true;
     const term = safeFilterText(debouncedProductSearch);
     queryClient.fetchQuery({ queryKey: ['order-product-filter-options', userId, term], staleTime: 30_000, queryFn: async () => {
@@ -99,7 +107,21 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
       setLoadedProductSearch(term);
     }).catch(() => { if (active) { setProductOptions([]); setLoadedProductSearch(term); } });
     return () => { active = false; };
-  }, [debouncedProductSearch, queryClient, supabase, userId]);
+  }, [debouncedProductSearch, filtersOpen, queryClient, supabase, userId]);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function closeFilter(event: PointerEvent) {
+      if (filterRootRef.current?.contains(event.target as Node)) return;
+      if (event.target instanceof Element && event.target.closest('.daterangepicker')) return;
+      setFiltersOpen(false); setProductPickerOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') { setFiltersOpen(false); setProductPickerOpen(false); }
+    }
+    window.addEventListener('pointerdown', closeFilter);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => { window.removeEventListener('pointerdown', closeFilter); window.removeEventListener('keydown', closeOnEscape); };
+  }, [filtersOpen]);
   const open = useCallback(async (order: Order) => { setItems([]); setOriginalItems([]); setSelected(null); setEditing(false); try { const data = await fetchCachedQuery(queryClient, supabase, ['order-items', order.id], async () => { const result = await supabase.from('order_items').select('id,sku,product_name,unit,quantity,unit_price,line_total').eq('order_id', order.id); if (result.error) throw result.error; return result.data; }); const lines = (data || []) as Line[]; setItems(lines); setOriginalItems(lines); setSelected(order); setEditCustomer({ name: order.customer_name, phone: order.customer_phone || '', address: order.customer_address || '' }); setEditDiscount(String(order.discount)); } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được chi tiết đơn hàng.'); } }, [queryClient, supabase]);
   async function saveOrderEdit() {
     if (!selected || savingEdit) return;
@@ -136,10 +158,24 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     setConfirmRequest({ title: 'Xóa đơn hàng?', message: `Xóa ${target.order_no}? Số lượng hàng sẽ được hoàn lại kho.`, confirmLabel: 'Xóa đơn' });
   }
   function change(next: Partial<{ page: number; size: number }>) { void load(next.page ?? page, next.size ?? size, filters); }
-  function applyFilters() { setFiltersOpen(true); void load(1, size, draftFilters); }
-  function clearFilters() { setDraftFilters(emptyOrderFilters); void load(1, size, emptyOrderFilters); }
+  function toggleFilters() {
+    if (filtersOpen) {
+      setProductPickerOpen(false);
+      setFiltersOpen(false);
+      return;
+    }
+    setFiltersOpen(true);
+  }
+  function applyFilters() { setFiltersOpen(false); setProductPickerOpen(false); void load(1, size, draftFilters); }
+  function clearFilters() { const defaults = defaultOrderFilters(); setDraftFilters(defaults); setDraftContact({ name: '', phone: '', address: '' }); setProductSearch(''); setProductPickerOpen(false); void load(1, size, defaults); }
   function toggleProduct(sku: string) {
     setDraftFilters((current) => ({ ...current, productSkus: current.productSkus.includes(sku) ? current.productSkus.filter((value) => value !== sku) : [...current.productSkus, sku] }));
+  }
+  function toggleStatus(status: OrderStatus) {
+    setDraftFilters((current) => ({ ...current, statuses: current.statuses.includes(status) ? current.statuses.filter((value) => value !== status) : [...current.statuses, status] }));
+  }
+  function changeDraftDates(from: string, to: string) {
+    setDraftFilters((current) => ({ ...current, from, to }));
   }
   useEffect(() => {
     if (!selected || editing) return;
@@ -153,40 +189,41 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, userId }: { c
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selected, rows, editing, open]);
   return <>
-    <div className="page-heading"><div><h1>Đơn hàng hoàn thành</h1><p>Tra cứu hóa đơn đã được thanh toán.</p></div><span className="badge badge-green">{total} đơn</span></div>
-    <div className="card" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', gap: 16, marginBottom: 13 }}><span>{summary.count} đơn hàng · Tổng tiền hàng {formatVnd(summary.subtotal)}</span><b>Tổng thanh toán {formatVnd(summary.total)}</b></div>
-    <div className="orders-workspace"><aside className="product-filters card orders-filter">
-      <button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
-        <span><Search size={17} aria-hidden="true" />{draftFilters.invoice || draftFilters.customer || draftFilters.productSkus.length ? <span>{[draftFilters.invoice && `Mã hóa đơn: ${draftFilters.invoice}`, draftFilters.productSkus.length > 0 && `${draftFilters.productSkus.length} sản phẩm`, draftFilters.customer && `Khách hàng: ${draftFilters.customer}`].filter(Boolean).join(' · ')}</span> : <span>Tìm hóa đơn theo mã, sản phẩm hoặc khách hàng</span>}</span>
+    <div className="page-heading"><div><h1>Đơn hàng</h1><p>Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách hàng.</p></div></div>
+    <div className="orders-workspace"><aside ref={filterRootRef} className="product-filters card orders-filter">
+      <div className="orders-filter-date"><span>Khoảng thời gian</span><DateRangeInput start={draftFilters.from} end={draftFilters.to} ariaLabel="Lọc đơn hàng theo ngày" onChange={changeDraftDates} /></div>
+      <button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} aria-controls="orders-filter-panel" onClick={toggleFilters}>
+        <span><Search size={17} aria-hidden="true" />{filters.invoice || filters.customer || filters.productSkus.length || filters.statuses.length !== 1 || filters.statuses[0] !== 'completed' ? <span>{[filters.invoice && `Mã hóa đơn: ${filters.invoice}`, filters.productSkus.length > 0 && `${filters.productSkus.length} sản phẩm`, filters.customer && `Khách hàng: ${filters.customer}`, filters.statuses.length === 0 ? 'Mọi trạng thái' : filters.statuses.length !== 1 || filters.statuses[0] !== 'completed' ? filters.statuses.map((status) => status === 'completed' ? 'Hoàn thành' : 'Đã hủy').join(', ') : 'Hoàn thành'].filter(Boolean).join(' · ')}</span> : <span>Lọc đơn hàng</span>}</span>
         <SlidersHorizontal size={18} aria-hidden="true" />
       </button>
-      {filtersOpen && <div className="orders-filter-panel">
+      {filtersOpen && <div id="orders-filter-panel" className="orders-filter-panel">
         <div className="orders-filter-grid">
           <label className="form-label">Theo mã hóa đơn<input className="field" placeholder="Theo mã hóa đơn" value={draftFilters.invoice} onChange={(event) => setDraftFilters((current) => ({ ...current, invoice: event.target.value }))} /></label>
-          <div className="form-label orders-product-filter">Theo mã, tên hàng
-            <input className="field" aria-label="Tìm sản phẩm theo mã hoặc tên" placeholder="Tìm mã hoặc tên sản phẩm" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} />
-            <div className="orders-product-options" role="listbox" aria-label="Chọn sản phẩm" aria-multiselectable="true">
+          <div className="form-label orders-product-filter" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setProductPickerOpen(false); }}>Theo mã, tên hàng
+            <input className="field" role="combobox" aria-label="Tìm sản phẩm theo mã hoặc tên" aria-autocomplete="list" aria-expanded={productPickerOpen} aria-controls="orders-product-options" placeholder="Tìm mã hoặc tên sản phẩm" value={productSearch} onFocus={() => setProductPickerOpen(true)} onChange={(event) => { setProductSearch(event.target.value); setProductPickerOpen(true); }} />
+            {productPickerOpen && <div id="orders-product-options" className="orders-product-options" role="listbox" aria-label="Chọn sản phẩm" aria-multiselectable="true">
               {productOptionsLoading ? <span className="muted">Đang tải sản phẩm…</span> : productOptions.length ? productOptions.map((product) => {
                 const checked = draftFilters.productSkus.includes(product.sku);
-                return <button type="button" role="option" aria-selected={checked} key={product.sku} className={'orders-product-option' + (checked ? ' selected' : '')} onClick={() => toggleProduct(product.sku)}><span><b>{product.sku}</b><span>{product.product_name}</span></span>{checked && <Check size={16} aria-hidden="true" />}</button>;
+                return <button type="button" role="option" aria-selected={checked} key={product.sku} className={'orders-product-option' + (checked ? ' selected' : '')} onMouseDown={(event) => event.preventDefault()} onClick={() => toggleProduct(product.sku)}><span><b>{product.sku}</b><span>{product.product_name}</span></span>{checked && <Check size={16} aria-hidden="true" />}</button>;
               }) : <span className="muted">Không tìm thấy sản phẩm trong các hóa đơn bạn có quyền xem.</span>}
-            </div>
+            </div>}
             {draftFilters.productSkus.length > 0 && <div className="orders-product-chips">{draftFilters.productSkus.map((sku) => <button type="button" className="orders-product-chip" key={sku} title={`Bỏ ${sku}`} onClick={() => toggleProduct(sku)}>{productOptions.find((product) => product.sku === sku)?.product_name || sku}<X size={13} aria-hidden="true" /></button>)}</div>}
           </div>
-          <label className="form-label">Theo tên hoặc SĐT khách hàng<input className="field" placeholder="Theo tên hoặc số điện thoại khách hàng" value={draftFilters.customer} onChange={(event) => setDraftFilters((current) => ({ ...current, customer: event.target.value }))} /></label>
+          <CustomerPicker searchOnly searchLabel="Theo tên hoặc SĐT khách hàng" suggestionsEnabled={canSearchCustomers} disabled={false} value={draftContact} onChange={(contact) => { setDraftContact(contact); setDraftFilters((current) => ({ ...current, customer: contact.name })); }} />
         </div>
-        {showDateFilters && <div className="orders-date-filter"><DateRangeInput start={draftFilters.from} end={draftFilters.to} ariaLabel="Lọc đơn hàng theo ngày" onChange={(from, to) => setDraftFilters((current) => ({ ...current, from, to }))} /></div>}
-        <div className="orders-filter-actions"><button type="button" className="btn btn-secondary" onClick={() => setShowDateFilters((visible) => !visible)}>{showDateFilters ? 'Thu gọn' : 'Mở rộng'}</button><div>{(filters.invoice || filters.customer || filters.productSkus.length || filters.from || filters.to) && <button type="button" className="btn btn-quiet" onClick={clearFilters}>Xóa lọc</button>}<button type="button" className="btn btn-primary" onClick={applyFilters}><Search size={15} />Tìm kiếm</button></div></div>
+        <fieldset className="orders-filter-statuses"><legend>Trạng thái đơn hàng</legend><label><input type="checkbox" checked={draftFilters.statuses.includes('completed')} onChange={() => toggleStatus('completed')} />Hoàn thành</label><label><input type="checkbox" checked={draftFilters.statuses.includes('cancelled')} onChange={() => toggleStatus('cancelled')} />Đã hủy</label></fieldset>
+        <div className="orders-filter-actions"><button type="button" className="btn btn-quiet" onClick={clearFilters}>Xóa bộ lọc</button><button type="button" className="btn btn-primary" onClick={applyFilters}><Search size={15} />Tìm kiếm</button></div>
       </div>}
     </aside><div>
     {error && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
-    {loading ? <LoadingSkeleton rows={7} /> : <section className="card table-wrap"><DataTable storageKey="orders" rows={rows} rowKey={(order) => order.id} empty="Chưa có đơn hàng phù hợp." columns={[
-      { key: 'order_no', label: 'Mã đơn', value: (order) => order.order_no, render: (order) => <strong>{order.order_no}</strong> },
+    {loading ? <LoadingSkeleton rows={7} /> : <section className="card table-wrap"><DataTable storageKey="orders" rows={rows} rowKey={(order) => order.id} empty="Chưa có đơn hàng phù hợp." toolbarSummary={<><span>Tổng số đơn: <b>{summary.count}</b></span><span> · </span><span>Tổng tiền hàng: <b>{formatVnd(summary.subtotal)}</b></span></>} columns={[
+      { key: 'order_no', label: 'Mã đơn', value: (order) => order.order_no, summary: 'Tổng', render: (order) => <strong>{order.order_no}</strong> },
       { key: 'created_at', label: 'Thời gian', value: (order) => order.created_at, render: (order) => formatDateTime(order.created_at) },
       { key: 'customer', label: 'Khách hàng', value: (order) => order.customer_name, render: (order) => order.customer_name },
+      { key: 'status', label: 'Trạng thái', value: (order) => order.status, render: (order) => order.status === 'cancelled' ? 'Đã hủy' : 'Hoàn thành' },
       { key: 'price_list', label: 'Bảng giá', value: (order) => order.price_list_name, render: (order) => order.price_list_name },
-      { key: 'discount', label: 'Giảm giá', value: (order) => Number(order.discount), render: (order) => formatVnd(order.discount) },
-      { key: 'total', label: 'Tổng tiền', value: (order) => Number(order.total), render: (order) => <strong>{formatVnd(order.total)}</strong> },
+      { key: 'discount', label: 'Giảm giá', value: (order) => Number(order.discount), summary: formatVnd(summary.discount), render: (order) => formatVnd(order.discount) },
+      { key: 'total', label: 'Tổng tiền', value: (order) => Number(order.total), summary: formatVnd(summary.total), render: (order) => <strong>{formatVnd(order.total)}</strong> },
       { key: 'actions', label: '', hideable: false, render: (order: Order) => <button className="btn btn-quiet" title="Xem chi tiết" onClick={() => void open(order)}><Eye size={16} /></button> },
     ]} />
       <div className="pagination"><span>Trang {page} · {total} đơn hàng</span><div style={{ display: 'flex', gap: 8 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số đơn hàng trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => change({ size: Number(value) })} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => change({ page: page - 1 })}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => change({ page: page + 1 })}><ChevronRight size={15} /></button></div></div>

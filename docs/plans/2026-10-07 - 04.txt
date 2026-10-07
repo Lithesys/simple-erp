@@ -1,0 +1,16 @@
+/orders
+- Phần filters, vẫn hiển thị nằm phía bên trái của bảng.
+	- Trạng thái đơn hàng: hoàn thành (mặc định), đã huỷ. Dùng multi-checkbox cho mỗi status.
+	- Đưa chọn khoảng thời gian lên đầu. Mặc định ngày hôm nay kèm hiển thị giá trị (hiện tại chỉ chọn ngầm).
+	- Khi bấm vào icon filter bên phải của "orders-filter-trigger" thì mới hiện menu filter chi tiết.
+	- Menu filter chi tiết nên xuất hiện dưới dạng popover để tránh đẩy các components khác xuống.
+	- Khi select-menu trong popover dài hơn thì nó nên tràn ra ngoài, không được crop giữa chừng.
+	- Sử dụng chung component tìm khách hàng như bên /pos
+	- Bugs: Khi mở filter, menu của tìm hàng tự động mở, sửa nó.
+- Xoá phần thống kê "29 đơn hàng · Tổng tiền hàng 72.473.500 ₫" phía trên. Cập nhật lại bên dưới.
+- Phần data-table-tools:
+	- Hiển thị Tổng Trên từng cột (Thêm 1 hàng ngay dưới thead để hiển thị)
+	- Đưa ô hiển thị cột sang bên phải của div. Bên trái hiển thị tổng số đơn.
+
+Bugs:
+- Một feature nào đó đã khiến các filter nằm phía trên các bảng. Sửa phần này. Các filter trong trang "Quản lý" đều phải nằm bên trái.
