@@ -201,7 +201,7 @@ export function PointOfSale() {
       <aside className="pos-panel">
         <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
         <CustomerPicker compact inputRef={customerInputRef} value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
-        <div className="form-label"><label htmlFor="pos-price-list">Bảng giá</label><AppSelect id="pos-price-list" ariaLabel="Bảng giá" value={listId} isDisabled={!priceLists.length} options={priceLists.map((item) => ({ value: item.id, label: item.name + (item.is_default ? ' · Mặc định' : '') }))} onChange={changeList} /></div>
+        <div className="form-label"><label htmlFor="pos-price-list">Bảng giá</label><AppSelect id="pos-price-list" ariaLabel="Bảng giá" value={listId} isDisabled={!priceLists.length} options={priceLists.map((item) => ({ value: item.id, label: item.name }))} onChange={changeList} /></div>
         {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
         <div className="pos-summary">
           <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
