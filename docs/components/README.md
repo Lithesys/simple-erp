@@ -14,7 +14,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 ## Filter và tìm kiếm
 
 - **Filter tĩnh/sidebar** — ghép các field trong `.product-filters` hoặc layout riêng của trang. Dùng `.filter-label`, `.filter-group` để chia nhóm và giữ filter đồng hành với nội dung bảng trên màn hình lớn.
-- **Filter có popover** — dùng khi filter cần mở theo yêu cầu, như trang Đơn hàng và Nhập hàng. Nút trigger hiển thị kính lúp và `SlidersHorizontal`; popover neo dưới khung filter bằng `.orders-filter-panel`. Quản lý `aria-expanded`/`aria-controls`, đóng khi nhấn Escape hoặc bấm ra ngoài, và giữ các field draft hoặc cập nhật tức thời theo hành vi nghiệp vụ của trang.
+- **Filter có popover** — dùng khi filter cần mở theo yêu cầu, như trang Đơn hàng và Nhập hàng. Nút trigger hiển thị kính lúp và `SlidersHorizontal`; popover neo dưới khung filter bằng `.orders-filter-panel`. Quản lý `aria-expanded`/`aria-controls`, đóng khi nhấn Escape hoặc bấm ra ngoài, và giữ các field draft hoặc cập nhật tức thời theo hành vi nghiệp vụ của trang. Filter ngày của Nhập hàng lọc theo `created_at`, tách biệt với ngày nhập/duyệt; xem hợp đồng tại [RPC functions](../functions/README.md).
 - **`CustomerPicker`** ([source](../../src/components/customer-picker.tsx)) — trường tên khách hàng với gợi ý từ danh bạ, chọn bằng bàn phím, có thể nhập khách lẻ, và tùy chọn hiển thị số điện thoại/địa chỉ. Quyền bật gợi ý và quyền truy cập dữ liệu do màn hình gọi quyết định.
 - **`SearchInputField`** cũng là primitive tìm kiếm trong filter, POS và picker; tránh tự dựng icon kính lúp và nút xóa riêng nếu component hiện tại đáp ứng.
 

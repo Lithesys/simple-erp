@@ -10,6 +10,7 @@ import { SearchInputField } from '@/components/search-input-field';
 import { AppSelect } from '@/components/app-select';
 import { NumberInputField } from '@/components/number-input-field';
 import { formatDateTime } from '@/lib/date';
+import { DateRangeInput } from '@/components/date-range-input';
 import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
@@ -18,7 +19,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchCachedQuery } from '@/lib/query-cache';
 
 type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number; product_costs?: { cost: number } | null };
-type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total?: number; product_search?: string };
+type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; created_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total?: number; product_search?: string };
 type PurchaseLine = { id: string; product_id: string; quantity: string; unit_cost: string };
 type PurchaseItem = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_cost: number; line_total: number };
 type PurchaseAccess = { canRead: boolean; canList: boolean; canCreate: boolean; canUpdate: boolean; canEdit: boolean; canDelete: boolean; canApprove: boolean; canViewCost: boolean };
@@ -51,6 +52,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   const [productFilterQuery, setProductFilterQuery] = usePreference('purchases.productSearch', '');
   const debouncedProductFilterQuery = useDebounce(productFilterQuery);
   const [statusFilters, setStatusFilters] = usePreference<string[]>('purchases.statuses', ['pending', 'received']);
+  const [createdAtRange, setCreatedAtRange] = usePreference<{ from: string; to: string }>('purchases.createdAtRange', { from: '', to: '' });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterRootRef = useRef<HTMLElement>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
     try {
     const [productRows, orderRows] = await Promise.all([
       canCreate || canUpdate ? fetchCachedQuery(queryClient, supabase, ['purchase-products', canCreate, canUpdate, canViewCost], async () => { const result = await supabase.from('products').select('id,sku,name,unit,stock' + (canViewCost ? ',product_costs(cost)' : '')).eq('is_active', true).order('name').limit(1000); if (result.error) throw result.error; return result.data; }) : Promise.resolve([]),
-      canListOrders ? fetchCachedQuery(queryClient, supabase, ['purchase-orders', canViewCost], async () => { const result = await supabase.rpc('get_purchase_orders'); if (result.error) throw result.error; return result.data; }) : Promise.resolve([]),
+      canListOrders ? fetchCachedQuery(queryClient, supabase, ['purchase-orders', canViewCost, createdAtRange.from, createdAtRange.to], async () => { const result = await supabase.rpc('get_purchase_orders', { p_from: createdAtRange.from || null, p_to: createdAtRange.to || null }); if (result.error) throw result.error; return result.data; }) : Promise.resolve([]),
     ]);
     setProducts((productRows || []) as PurchaseProduct[]);
     setOrders((orderRows || []) as PurchaseOrder[]);
@@ -79,7 +81,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
     await load();
   };
 
-  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [createdAtRange]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -230,7 +232,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   return <>
     <div className="page-heading"><div><h1>Nhập hàng</h1><p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p></div>{canCreate && <button className="btn btn-primary" onClick={startCreate}><Plus size={16} /> Tạo đơn nhập</button>}</div>
     {error && !createOpen && !selectedOrder && <div className="alert" style={{ marginBottom: 12 }} role="alert">{error}</div>}
-    <div className="orders-workspace">{canListOrders && <aside ref={filterRootRef} className="product-filters card purchase-filters orders-filter"><label className="filter-label">Tìm và lọc đơn nhập</label><button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} aria-controls="purchase-filter-panel" onClick={() => setFiltersOpen((open) => !open)}><span><Search size={17} aria-hidden="true" />{query || productFilterQuery || (statusFilters.length !== 2 || statusFilters.includes('cancelled')) ? <span>Đang áp dụng bộ lọc</span> : <span>Tìm đơn nhập</span>}</span><SlidersHorizontal size={18} aria-hidden="true" /></button>{filtersOpen && <div id="purchase-filter-panel" className="orders-filter-panel purchase-filter-panel"><div className="purchase-filter-grid"><label className="form-label">Theo mã đơn nhập<SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /></label><label className="form-label">Theo tên, mã hàng hóa<SearchInputField aria-label="Tìm hàng hóa trong đơn nhập" placeholder="Tìm tên hoặc mã hàng hóa" value={productFilterQuery} onChange={setProductFilterQuery} onClear={() => setProductFilterQuery('')} /></label></div><label className="form-label purchase-status-filter">Trạng thái đơn nhập<AppSelect ariaLabel="Trạng thái đơn nhập" isMulti value={statusFilters} onChange={setStatusFilters} options={[{ value: 'pending', label: 'Đợi duyệt' }, { value: 'received', label: 'Đã nhập hàng' }, { value: 'cancelled', label: 'Đã hủy' }]} placeholder="Tất cả trạng thái" /></label></div>}</aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
+    <div className="orders-workspace">{canListOrders && <aside ref={filterRootRef} className="product-filters card purchase-filters orders-filter"><label className="filter-label">Tìm và lọc đơn nhập</label><div className="orders-filter-date"><span>Ngày tạo phiếu</span><DateRangeInput start={createdAtRange.from} end={createdAtRange.to} ariaLabel="Lọc đơn nhập theo ngày tạo" onChange={(from, to) => setCreatedAtRange({ from, to })} /></div><button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} aria-controls="purchase-filter-panel" onClick={() => setFiltersOpen((open) => !open)}><span><Search size={17} aria-hidden="true" />{query || productFilterQuery || (statusFilters.length !== 2 || statusFilters.includes('cancelled')) ? <span>Đang áp dụng bộ lọc</span> : <span>Tìm đơn nhập</span>}</span><SlidersHorizontal size={18} aria-hidden="true" /></button>{filtersOpen && <div id="purchase-filter-panel" className="orders-filter-panel purchase-filter-panel"><div className="purchase-filter-grid"><label className="form-label">Theo mã đơn nhập<SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /></label><label className="form-label">Theo tên, mã hàng hóa<SearchInputField aria-label="Tìm hàng hóa trong đơn nhập" placeholder="Tìm tên hoặc mã hàng hóa" value={productFilterQuery} onChange={setProductFilterQuery} onClear={() => setProductFilterQuery('')} /></label></div><label className="form-label purchase-status-filter">Trạng thái đơn nhập<AppSelect ariaLabel="Trạng thái đơn nhập" isMulti value={statusFilters} onChange={setStatusFilters} options={[{ value: 'pending', label: 'Đợi duyệt' }, { value: 'received', label: 'Đã nhập hàng' }, { value: 'cancelled', label: 'Đã hủy' }]} placeholder="Tất cả trạng thái" /></label></div>}</aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
       { key: 'purchase_no', label: 'Mã đơn nhập', value: (order) => order.purchase_no, render: (order) => <strong>{order.purchase_no}</strong> },
       { key: 'purchased_at', label: 'Thời gian', value: (order) => order.purchased_at, render: (order) => formatDateTime(order.purchased_at) },
       ...(canViewCost ? [{ key: 'total', label: 'Số tiền phải trả cho NCC', value: (order: PurchaseOrder) => Number(order.total), render: (order: PurchaseOrder) => formatVnd(Number(order.total)) }] : []),

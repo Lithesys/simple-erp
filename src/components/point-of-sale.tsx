@@ -179,19 +179,17 @@ export function PointOfSale() {
   return <>
     <div className="pos-screen no-print">
       <section className="pos-left">
-        <div className="pos-searchbar card">
-          <SearchInputField ref={productSearchRef} autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(value) => { setQuery(value); setActiveProductIndex(0); }} onClear={() => { setQuery(''); setActiveProductIndex(0); }} onKeyDown={(e) => {
+        <SearchInputField className="pos-search-field" ref={productSearchRef} autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(value) => { setQuery(value); setActiveProductIndex(0); }} onClear={() => { setQuery(''); setActiveProductIndex(0); }} onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index + 1) % filtered.length); }
             if (e.key === 'ArrowUp' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index - 1 + filtered.length) % filtered.length); }
             if (e.key === 'Enter' && debouncedQuery === query && filtered[activeProductIndex]) { e.preventDefault(); addProduct(filtered[activeProductIndex]); }
             if (e.key === 'Escape') setQuery('');
           }} />
-        </div>
-        {query && <div className="card" style={{ padding: 5, display: 'grid', gap: 2 }}>
+        {query && <div className="pos-search-results" role="listbox" aria-label="Hàng hóa phù hợp">
           {filtered.length === 0 ? <div className="muted" style={{ padding: 12, fontSize: 13 }}>Không tìm thấy hàng phù hợp.</div> : filtered.map((product, index) => {
             const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
-            return <button key={product.id} className={'btn btn-quiet' + (index === activeProductIndex ? ' search-option-active' : '')} aria-selected={index === activeProductIndex} style={{ display: 'flex', justifyContent: 'space-between', minHeight: 44, textAlign: 'left' }} onMouseEnter={() => setActiveProductIndex(index)} onClick={() => addProduct(product)}>
-              <span><b>{product.name}</b><span className="muted" style={{ marginLeft: 9 }}>{product.sku}</span></span><span>{price === undefined ? 'Chưa có giá' : formatVnd(price)}</span>
+            return <button key={product.id} type="button" role="option" className={'btn btn-quiet' + (index === activeProductIndex ? ' search-option-active' : '')} aria-selected={index === activeProductIndex} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 58, textAlign: 'left' }} onMouseEnter={() => setActiveProductIndex(index)} onClick={() => addProduct(product)}>
+              <span style={{ minWidth: 0 }}><b>{product.name}</b><span className="muted" style={{ marginLeft: 9 }}>{product.sku}</span><small className="muted" style={{ display: 'block', marginTop: 4 }}>Tồn: {formatQuantity(product.stock)} {product.unit}</small></span><span>{price === undefined ? 'Chưa có giá' : formatVnd(price)}</span>
             </button>;
           })}
         </div>}

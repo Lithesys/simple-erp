@@ -14,7 +14,7 @@ Các database function/RPC là hợp đồng nghiệp vụ ở phía server. Tha
 ## Nhập hàng
 
 - `create_purchase_order`: tạo đơn nhập chờ duyệt cùng các dòng hàng và khóa idempotency; cần `purchases.create`. Kết quả không trả tổng tiền nếu thiếu `products.cost.read`.
-- `get_purchase_orders`: trả danh sách đơn nhập cho vai trò có ít nhất một quyền `purchases.read`, `purchases.update`, `purchases.delete` hoặc `purchases.approve`; tổng tiền chỉ có với quyền `products.cost.read`.
+- `get_purchase_orders(p_from, p_to)`: trả danh sách đơn nhập và `created_at` cho vai trò có ít nhất một quyền `purchases.read`, `purchases.update`, `purchases.delete` hoặc `purchases.approve`; lọc khoảng ngày theo `created_at` với múi giờ Việt Nam. Không lọc theo `purchased_at` (ngày nhập) hoặc `received_at` (ngày duyệt/nhận). Không truyền khoảng ngày thì trả tối đa 200 đơn mới nhất; có khoảng ngày thì trả mọi đơn khớp. Tổng tiền chỉ có với quyền `products.cost.read`.
 - `get_purchase_order_items`: trả chi tiết theo quyền `purchases.read`; giá nhập và thành tiền được ẩn nếu thiếu `products.cost.read`.
 - `update_pending_purchase_order`, `update_purchase_order`: sửa đơn; cần `purchases.update` và hiện tại cần thêm `products.cost.read`.
 - `delete_pending_purchase_order`, `delete_purchase_order`: xóa hoặc hủy đơn; cần `purchases.delete`.
