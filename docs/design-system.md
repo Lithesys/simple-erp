@@ -2,8 +2,6 @@
 
 ## Nguồn và phạm vi
 
-Bộ giá trị gốc do Louis cung cấp từ màn hình bán hàng KiotViet. Kích thước chữ đã chuẩn hóa về px; màu gốc được giữ nguyên. Đây không phải kết quả kiểm tra trực tiếp KiotViet trong lần triển khai này.
-
 `src/app/tokens.css` là nguồn duy nhất cho giá trị màu. `src/app/globals.css` dùng token cho các lớp chung; component dùng `var(--...)` khi cần inline style. Token áp dụng cho đăng nhập, bán hàng, quản lý, tài khoản và hóa đơn in.
 
 ## Màu

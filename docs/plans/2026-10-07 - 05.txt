@@ -1,0 +1,19 @@
+/products
+- Cho phép hàng tồn âm
+- Cho phép CRUD khi hàng tồn âm.
+- Đưa "142 mặt hàng" vào "data-table-tools". Ở đây chỉ hiển thị tổng của tất cả các trang (không phân biệt từng trang).
+
+/purchase
+- Bugs: Khi mở "Chỉnh sửa" một phiếu nhập thì preview cũng mở theo.
+- Đưa "Xoá đơn nhập" xuống dưới cùng.
+- Filter:
+	- Trong trạng thái đơn hàng, đổi thành multi-select và styling cho cả select-menu. Check toàn bộ codebase và đảm bảo mọi selectfield đều dùng chung một component.
+	- Trong tìm đơn nhập, thêm nút filter và mở ra filter menu chi tiết (tham khảo trang orders)
+		- Tìm theo mã đơn
+		- Tìm theo hàng hoá
+- Các value trong cell không được xuống hàng.
+
+/orders
+- Thêm cột "Tiền lời". Cách tính bằng "Tổng tiền thu" - "Tổng tiền vốn hàng trong đơn". Phân tích và suy nghĩ để tính làm sao cho:
+	- Tiền lời chỉ tính 1 lần. Chỉ tính lại nếu cập nhật lại đơn.
+	- Không bị nhảy số khi giá vốn của hàng đó cập nhật.

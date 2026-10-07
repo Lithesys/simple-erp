@@ -5,7 +5,11 @@
 - [Permissions](./permissions.md): danh mục quyền và yêu cầu quyền riêng cho giá vốn, nhập hàng.
 - [Client data cache](./data-caching.md): phạm vi cache query, quy tắc query key và invalidation sau mutation.
 - [Functions](./functions/README.md): mô tả các nhóm function nghiệp vụ và RPC.
-- [UI components](./components/README.md): quy ước component tìm kiếm, nhập số, bảng và điều hướng.
-- [Execution plan 2026-10-07](./plans/2026-10-07.txt): các yêu cầu POS, quản lý và dashboard.
+- [UI components](./components/README.md): field, filter, bảng, button, dialog, menu và màn hình dùng chung.
+- [Execution plan 2026-10-07 - 05](./plans/2026-10-07%20-%2005.txt): backlog gần nhất cho POS, nhập hàng và đơn hàng.
+
+## Plans and delivery
+
+Các yêu cầu và kế hoạch đang theo dõi được lưu trong `docs/plans/`. Khi thay đổi triển khai liên quan đến một plan, hãy đưa file plan tương ứng vào cùng commit/push nếu Louis yêu cầu giao cả kế hoạch; giữ nguyên nội dung backlog chưa hoàn tất và không xem việc đưa plan lên remote là bằng chứng các mục đã triển khai.
 
 Khi thay đổi giao diện dùng chung, cập nhật token và tài liệu design system trong cùng thay đổi.

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eye, Plus, Trash2, X, Pencil } from 'lucide-react';
+import { Check, Eye, Plus, Trash2, X, Pencil, Search, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
@@ -52,6 +52,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   const debouncedProductFilterQuery = useDebounce(productFilterQuery);
   const [statusFilters, setStatusFilters] = usePreference<string[]>('purchases.statuses', ['pending', 'received']);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterRootRef = useRef<HTMLElement>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
@@ -79,6 +80,20 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   };
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    function closeFilter(event: PointerEvent) {
+      if (filterRootRef.current?.contains(event.target as Node)) return;
+      setFiltersOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    }
+    window.addEventListener('pointerdown', closeFilter);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => { window.removeEventListener('pointerdown', closeFilter); window.removeEventListener('keydown', closeOnEscape); };
+  }, [filtersOpen]);
 
   const visibleOrders = useMemo(() => orders.filter((order) => (!statusFilters.length || statusFilters.includes(order.status))
     && (!debouncedQuery.trim() || order.purchase_no.toLocaleLowerCase().includes(debouncedQuery.trim().toLocaleLowerCase()))
@@ -215,7 +230,7 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   return <>
     <div className="page-heading"><div><h1>Nhập hàng</h1><p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p></div>{canCreate && <button className="btn btn-primary" onClick={startCreate}><Plus size={16} /> Tạo đơn nhập</button>}</div>
     {error && !createOpen && !selectedOrder && <div className="alert" style={{ marginBottom: 12 }} role="alert">{error}</div>}
-    <div className="orders-workspace">{canListOrders && <aside className="product-filters card purchase-filters"><label className="filter-label">Tìm và lọc đơn nhập</label><button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><span>{query || productFilterQuery ? 'Đang áp dụng bộ lọc' : 'Tìm đơn nhập'}</span><span aria-hidden="true">⌄</span></button>{filtersOpen && <div className="purchase-filter-panel"><label className="form-label">Tìm theo mã đơn<SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /></label><label className="form-label">Tìm theo hàng hóa<SearchInputField aria-label="Tìm hàng hóa trong đơn nhập" placeholder="Tên hoặc mã hàng hóa" value={productFilterQuery} onChange={setProductFilterQuery} onClear={() => setProductFilterQuery('')} /></label></div>}<label className="form-label">Trạng thái<AppSelect ariaLabel="Trạng thái đơn nhập" isMulti value={statusFilters} onChange={setStatusFilters} options={[{ value: 'pending', label: 'Đợi duyệt' }, { value: 'received', label: 'Đã nhập hàng' }, { value: 'cancelled', label: 'Đã hủy' }]} placeholder="Tất cả trạng thái" /></label></aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
+    <div className="orders-workspace">{canListOrders && <aside ref={filterRootRef} className="product-filters card purchase-filters orders-filter"><label className="filter-label">Tìm và lọc đơn nhập</label><button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} aria-controls="purchase-filter-panel" onClick={() => setFiltersOpen((open) => !open)}><span><Search size={17} aria-hidden="true" />{query || productFilterQuery || (statusFilters.length !== 2 || statusFilters.includes('cancelled')) ? <span>Đang áp dụng bộ lọc</span> : <span>Tìm đơn nhập</span>}</span><SlidersHorizontal size={18} aria-hidden="true" /></button>{filtersOpen && <div id="purchase-filter-panel" className="orders-filter-panel purchase-filter-panel"><div className="purchase-filter-grid"><label className="form-label">Theo mã đơn nhập<SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /></label><label className="form-label">Theo tên, mã hàng hóa<SearchInputField aria-label="Tìm hàng hóa trong đơn nhập" placeholder="Tìm tên hoặc mã hàng hóa" value={productFilterQuery} onChange={setProductFilterQuery} onClear={() => setProductFilterQuery('')} /></label></div><label className="form-label purchase-status-filter">Trạng thái đơn nhập<AppSelect ariaLabel="Trạng thái đơn nhập" isMulti value={statusFilters} onChange={setStatusFilters} options={[{ value: 'pending', label: 'Đợi duyệt' }, { value: 'received', label: 'Đã nhập hàng' }, { value: 'cancelled', label: 'Đã hủy' }]} placeholder="Tất cả trạng thái" /></label></div>}</aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
       { key: 'purchase_no', label: 'Mã đơn nhập', value: (order) => order.purchase_no, render: (order) => <strong>{order.purchase_no}</strong> },
       { key: 'purchased_at', label: 'Thời gian', value: (order) => order.purchased_at, render: (order) => formatDateTime(order.purchased_at) },
       ...(canViewCost ? [{ key: 'total', label: 'Số tiền phải trả cho NCC', value: (order: PurchaseOrder) => Number(order.total), render: (order: PurchaseOrder) => formatVnd(Number(order.total)) }] : []),
