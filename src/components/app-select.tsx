@@ -56,7 +56,7 @@ const styles: StylesConfig<AppSelectOption, false, GroupBase<AppSelectOption>> =
     padding: '7px 9px',
     borderRadius: 5,
     fontSize: 12,
-    color: 'var(--text-primary)',
+    color: state.isSelected ? 'var(--surface)' : 'var(--text-primary)',
     backgroundColor: state.isSelected
       ? 'var(--primary)'
       : state.isFocused
