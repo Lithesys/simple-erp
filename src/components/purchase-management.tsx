@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { formatQuantity, formatVnd } from '@/lib/format';
 import { DataTable } from '@/components/data-table';
 import { SearchInputField } from '@/components/search-input-field';
+import { AppSelect } from '@/components/app-select';
 import { NumberInputField } from '@/components/number-input-field';
 import { formatDateTime } from '@/lib/date';
 import { usePreference } from '@/lib/preferences';
@@ -17,7 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchCachedQuery } from '@/lib/query-cache';
 
 type PurchaseProduct = { id: string; sku: string; name: string; unit: string; stock: number; product_costs?: { cost: number } | null };
-type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total?: number };
+type PurchaseOrder = { id: string; purchase_no: string; purchased_at: string; received_at: string | null; status: 'pending' | 'received' | 'cancelled'; total?: number; product_search?: string };
 type PurchaseLine = { id: string; product_id: string; quantity: string; unit_cost: string };
 type PurchaseItem = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_cost: number; line_total: number };
 type PurchaseAccess = { canRead: boolean; canList: boolean; canCreate: boolean; canUpdate: boolean; canEdit: boolean; canDelete: boolean; canApprove: boolean; canViewCost: boolean };
@@ -47,7 +48,10 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = usePreference('purchases.search', '');
   const debouncedQuery = useDebounce(query);
-  const [statusFilter, setStatusFilter] = usePreference<'all' | 'pending' | 'received' | 'cancelled'>('purchases.status', 'all');
+  const [productFilterQuery, setProductFilterQuery] = usePreference('purchases.productSearch', '');
+  const debouncedProductFilterQuery = useDebounce(productFilterQuery);
+  const [statusFilters, setStatusFilters] = usePreference<string[]>('purchases.statuses', ['pending', 'received']);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
@@ -76,7 +80,9 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const visibleOrders = useMemo(() => orders.filter((order) => (statusFilter === 'all' ? order.status !== 'cancelled' : order.status === statusFilter) && order.purchase_no.toLocaleLowerCase().includes(debouncedQuery.toLocaleLowerCase())), [orders, debouncedQuery, statusFilter]);
+  const visibleOrders = useMemo(() => orders.filter((order) => (!statusFilters.length || statusFilters.includes(order.status))
+    && (!debouncedQuery.trim() || order.purchase_no.toLocaleLowerCase().includes(debouncedQuery.trim().toLocaleLowerCase()))
+    && (!debouncedProductFilterQuery.trim() || (order.product_search || '').toLocaleLowerCase().includes(debouncedProductFilterQuery.trim().toLocaleLowerCase()))), [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters]);
   const availableProducts = useMemo(() => {
     const queryText = debouncedProductQuery.trim().toLocaleLowerCase();
     return products.filter((product) => !(editingOrderId ? editLines : lines).some((line) => line.product_id === product.id)
@@ -209,16 +215,16 @@ export function PurchaseManagement({ permissions }: { permissions: PurchaseAcces
   return <>
     <div className="page-heading"><div><h1>Nhập hàng</h1><p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p></div>{canCreate && <button className="btn btn-primary" onClick={startCreate}><Plus size={16} /> Tạo đơn nhập</button>}</div>
     {error && !createOpen && !selectedOrder && <div className="alert" style={{ marginBottom: 12 }} role="alert">{error}</div>}
-    <div className="orders-workspace">{canListOrders && <aside className="product-filters card"><label className="filter-label">Tìm và lọc đơn nhập</label><SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /><label className="form-label">Trạng thái<select className="field" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}><option value="all">Đơn đang hoạt động</option><option value="pending">Đợi duyệt</option><option value="received">Đã nhập hàng</option><option value="cancelled">Đã hủy</option></select></label></aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
+    <div className="orders-workspace">{canListOrders && <aside className="product-filters card purchase-filters"><label className="filter-label">Tìm và lọc đơn nhập</label><button type="button" className="orders-filter-trigger" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><span>{query || productFilterQuery ? 'Đang áp dụng bộ lọc' : 'Tìm đơn nhập'}</span><span aria-hidden="true">⌄</span></button>{filtersOpen && <div className="purchase-filter-panel"><label className="form-label">Tìm theo mã đơn<SearchInputField aria-label="Tìm mã đơn nhập" placeholder="Mã đơn nhập" value={query} onChange={setQuery} onClear={() => setQuery('')} /></label><label className="form-label">Tìm theo hàng hóa<SearchInputField aria-label="Tìm hàng hóa trong đơn nhập" placeholder="Tên hoặc mã hàng hóa" value={productFilterQuery} onChange={setProductFilterQuery} onClear={() => setProductFilterQuery('')} /></label></div>}<label className="form-label">Trạng thái<AppSelect ariaLabel="Trạng thái đơn nhập" isMulti value={statusFilters} onChange={setStatusFilters} options={[{ value: 'pending', label: 'Đợi duyệt' }, { value: 'received', label: 'Đã nhập hàng' }, { value: 'cancelled', label: 'Đã hủy' }]} placeholder="Tất cả trạng thái" /></label></aside>}{canListOrders && (loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="purchases" rows={visibleOrders} rowKey={(order) => order.id} empty="Chưa có đơn nhập hàng phù hợp." columns={[
       { key: 'purchase_no', label: 'Mã đơn nhập', value: (order) => order.purchase_no, render: (order) => <strong>{order.purchase_no}</strong> },
       { key: 'purchased_at', label: 'Thời gian', value: (order) => order.purchased_at, render: (order) => formatDateTime(order.purchased_at) },
       ...(canViewCost ? [{ key: 'total', label: 'Số tiền phải trả cho NCC', value: (order: PurchaseOrder) => Number(order.total), render: (order: PurchaseOrder) => formatVnd(Number(order.total)) }] : []),
       { key: 'status', label: 'Trạng thái', value: (order) => order.status, render: (order) => <span className={'badge ' + (order.status === 'received' ? 'badge-green' : order.status === 'cancelled' ? '' : 'badge-amber')}>{order.status === 'received' ? 'Đã nhập hàng' : order.status === 'cancelled' ? 'Đã hủy' : 'Đợi duyệt'}</span> },
-      { key: 'actions', label: 'Thao tác', hideable: false, render: (order: PurchaseOrder) => <>{canRead && <button className="btn btn-quiet" title="Xem hàng hóa" aria-label="Xem hàng hóa" onClick={() => void openOrder(order)}><Eye size={16} /><span>Xem chi tiết</span></button>}{order.status !== 'cancelled' && <>{canDelete && <button className="btn btn-danger" title="Xóa đơn nhập" aria-label="Xóa đơn nhập" disabled={busy} onClick={() => void removeOrder(order)}><Trash2 size={16} /><span>Xóa đơn nhập</span></button>}{canEditOrder && <button className="btn btn-quiet" title="Chỉnh sửa đơn nhập" aria-label="Chỉnh sửa đơn nhập" disabled={busy} onClick={() => void editOrder(order)}><Pencil size={16} /><span>Chỉnh sửa</span></button>}{canApprove && order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" aria-label="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /><span>Duyệt và nhập kho</span></button>}</>}</> },
+      { key: 'actions', label: 'Thao tác', hideable: false, render: (order: PurchaseOrder) => <>{canRead && <button className="btn btn-quiet" title="Xem hàng hóa" aria-label="Xem hàng hóa" onClick={() => void openOrder(order)}><Eye size={16} /><span>Xem chi tiết</span></button>}{order.status !== 'cancelled' && <>{canEditOrder && <button className="btn btn-quiet" title="Chỉnh sửa đơn nhập" aria-label="Chỉnh sửa đơn nhập" disabled={busy} onClick={() => void editOrder(order)}><Pencil size={16} /><span>Chỉnh sửa</span></button>}{canApprove && order.status === 'pending' && <button className="btn btn-quiet" title="Duyệt và nhập kho" aria-label="Duyệt và nhập kho" disabled={busy} onClick={() => void receive(order)}><Check size={16} /><span>Duyệt và nhập kho</span></button>}{canDelete && <button className="btn btn-danger" title="Xóa đơn nhập" aria-label="Xóa đơn nhập" disabled={busy} onClick={() => void removeOrder(order)}><Trash2 size={16} /><span>Xóa đơn nhập</span></button>}</>}</> },
     ]} /></section>)}{!canListOrders && <div className="muted">Bạn có thể tạo đơn nhập mới.</div>}</div>
 
     {(createOpen || editingOrderId) && <div className="modal-backdrop"><form className="modal card purchase-form" onSubmit={editingOrderId ? saveEdit : savePurchase} role="dialog" aria-modal="true" aria-label={editingOrderId ? 'Sửa đơn nhập hàng' : 'Tạo đơn nhập hàng'}>
-      <div className="modal-title"><h2>{editingOrderId ? `Sửa ${selectedOrder?.purchase_no || 'đơn nhập'}` : 'Tạo đơn nhập hàng'}</h2><button type="button" className="btn btn-quiet" onClick={() => { setCreateOpen(false); setEditingOrderId(null); }}><X size={18} /></button></div>
+      <div className="modal-title"><h2>{editingOrderId ? `Sửa ${selectedOrder?.purchase_no || 'đơn nhập'}` : 'Tạo đơn nhập hàng'}</h2><button type="button" className="btn btn-quiet" onClick={() => { setCreateOpen(false); setEditingOrderId(null); setSelectedOrder(null); setSelectedItems([]); }}><X size={18} /></button></div>
       <label className="form-label">Thời gian nhập<input className="field" type="datetime-local" value={editingOrderId ? editPurchasedAt : purchasedAt} onChange={(event) => editingOrderId ? setEditPurchasedAt(event.target.value) : (setPurchasedAt(event.target.value), setRetryKey(crypto.randomUUID()))} required /></label>
       <div className="purchase-search-row"><label className="form-label">Thêm hàng hóa<SearchInputField autoComplete="off" aria-label="Tìm hàng hóa để thêm dòng" placeholder="Tìm tên hoặc mã hàng hóa" value={productQuery} onChange={(value) => { setProductQuery(value); setActiveProductIndex(0); }} onClear={() => { setProductQuery(''); setActiveProductIndex(0); }} onKeyDown={(event) => {
         if (event.key === 'ArrowDown' && availableProducts.length) { event.preventDefault(); setActiveProductIndex((index) => (index + 1) % availableProducts.length); }

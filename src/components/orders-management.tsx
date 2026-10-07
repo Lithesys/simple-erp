@@ -18,7 +18,7 @@ import { useDebounce } from '@/lib/debounce';
 import { fetchCachedQuery } from '@/lib/query-cache';
 
 type OrderStatus = 'completed' | 'cancelled';
-type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string; status: OrderStatus };
+type Order = { id: string; order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; cashier_id: string; status: OrderStatus; profit?: number | null; order_profit_snapshots?: { profit: number } | null };
 type Line = { id: string; sku: string; product_name: string; unit: string; quantity: number; unit_price: number; line_total: number };
 type OrderFilters = { invoice: string; customer: string; productSkus: string[]; statuses: OrderStatus[]; from: string; to: string };
 type ProductFilterOption = { sku: string; product_name: string };
@@ -26,7 +26,7 @@ const todayBangkok = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ba
 const defaultOrderFilters = (): OrderFilters => ({ invoice: '', customer: '', productSkus: [], statuses: ['completed'], from: todayBangkok(), to: todayBangkok() });
 const safeFilterText = (value: string) => value.trim().replace(/[%_,()."\\]/g, '');
 
-export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCustomers, userId }: { canReadAll: boolean; canDelete: boolean; canEdit: boolean; canSearchCustomers: boolean; userId: string }) {
+export function OrdersManagement({ canReadAll, canViewProfit, canDelete, canEdit, canSearchCustomers, userId }: { canReadAll: boolean; canViewProfit: boolean; canDelete: boolean; canEdit: boolean; canSearchCustomers: boolean; userId: string }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]); const [total, setTotal] = useState(0); const [page, setPage] = useState(1); const [size, setSize] = useState(20);
@@ -51,7 +51,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCust
     const urlFilters: OrderFilters = { ...nextFilters, productSkus: [...nextFilters.productSkus].sort() };
     const lower = (urlPage - 1) * urlSize;
     const itemJoin = urlFilters.productSkus.length ? ',order_items!inner(sku)' : '';
-    let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status' + itemJoin, { count: 'exact' }).order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
+    let request = supabase.from('orders').select('id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status' + (canViewProfit ? ',order_profit_snapshots(profit)' : '') + itemJoin, { count: 'exact' }).order('created_at', { ascending: false }).range(lower, lower + urlSize - 1);
     if (!canReadAll) request = request.eq('cashier_id', userId);
     const invoice = safeFilterText(urlFilters.invoice); const customer = safeFilterText(urlFilters.customer);
     if (invoice) request = request.ilike('order_no', '%' + invoice + '%');
@@ -67,7 +67,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCust
         if (response.error) throw response.error;
         return { data: response.data || [], count: response.count || 0 };
       } });
-      setRows(result.data as Order[]); setTotal(result.count); setError('');
+      setRows((result.data as Order[]).map((order) => ({ ...order, profit: order.order_profit_snapshots?.profit ?? null }))); setTotal(result.count); setError('');
       const summaryData = await queryClient.fetchQuery({ queryKey: ['orders-summary-filtered', userId, canReadAll, invoice, customer, urlFilters.productSkus, urlFilters.statuses, urlFilters.from, urlFilters.to], staleTime: 30_000, queryFn: async () => {
         const response = await supabase.rpc('orders_summary_filtered', { p_invoice_query: invoice, p_customer_query: customer, p_product_skus: urlFilters.productSkus, p_statuses: urlFilters.statuses, p_from: urlFilters.from || null, p_to: urlFilters.to || null });
         if (response.error) throw response.error;
@@ -78,7 +78,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCust
     setPage(urlPage); setSize(urlSize); setFilters(urlFilters); setDraftFilters(urlFilters); setDraftContact({ name: urlFilters.customer, phone: '', address: '' });
     setLoading(false);
     const next = new URLSearchParams(); if (urlPage > 1) next.set('page', String(urlPage)); if (urlSize !== 20) next.set('size', String(urlSize)); if (urlFilters.invoice) next.set('invoice', urlFilters.invoice); if (urlFilters.customer) next.set('customer', urlFilters.customer); for (const sku of urlFilters.productSkus) next.append('sku', sku); if (urlFilters.statuses.length) for (const status of urlFilters.statuses) next.append('status', status); else next.set('status', 'all'); if (urlFilters.from) next.set('from', urlFilters.from); if (urlFilters.to) next.set('to', urlFilters.to); window.history.replaceState(null, '', '/management/orders' + (next.size ? '?' + next.toString() : ''));
-  }, [canReadAll, filters, page, queryClient, size, supabase, userId]);
+  }, [canReadAll, canViewProfit, filters, page, queryClient, size, supabase, userId]);
   const initialLoad = useRef(false);
   useEffect(() => {
     if (initialLoad.current) return;
@@ -130,8 +130,9 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCust
     setSavingEdit(false);
     if (editError) { setError(editError.message); return; }
     const result = data as { subtotal: number; discount: number; total: number };
+    const profitResult = canViewProfit ? await supabase.from('order_profit_snapshots').select('profit').eq('order_id', selected.id).maybeSingle() : { data: null, error: null };
     await queryClient.invalidateQueries({ queryKey: ['order-items', selected.id] });
-    const updated = { ...selected, customer_name: editCustomer.name.trim(), customer_phone: editCustomer.phone, customer_address: editCustomer.address, subtotal: Number(result.subtotal), discount: Number(result.discount), total: Number(result.total) };
+    const updated = { ...selected, customer_name: editCustomer.name.trim(), customer_phone: editCustomer.phone, customer_address: editCustomer.address, subtotal: Number(result.subtotal), discount: Number(result.discount), total: Number(result.total), profit: profitResult.data?.profit ?? selected.profit };
     setSelected(updated); const updatedItems = items.filter((item) => item.quantity > 0).map((item) => ({ ...item, line_total: Math.round(Number(item.unit_price) * Number(item.quantity)) })); setItems(updatedItems); setOriginalItems(updatedItems);
     setEditing(false); toast.success('Đã cập nhật đơn hàng và tồn kho.');
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -224,6 +225,7 @@ export function OrdersManagement({ canReadAll, canDelete, canEdit, canSearchCust
       { key: 'price_list', label: 'Bảng giá', value: (order) => order.price_list_name, render: (order) => order.price_list_name },
       { key: 'discount', label: 'Giảm giá', value: (order) => Number(order.discount), summary: formatVnd(summary.discount), render: (order) => formatVnd(order.discount) },
       { key: 'total', label: 'Tổng tiền', value: (order) => Number(order.total), summary: formatVnd(summary.total), render: (order) => <strong>{formatVnd(order.total)}</strong> },
+      ...(canViewProfit ? [{ key: 'profit', label: 'Tiền lời', value: (order: Order) => Number(order.profit), render: (order: Order) => formatVnd(Number(order.profit ?? 0)) }] : []),
       { key: 'actions', label: '', hideable: false, render: (order: Order) => <button className="btn btn-quiet" title="Xem chi tiết" onClick={() => void open(order)}><Eye size={16} /></button> },
     ]} />
       <div className="pagination"><span>Trang {page} · {total} đơn hàng</span><div style={{ display: 'flex', gap: 8 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số đơn hàng trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => change({ size: Number(value) })} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => change({ page: page - 1 })}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => change({ page: page + 1 })}><ChevronRight size={15} /></button></div></div>

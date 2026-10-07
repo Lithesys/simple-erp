@@ -33,6 +33,10 @@ Quyền xem, tạo, sửa, xóa và duyệt đơn nhập được cấp riêng, 
 
 Người sửa đơn cần `purchases.update`; theo cấu hình hiện tại, form sửa đơn cần thêm `products.cost.read`. Người duyệt cần `purchases.approve` và `products.cost.read`. Để người duyệt mở chi tiết đơn, cấp thêm `purchases.read`; để họ sửa giá trước khi duyệt, cấp thêm `purchases.update`. Database từ chối mỗi thao tác khi thiếu quyền tương ứng.
 
+## Lợi nhuận đơn hàng
+
+Cột **Tiền lời** trong danh sách đơn hàng chỉ dành cho tài khoản có `products.cost.read` và quyền xem đơn tương ứng. Giá vốn được chụp lại theo từng mặt hàng khi thanh toán; lợi nhuận không đổi khi giá vốn danh mục thay đổi và được tính lại khi đơn hàng được chỉnh sửa.
+
 ## Vai trò mặc định
 
 - **Admin**: toàn quyền quản trị, bao gồm `products.cost.read` và toàn bộ quyền nhập hàng.

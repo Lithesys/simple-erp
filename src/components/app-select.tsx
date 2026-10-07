@@ -13,28 +13,28 @@ type AppSelectProps = {
   options: AppSelectOption[];
   value: string | number;
   onChange: (value: string) => void;
+  isMulti?: false;
   placeholder?: string;
   isDisabled?: boolean;
   isClearable?: boolean;
   isSearchable?: boolean;
 };
 
-const styles: StylesConfig<AppSelectOption, false, GroupBase<AppSelectOption>> = {
+const styles: StylesConfig<AppSelectOption, boolean, GroupBase<AppSelectOption>> = {
   control: (base, state) => ({
     ...base,
     minHeight: 32,
-    height: 32,
     borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
     borderRadius: 'var(--radius-input)',
     backgroundColor: state.isDisabled ? 'var(--surface-subtle)' : 'var(--surface)',
     boxShadow: state.isFocused ? 'var(--shadow-focus)' : 'none',
     '&:hover': { borderColor: 'var(--primary)' },
   }),
-  valueContainer: (base) => ({ ...base, height: 30, padding: '0 9px', fontSize: 12 }),
+  valueContainer: (base) => ({ ...base, minHeight: 30, height: 'auto', padding: '2px 9px', fontSize: 12 }),
   input: (base) => ({ ...base, margin: 0, padding: 0, fontSize: 12 }),
   singleValue: (base) => ({ ...base, color: 'var(--text-primary)', fontSize: 12 }),
   placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', fontSize: 12 }),
-  indicatorsContainer: (base) => ({ ...base, height: 30 }),
+  indicatorsContainer: (base) => ({ ...base, minHeight: 30 }),
   indicatorSeparator: () => ({ display: 'none' }),
   dropdownIndicator: (base) => ({ ...base, padding: 5, color: 'var(--text-secondary)' }),
   clearIndicator: (base) => ({ ...base, padding: 5, color: 'var(--text-secondary)' }),
@@ -66,32 +66,45 @@ const styles: StylesConfig<AppSelectOption, false, GroupBase<AppSelectOption>> =
   }),
 };
 
-function SearchInput(props: InputProps<AppSelectOption, false, GroupBase<AppSelectOption>>) {
+type AppMultiSelectProps = Omit<AppSelectProps, 'value' | 'onChange' | 'isMulti'> & {
+  isMulti: true;
+  value: string[];
+  onChange: (value: string[]) => void;
+};
+
+function SearchInput(props: InputProps<AppSelectOption, boolean, GroupBase<AppSelectOption>>) {
   return <div className="app-select-search-input">
     <Search size={15} aria-hidden="true" />
     <components.Input {...props} />
   </div>;
 }
 
-export function AppSelect({
-  id,
-  ariaLabel,
-  options,
-  value,
-  onChange,
-  placeholder = 'Chọn…',
-  isDisabled = false,
-  isClearable = false,
-  isSearchable = false,
-}: AppSelectProps) {
+export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
+  const {
+    id,
+    ariaLabel,
+    options,
+    value,
+    onChange,
+    placeholder = 'Chọn…',
+    isDisabled = false,
+    isClearable = false,
+    isSearchable = false,
+    isMulti = false,
+  } = props;
   const generatedId = useId();
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
-  useEffect(() => setPortalTarget(document.body), []);
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setPortalTarget(document.body));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
-  const selected = options.find((option) => option.value === String(value)) ?? null;
+  const selected = isMulti
+    ? options.filter((option) => (value as string[]).includes(option.value))
+    : options.find((option) => option.value === String(value)) ?? null;
   return (
-    <Select<AppSelectOption, false>
+    <Select<AppSelectOption, boolean>
       inputId={id ?? generatedId}
       instanceId={id ?? generatedId}
       aria-label={ariaLabel}
@@ -99,7 +112,11 @@ export function AppSelect({
       classNamePrefix="app-select"
       options={options}
       value={selected}
-      onChange={(option) => onChange(option?.value ?? '')}
+      isMulti={isMulti}
+      closeMenuOnSelect={!isMulti}
+      onChange={(option) => isMulti
+        ? (onChange as AppMultiSelectProps['onChange'])((option as readonly AppSelectOption[] | null)?.map((item) => item.value) ?? [])
+        : (onChange as AppSelectProps['onChange'])((option as AppSelectOption | null)?.value ?? '')}
       placeholder={placeholder}
       isDisabled={isDisabled}
       isClearable={isClearable}
@@ -108,6 +125,12 @@ export function AppSelect({
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? 'fixed' : 'absolute'}
       styles={styles}
+      classNames={{
+        control: () => 'app-select-control',
+        menu: () => 'app-select-menu',
+        option: () => 'app-select-option',
+        multiValue: () => 'app-select-multi-value',
+      }}
     />
   );
 }

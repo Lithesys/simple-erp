@@ -269,7 +269,7 @@ body { background: var(--page-fill); }
 .table-wrap { border-radius:var(--radius-button); box-shadow:none; }
 .table-wrap table { min-width:660px; table-layout:auto; }
 .table-wrap th { height:44px; padding:0 12px; background:var(--header-fill); border-bottom:1px solid var(--border); color:var(--text-primary); font-size:var(--font-size-sm); font-weight:var(--weight-medium); letter-spacing:0; text-transform:none; }
-.table-wrap td { height:44px; padding:0 12px; background:var(--surface); border-bottom:1px solid var(--border); color:var(--text-primary); font-size:var(--font-size-base); vertical-align:middle; }
+.table-wrap td { height:44px; padding:0 12px; background:var(--surface); border-bottom:1px solid var(--border); color:var(--text-primary); font-size:var(--font-size-base); vertical-align:middle; white-space:nowrap; }
 .table-wrap th:nth-child(1), .table-wrap td:nth-child(1) { width:105px; }
 .table-wrap th:nth-child(2), .table-wrap td:nth-child(2) { min-width:200px; }
 .table-wrap th:nth-child(n+4):not(:last-child), .table-wrap td:nth-child(n+4):not(:last-child) { text-align:right; }
@@ -328,6 +328,15 @@ body { background: var(--page-fill); }
 .purchase-remove { width:34px; min-width:34px; min-height:34px; padding:0; }
 .purchase-summary { display:flex; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
 .purchase-summary b { font-size:15px; }
+.purchase-filters { position:relative; z-index:3; }
+.purchase-filter-panel { position:absolute; top:54px; left:10px; z-index:90; display:grid; width:min(360px,calc(100vw - 40px)); gap:12px; padding:14px; border:1px solid var(--border); border-radius:var(--radius-button); background:var(--surface); box-shadow:var(--shadow-card); }
+.purchase-filter-panel .form-label { margin:0; }
+.purchase-filter-panel .search-input-field { width:100%; }
+.purchase-filters .app-select { margin-top:7px; }
+.app-select-control { min-width:0; }
+.app-select-menu { border:1px solid var(--border); border-radius:8px; background:var(--surface); box-shadow:var(--shadow-card); }
+.app-select-option { white-space:nowrap; }
+.app-select-multi-value { border-radius:5px; background:var(--primary-subtle); }
 .action-list { display:flex; align-items:center; justify-content:center; gap:4px; }
 .action-menu { position:relative; display:flex; justify-content:center; }
 .action-menu-trigger { min-width:30px; min-height:30px; padding:0 6px; }

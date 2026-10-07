@@ -13,6 +13,7 @@ export default function OrdersPage() {
   if (!canAccessPage('orders', access.permissions)) return <div className="alert">Tài khoản không có quyền xem đơn hàng.</div>;
   return <OrdersManagement
     canReadAll={canPerformAction('orders.readAll', access.permissions)}
+    canViewProfit={canPerformAction('products.viewCost', access.permissions)}
     canDelete={canPerformAction('orders.delete', access.permissions)}
     canEdit={canPerformAction('orders.edit', access.permissions)}
     canSearchCustomers={canPerformAction('orders.searchCustomers', access.permissions)}
