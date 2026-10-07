@@ -82,7 +82,6 @@ textarea.field { height:auto; min-height:90px; padding-top:10px; }
 .table-sort { display:flex; align-items:center; gap:7px; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-transform:inherit; letter-spacing:inherit; cursor:pointer; }
 .sort-icon { color:var(--text-secondary); opacity:.45; }
 .sort-icon.asc, .sort-icon.desc { color:var(--primary); opacity:1; }
-.sort-icon.asc { transform:rotate(180deg); }
 .customer-table-workspace { display:grid; grid-template-columns:var(--filter-panel-width) minmax(0,1fr); gap:10px; align-items:start; }
 .customer-table-workspace > div { min-width:0; }
 .orders-workspace { display:grid; grid-template-columns:var(--filter-panel-width) minmax(0,1fr); gap:10px; align-items:start; }
@@ -311,12 +310,21 @@ body { background: var(--page-fill); }
 .purchase-search-option small { color:var(--text-secondary); font-size:11px; }
 .purchase-search-option > span:last-child { white-space:nowrap; font-size:12px; }
 .purchase-search-empty { padding:10px; font-size:12px; }
-.purchase-lines { display:grid; gap:9px; max-height:45vh; overflow:auto; }
-.purchase-line { display:grid; grid-template-columns:minmax(0,1fr) 60px 100px 36px; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); transition:border-color .15s ease,background-color .15s ease; }
-.purchase-line:hover { border-color:var(--primary); background:var(--surface-subtle); }
-.purchase-product-name { min-width:0; padding-bottom:0; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.purchase-line .form-label { min-width:0; }
-.purchase-quantity .field,.purchase-cost .field { width:100%; min-width:0; padding-inline:5px; text-align:right; font-variant-numeric:tabular-nums; }
+.purchase-lines { display:grid; gap:0; max-height:45vh; overflow:auto; }
+.purchase-line { display:grid; grid-template-columns:minmax(140px,1fr) 72px 108px 108px 34px; align-items:center; gap:10px; min-width:540px; padding:10px 12px; border-bottom:1px solid var(--border); background:var(--surface); transition:background-color .15s ease; }
+.purchase-line:first-child { border-bottom:1px solid var(--border); }
+.purchase-line-header { min-height:42px; color:var(--text-secondary); font-size:11px; font-weight:700; letter-spacing:.04em; }
+.purchase-line-header > :not(:first-child) { text-align:right; }
+.purchase-line:not(.purchase-line-header):hover { background:var(--surface-subtle); }
+.purchase-lines.quantity-only .purchase-line { grid-template-columns:minmax(180px,1fr) 110px 34px; min-width:360px; }
+.purchase-lines.quantity-only .purchase-line-header > :not(:first-child) { text-align:left; }
+.purchase-product-name { display:grid; min-width:0; gap:2px; padding-bottom:0; font-weight:600; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.purchase-product-name small { color:var(--text-secondary); font-size:11px; font-weight:400; }
+.purchase-quantity { min-width:0; }
+.purchase-quantity .field { width:100%; min-width:0; padding-inline:8px; font-variant-numeric:tabular-nums; }
+.purchase-cost .field { width:100%; min-width:0; padding-inline:5px; text-align:right; font-variant-numeric:tabular-nums; }
+.purchase-cost,.purchase-line-total { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.purchase-line-total { font-weight:600; }
 .purchase-remove { width:34px; min-width:34px; min-height:34px; padding:0; }
 .purchase-summary { display:flex; justify-content:space-between; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
 .purchase-summary b { font-size:15px; }
@@ -329,7 +337,8 @@ svg.lucide { width:14px !important; height:14px !important; flex:none; }
 .pos-remove svg.lucide { width:18px !important; height:18px !important; }
 .data-table-tools > svg,.data-table-tools .btn svg { width:14px; height:14px; }
 @media(max-width:720px) {
-.purchase-line { grid-template-columns:minmax(0,1fr) 60px 100px 34px; gap:6px; padding:8px; }
+ .purchase-line { grid-template-columns:minmax(140px,1fr) 64px 92px 92px 30px; gap:5px; padding:8px; }
+ .purchase-lines.quantity-only .purchase-line { grid-template-columns:minmax(180px,1fr) 100px 30px; }
   .purchase-form { padding:16px; }
   .inline-money-cell { min-width:74px; }
   .btn { padding-inline:12px; }

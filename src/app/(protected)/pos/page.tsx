@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { PointOfSale } from '@/components/point-of-sale';
 import { getUserPermissions } from '@/lib/auth';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
+import { canAccessPage } from '@/lib/access-control';
 
 export default function PosPage() {
   const [access, setAccess] = useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
   useEffect(() => { getUserPermissions().then(setAccess); }, []);
   if (!access) return <LoadingSkeleton rows={5} />;
-  if (!access.can('sales.create')) return <div className="alert">Tài khoản không có quyền tạo đơn hàng.</div>;
+  if (!canAccessPage('pos', access.permissions)) return <div className="alert">Tài khoản không có quyền tạo đơn hàng.</div>;
   return <PointOfSale />;
 }

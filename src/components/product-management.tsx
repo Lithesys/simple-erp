@@ -11,7 +11,7 @@ import { AppSelect } from '@/components/app-select';
 import { DateRangeInput } from '@/components/date-range-input';
 import { NumberInputField } from '@/components/number-input-field';
 import { SearchInputField } from '@/components/search-input-field';
-import { FaSort, FaTable } from 'react-icons/fa6';
+import { FaSort, FaSortDown, FaSortUp, FaTable } from 'react-icons/fa6';
 import { formatDateTime } from '@/lib/date';
 import { usePreference } from '@/lib/preferences';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
@@ -26,7 +26,7 @@ type ExportProduct = { id: string; sku: string; name: string; unit: string; stoc
 type ExportField = { value: string; label: string; read: (product: ExportProduct) => string | number | null | undefined };
 const emptyDraft = (lists: PriceList[]): Draft => ({ name: '', unit: 'cái', stock: '0', cost: '0', prices: Object.fromEntries(lists.map((item) => [item.id, '0'])) });
 
-export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canViewCost: boolean; canArchive: boolean }) {
+export function ProductManagement({ canCreate, canUpdate, canUpdateCost, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canUpdateCost: boolean; canViewCost: boolean; canArchive: boolean }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Product[]>([]);
@@ -80,32 +80,52 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     const params = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, Number(params.get('page')) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20;
-    const initialSearch = search;
+    const initialSearch = params.get('q') || '';
     const initialStockFilter = (['all', 'in-stock', 'out-of-stock'].includes(params.get('stock') || '') ? params.get('stock') : 'all') as 'all' | 'in-stock' | 'out-of-stock';
-    setPage(initialPage); setSize(initialSize); setSearch(initialSearch); setStockFilter(initialStockFilter);
+    const sortableFields = ['sku', 'name', 'unit', 'stock'] as const;
+    const requestedSort = params.get('sort');
+    const initialSort = requestedSort && sortableFields.includes(requestedSort as typeof sortableFields[number])
+      ? { key: requestedSort, direction: params.get('dir') === 'desc' ? 'desc' as const : 'asc' as const }
+      : null;
+    setPage(initialPage); setSize(initialSize); setSearch(initialSearch); setStockFilter(initialStockFilter); setSort(initialSort);
     let productsQuery = supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)' + (canViewCost ? ',product_costs(cost)' : ''), { count: 'exact' })
-      .eq('is_active', true).order('name').range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
+      .eq('is_active', true)
+      .order(initialSort?.key || 'name', { ascending: initialSort?.direction !== 'desc' })
+      .order('id', { ascending: true })
+      .range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
       .ilike('name', '%' + initialSearch.replace(/[%_]/g, '') + '%');
     if (initialStockFilter === 'in-stock') productsQuery = productsQuery.gt('stock', 0);
     if (initialStockFilter === 'out-of-stock') productsQuery = productsQuery.lte('stock', 0);
     try {
     const [productsResult, listsResult] = await Promise.all([
-      fetchCachedQuery(queryClient, supabase, ['products', initialPage, initialSize, initialSearch, initialStockFilter, canViewCost], async () => { const result = await productsQuery; if (result.error) throw result.error; return { data: result.data, count: result.count }; }),
+      fetchCachedQuery(queryClient, supabase, ['products', initialPage, initialSize, initialSearch, initialStockFilter, initialSort?.key, initialSort?.direction, canViewCost], async () => { const result = await productsQuery; if (result.error) throw result.error; return { data: result.data, count: result.count }; }),
       fetchCachedQuery(queryClient, supabase, ['active-price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'); if (result.error) throw result.error; return result.data; }),
     ]);
     setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0);
     setLists((listsResult ?? []) as PriceList[]);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được hàng hóa.'); }
     setLoading(false);
-  }, [canViewCost, queryClient, supabase]);
+  }, [canViewCost, queryClient, setSort, supabase]);
 
   useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
   useEffect(() => { const params = new URLSearchParams(window.location.search); const current = params.get('q') || ''; if (!loading && debouncedSearch !== current) updateUrl(1, size, debouncedSearch, stockFilter); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
-  function updateUrl(nextPage: number, nextSize = size, nextSearch = search, nextStockFilter = stockFilter) {
+  function updateUrl(nextPage: number, nextSize = size, nextSearch = search, nextStockFilter = stockFilter, nextSort = sort) {
     setPage(nextPage); setSize(nextSize); setSearch(nextSearch); setStockFilter(nextStockFilter);
-    const params = new URLSearchParams(); if (nextPage > 1) params.set('page', String(nextPage)); if (nextSize !== 20) params.set('size', String(nextSize)); if (nextSearch) params.set('q', nextSearch); if (nextStockFilter !== 'all') params.set('stock', nextStockFilter);
+    const params = new URLSearchParams(window.location.search);
+    if (nextPage > 1) params.set('page', String(nextPage)); else params.delete('page');
+    if (nextSize !== 20) params.set('size', String(nextSize)); else params.delete('size');
+    if (nextSearch) params.set('q', nextSearch); else params.delete('q');
+    if (nextStockFilter !== 'all') params.set('stock', nextStockFilter); else params.delete('stock');
+    if (nextSort) { params.set('sort', nextSort.key); params.set('dir', nextSort.direction); } else { params.delete('sort'); params.delete('dir'); }
     window.history.replaceState(null, '', '/management/products' + (params.size ? '?' + params.toString() : ''));
     window.setTimeout(() => { void load(); }, 0);
+  }
+
+  function changeSort(key: string) {
+    const direction: 'asc' | 'desc' = sort?.key === key && sort.direction === 'asc' ? 'desc' : 'asc';
+    const nextSort = { key, direction };
+    setSort(nextSort);
+    updateUrl(page, size, search, stockFilter, nextSort);
   }
   function startEdit(product?: Product) {
     if (!product) { setDraft(emptyDraft(lists)); return; }
@@ -135,7 +155,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
         const { error: priceError } = await supabase.from('product_prices').upsert({ product_id: productId, price_list_id: list.id, price }, { onConflict: 'product_id,price_list_id' });
         if (priceError) throw priceError;
       }
-      if (canViewCost) {
+      if (canUpdateCost) {
         const { error: costError } = await supabase.from('product_costs').upsert({ product_id: productId, cost }, { onConflict: 'product_id' });
         if (costError) throw costError;
       }
@@ -178,7 +198,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
 
   function inlineMoneyCell(product: Product, listId: string | null, value: number) {
     const key = `${product.id}:${listId || 'cost'}`;
-    return <input className="field inline-money-cell" aria-label={listId ? `Giá ${lists.find((list) => list.id === listId)?.name || ''} của ${product.name}` : `Giá vốn của ${product.name}`} defaultValue={new Intl.NumberFormat('en-US').format(value)} disabled={!canUpdate || (listId === null && !canViewCost)} title={savingCells.includes(key) ? 'Đang lưu…' : undefined}
+    return <input className="field inline-money-cell" aria-label={listId ? `Giá ${lists.find((list) => list.id === listId)?.name || ''} của ${product.name}` : `Giá vốn của ${product.name}`} defaultValue={new Intl.NumberFormat('en-US').format(value)} disabled={listId === null ? !canUpdateCost : !canUpdate} title={savingCells.includes(key) ? 'Đang lưu…' : undefined}
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const input = event.currentTarget; const inputs = [...document.querySelectorAll<HTMLInputElement>('.inline-money-cell:not(:disabled)')]; const index = inputs.indexOf(input); enterBlurGuards.current.add(key); void savePriceCell(product, key, listId, value, input).then(() => { input.value = new Intl.NumberFormat('en-US').format(Number(input.value.replace(/,/g, '')) || 0); inputs[index + 1]?.focus(); }); } }}
       onBlur={(event) => { if (enterBlurGuards.current.delete(key)) return; const input = event.currentTarget; void savePriceCell(product, key, listId, value, input).then(() => { input.value = new Intl.NumberFormat('en-US').format(Number(input.value.replace(/,/g, '')) || value); }); }} />;
@@ -257,13 +277,8 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
     ...(canViewCost ? [{ key: 'cost', label: 'Giá vốn', value: (product: Product) => Number(productCost(product)) }] : []),
   ];
   const visibleColumns = tableColumns.filter((column) => !hiddenColumns.includes(column.key));
-  const visibleProducts = sort ? [...rows].sort((left, right) => {
-    const column = tableColumns.find((item) => item.key === sort.key);
-    if (!column) return 0;
-    const a = column.value(left); const b = column.value(right);
-    const comparison = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'vi', { numeric: true, sensitivity: 'base' });
-    return sort.direction === 'asc' ? comparison : -comparison;
-  }) : rows;
+  const visibleProducts = rows;
+  const sortableProductColumns = new Set(['sku', 'name', 'unit', 'stock']);
 
   async function exportProducts() {
     if (exportBusy || selectedExportFields.length === 0) return;
@@ -308,7 +323,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       <button className="btn btn-text filter-reset" onClick={() => updateUrl(1, size, '', 'all')}>Xóa bộ lọc</button>
     </aside>
     <div className="product-results"><div className="results-toolbar"><span className="muted">{total} mặt hàng</span></div>
-    {loading ? <LoadingSkeleton rows={8} /> : <section className="card table-wrap"><div className="data-table-tools"><span className="table-tools-summary">Tổng số lượng hàng hóa trong trang: <b>{formatQuantity(rows.reduce((sum, product) => sum + Number(product.stock || 0), 0))}</b></span><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}><button className="table-sort" onClick={() => setSort((current) => ({ key: column.key, direction: current?.key === column.key && current.direction === 'asc' ? 'desc' : 'asc' }))}>{column.label}<FaSort className={sort?.key === column.key ? `sort-icon ${sort.direction}` : 'sort-icon'} /></button></th>)}<th></th></tr></thead>
+    {loading ? <LoadingSkeleton rows={8} /> : <section className="card table-wrap"><div className="data-table-tools"><span className="table-tools-summary">Tổng số lượng hàng hóa trong trang: <b>{formatQuantity(rows.reduce((sum, product) => sum + Number(product.stock || 0), 0))}</b></span><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}>{sortableProductColumns.has(column.key) ? <button type="button" className="table-sort" aria-label={`Sắp xếp theo ${column.label}`} onClick={() => changeSort(column.key)}>{column.label}{sort?.key === column.key ? sort.direction === 'asc' ? <FaSortUp className="sort-icon asc" /> : <FaSortDown className="sort-icon desc" /> : <FaSort className="sort-icon" />}</button> : column.label}</th>)}<th></th></tr></thead>
       <tbody>{visibleProducts.map((product) => <Fragment key={product.id}>
         <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
           {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id} className="money-cell">{inlineMoneyCell(product, list.id, Number(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0))}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td className="money-cell">{inlineMoneyCell(product, null, Number(productCost(product)))}</td>}
@@ -350,7 +365,7 @@ export function ProductManagement({ canCreate, canUpdate, canViewCost, canArchiv
       <form onSubmit={save}><div className="modal-form"><label className="form-label span-2">Tên hàng hóa<input className="field" required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="form-label">Đơn vị tính<input className="field" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="cái, kg, lít…" /></label>
       <label className="form-label">Tồn kho<NumberInputField min={0} step={0.001} value={draft.stock} onChange={(stock) => setDraft({ ...draft, stock })} /></label>
-        {canViewCost && <label className="form-label span-2">Giá vốn (VNĐ)<NumberInputField min={0} step={1} value={draft.cost} onChange={(cost) => setDraft({ ...draft, cost })} /></label>}
+        {canUpdateCost && <label className="form-label span-2">Giá vốn (VNĐ)<NumberInputField min={0} step={1} value={draft.cost} onChange={(cost) => setDraft({ ...draft, cost })} /></label>}
         {lists.map((list) => <label className="form-label" key={list.id}>{list.name} (VNĐ)<NumberInputField min={0} step={1} value={draft.prices[list.id] ?? '0'} onChange={(price) => setDraft({ ...draft, prices: { ...draft.prices, [list.id]: price } })} /></label>)}
       </div>{error && <div className="alert" style={{ marginTop: 14 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu hàng hóa'}</button></div></form>
     </section></div>}

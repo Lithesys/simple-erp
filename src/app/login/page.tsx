@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Boxes } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { getUserPermissions } from '@/lib/auth';
+import { getLandingPath } from '@/lib/access-control';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,9 +21,10 @@ export default function LoginPage() {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) { setBusy(false); setError(result.error || 'Tên đăng nhập hoặc mật khẩu chưa chính xác.'); return; }
     const { error: authError } = await createClient().auth.setSession({ access_token: result.access_token, refresh_token: result.refresh_token });
+    if (authError) { setBusy(false); setError('Không thể tạo phiên đăng nhập. Vui lòng thử lại.'); return; }
+    const access = await getUserPermissions();
     setBusy(false);
-    if (authError) { setError('Không thể tạo phiên đăng nhập. Vui lòng thử lại.'); return; }
-    router.replace('/pos'); router.refresh();
+    router.replace(getLandingPath(access?.permissions || [])); router.refresh();
   }
   return <main className="auth-page"><section className="card auth-card">
     <div className="brand" style={{ color: 'var(--primary)', marginBottom: 28 }}><span className="brand-mark" style={{ color: 'var(--surface)', background: 'var(--primary)' }}><Boxes size={18} /></span><span>LAN DUY LINH</span></div>

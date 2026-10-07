@@ -23,7 +23,13 @@ const permissionCategories = [
   { category: 'Khách hàng', permissions: [
     { permission: 'customers.read', label: 'Tìm và xem khách hàng' }, { permission: 'customers.manage', label: 'Thêm, sửa và xóa khách hàng' },
   ] },
-  { category: 'Nhập hàng', permissions: [{ permission: 'purchases.manage', label: 'Tạo, sửa, xóa và duyệt đơn nhập hàng' }] },
+  { category: 'Nhập hàng', permissions: [
+    { permission: 'purchases.read', label: 'Xem danh sách và chi tiết đơn nhập' },
+    { permission: 'purchases.create', label: 'Tạo đơn nhập hàng' },
+    { permission: 'purchases.update', label: 'Sửa đơn nhập hàng' },
+    { permission: 'purchases.delete', label: 'Xóa hoặc hủy đơn nhập hàng' },
+    { permission: 'purchases.approve', label: 'Duyệt đơn và nhập kho' },
+  ] },
   { category: 'Bảng giá', permissions: [{ permission: 'price_lists.manage', label: 'Quản lý bảng giá' }] },
   { category: 'Tài khoản và phân quyền', permissions: [
     { permission: 'accounts.manage', label: 'Quản lý tài khoản' }, { permission: 'roles.manage', label: 'Quản lý vai trò' },

@@ -1,0 +1,40 @@
+# Phân quyền
+
+Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài khoản được phép làm một việc khi vai trò có mã quyền tương ứng và tài khoản còn hoạt động. Điều hướng chỉ ẩn giao diện; truy vấn Supabase, RPC và RLS vẫn kiểm tra quyền ở phía dữ liệu.
+
+## Danh mục quyền
+
+| Nhóm | Mã quyền | Cho phép |
+| --- | --- | --- |
+| Hàng hóa | `products.read` | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá. |
+| Hàng hóa | `products.create` | Tạo hàng hóa. |
+| Hàng hóa | `products.update` | Sửa tên, đơn vị, tồn kho và giá hàng hóa. |
+| Hàng hóa | `products.archive` | Ngừng kinh doanh hàng hóa. |
+| Hàng hóa | `products.cost.read` | Xem giá vốn và các trường giá nhập đã được cấp quyền. |
+| Bán hàng | `sales.create` | Tạo và thanh toán đơn hàng. |
+| Đơn hàng | `orders.read_own` | Xem đơn hàng do tài khoản tạo. |
+| Đơn hàng | `orders.read_all` | Xem toàn bộ đơn hàng. |
+| Đơn hàng | `orders.edit` | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng. |
+| Đơn hàng | `orders.delete` | Xóa đơn hàng theo quy tắc hoàn tồn kho. |
+| Nhập hàng | `purchases.read` | Xem danh sách và chi tiết đơn nhập. |
+| Nhập hàng | `purchases.create` | Tạo đơn nhập chờ duyệt. |
+| Nhập hàng | `purchases.update` | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá. |
+| Nhập hàng | `purchases.delete` | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho. |
+| Nhập hàng | `purchases.approve` | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`. |
+| Khách hàng | `customers.read` | Tìm và xem khách hàng. |
+| Khách hàng | `customers.manage` | Thêm, sửa và xóa khách hàng. |
+| Bảng giá | `price_lists.manage` | Quản lý bảng giá. |
+| Tài khoản | `accounts.manage` | Quản lý tài khoản và vai trò gắn với tài khoản. |
+| Vai trò | `roles.manage` | Tạo, sửa và xóa vai trò. |
+
+## Quyền xem giá vốn khi nhập hàng
+
+Quyền xem, tạo, sửa, xóa và duyệt đơn nhập được cấp riêng, không dùng một quyền `purchases.manage` chung. Người có `purchases.create` có thể lưu đơn ở trạng thái **Đợi duyệt**. Form và kết quả tìm hàng không hiển thị giá nếu thiếu `products.cost.read`; database lưu giá tạm bằng 0 và không trả các giá trị này khi đọc đơn.
+
+Người sửa đơn cần `purchases.update`; theo cấu hình hiện tại, form sửa đơn cần thêm `products.cost.read`. Người duyệt cần `purchases.approve` và `products.cost.read`. Để người duyệt mở chi tiết đơn, cấp thêm `purchases.read`; để họ sửa giá trước khi duyệt, cấp thêm `purchases.update`. Database từ chối mỗi thao tác khi thiếu quyền tương ứng.
+
+## Vai trò mặc định
+
+- **Admin**: toàn quyền quản trị, bao gồm `products.cost.read` và toàn bộ quyền nhập hàng.
+- **Nhân viên**: quyền bán hàng cơ bản và xem hàng hóa; không mặc định có quyền xem giá vốn hoặc nhập hàng.
+- Vai trò tùy chỉnh chỉ có các quyền được chọn. Migration chuyển vai trò cũ có `purchases.manage` sang năm quyền nhập hàng độc lập; quyền này không tự động cấp `products.cost.read`.

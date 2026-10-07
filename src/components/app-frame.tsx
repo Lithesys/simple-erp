@@ -6,18 +6,18 @@ import { useEffect, useState } from 'react';
 import { BadgeDollarSign, Boxes, ChartNoAxesCombined, ClipboardList, LogOut, Shield, ShoppingBag, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getUserPermissions } from '@/lib/auth';
-import type { Permission } from '@/lib/types';
+import { canAccessPage, canPerformAction, type PageAccessKey } from '@/lib/access-control';
 import { LoadingSkeleton } from '@/components/loading-skeleton';
 
-const nav: { href: string; label: string; icon: LucideIcon; permission: Permission }[] = [
-  { href: '/dashboard', label: 'Tổng quan', icon: ChartNoAxesCombined, permission: 'orders.read_own' },
-  { href: '/management/products', label: 'Hàng hóa', icon: Boxes, permission: 'products.read' },
-  { href: '/management/purchase', label: 'Nhập hàng', icon: ShoppingBag, permission: 'purchases.manage' },
-  { href: '/management/customers', label: 'Khách hàng', icon: UserRound, permission: 'customers.read' },
-  { href: '/management/price-lists', label: 'Bảng giá', icon: BadgeDollarSign, permission: 'price_lists.manage' },
-  { href: '/management/orders', label: 'Đơn hàng', icon: ClipboardList, permission: 'orders.read_own' },
-  { href: '/management/accounts', label: 'Tài khoản', icon: Users, permission: 'accounts.manage' },
-  { href: '/management/roles', label: 'Vai trò', icon: Shield, permission: 'roles.manage' },
+const nav: { href: string; label: string; icon: LucideIcon; page: PageAccessKey }[] = [
+  { href: '/dashboard', label: 'Tổng quan', icon: ChartNoAxesCombined, page: 'dashboard' },
+  { href: '/management/products', label: 'Hàng hóa', icon: Boxes, page: 'products' },
+  { href: '/management/purchase', label: 'Nhập hàng', icon: ShoppingBag, page: 'purchase' },
+  { href: '/management/customers', label: 'Khách hàng', icon: UserRound, page: 'customers' },
+  { href: '/management/price-lists', label: 'Bảng giá', icon: BadgeDollarSign, page: 'priceLists' },
+  { href: '/management/orders', label: 'Đơn hàng', icon: ClipboardList, page: 'orders' },
+  { href: '/management/accounts', label: 'Tài khoản', icon: Users, page: 'accounts' },
+  { href: '/management/roles', label: 'Vai trò', icon: Shield, page: 'roles' },
 ];
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
@@ -38,15 +38,18 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   if (!access) return <div className="main"><LoadingSkeleton rows={7} /></div>;
 
   const isPos = pathname === '/pos';
+  const canSell = canPerformAction('pos.sell', access.permissions);
+  const accessibleNav = nav.filter((item) => canAccessPage(item.page, access.permissions));
+  const managementHref = accessibleNav[0]?.href || '/account';
   return <div className={`app-shell${isPos ? ' pos-shell' : ''}`}>
     <header className="topbar no-print">
-      <Link href={access.can('sales.create') ? '/pos' : '/dashboard'} className="brand"><span className="brand-mark"><Boxes size={18} /></span><span>LAN DUY LINH</span></Link>
-      <nav className="workspace-switch" aria-label="Khu vực làm việc">{access.can('sales.create') && <Link href="/pos" aria-current={isPos ? 'page' : undefined}>Bán hàng</Link>}<Link href="/dashboard" aria-current={!isPos ? 'page' : undefined}>Quản lý</Link></nav>
+      <Link href={canSell ? '/pos' : managementHref} className="brand"><span className="brand-mark"><Boxes size={18} /></span><span>LAN DUY LINH</span></Link>
+      <nav className="workspace-switch" aria-label="Khu vực làm việc">{canSell && <Link href="/pos" aria-current={isPos ? 'page' : undefined}>Bán hàng</Link>}<Link href={managementHref} aria-current={!isPos ? 'page' : undefined}>Quản lý</Link></nav>
       <div className="topbar-right"><Link href="/account" className="header-account"><UserRound size={16} /><span>{access.name}</span></Link><span className="user-role">{access.role}</span>
         <button className="btn btn-quiet logout-button" title="Đăng xuất" onClick={async () => { await supabase.auth.signOut(); router.replace('/login'); }}><LogOut size={17} /><span>Đăng xuất</span></button>
       </div>
     </header>
-    {!isPos && <nav className="primary-nav no-print" aria-label="Điều hướng chính">{nav.filter((item) => item.href === '/management/orders' ? access.can('orders.read_own') || access.can('orders.read_all') : (item.href === '/management/customers' ? access.can('customers.read') || access.can('customers.manage') || access.can('sales.create') : access.can(item.permission))).map(({ href, label }) =>
+    {!isPos && <nav className="primary-nav no-print" aria-label="Điều hướng chính">{accessibleNav.map(({ href, label }) =>
       <Link key={href} href={href} aria-current={pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined} className={`primary-nav-link ${pathname === href || pathname.startsWith(href + '/') ? 'active' : ''}`}><span>{label}</span></Link>)}</nav>
     }
     {pathname === '/pos' ? children : <main className="main">{children}</main>}
