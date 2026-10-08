@@ -296,14 +296,18 @@ export function PointOfSale() {
     setRetryKey(null);
   }
   function setQuantity(id: string, quantity: number) {
-    const next = Math.round(quantity * 1000) / 1000;
+    const next = Number.isFinite(quantity)
+      ? Math.max(0, Math.round(quantity * 1000) / 1000)
+      : 0;
     updateCart((current) =>
-      next <= 0
-        ? current.filter((line) => line.product.id !== id)
-        : current.map((line) =>
-            line.product.id === id ? { ...line, quantity: next } : line,
-          ),
+      current.map((line) =>
+        line.product.id === id ? { ...line, quantity: next } : line,
+      ),
     );
+    setRetryKey(null);
+  }
+  function removeProduct(id: string) {
+    updateCart((current) => current.filter((line) => line.product.id !== id));
     setRetryKey(null);
   }
   const moveCartItem = useCallback(
@@ -348,6 +352,22 @@ export function PointOfSale() {
 
   async function pay(values: SaleFormValues) {
     if (values.cart.length === 0 || busy) return;
+    if (
+      values.cart.some(
+        (line) =>
+          !Number.isFinite(line.quantity) ||
+          line.quantity < 0 ||
+          line.quantity > 100000000,
+      )
+    ) {
+      setNotice("Số lượng không hợp lệ.");
+      return;
+    }
+    const checkoutCart = values.cart.filter((line) => line.quantity > 0);
+    if (checkoutCart.length === 0) {
+      setNotice("Vui lòng nhập số lượng lớn hơn 0 cho ít nhất một sản phẩm.");
+      return;
+    }
     const valuesSubtotal = values.cart.reduce(
       (sum, item) => sum + Math.round(item.price * item.quantity),
       0,
@@ -362,17 +382,6 @@ export function PointOfSale() {
       Number(values.discount) > valuesTotals.subtotal
     ) {
       setNotice("Giảm giá phải từ 0 đến tổng tiền hàng.");
-      return;
-    }
-    if (
-      values.cart.some(
-        (line) =>
-          !Number.isFinite(line.quantity) ||
-          line.quantity <= 0 ||
-          line.quantity > 100000000,
-      )
-    ) {
-      setNotice("Số lượng không hợp lệ.");
       return;
     }
     setBusy(true);
@@ -390,7 +399,7 @@ export function PointOfSale() {
       discount: valuesDiscount,
       total: valuesTotals.total,
       created_at: formatDateTime(new Date()),
-      items: values.cart,
+      items: checkoutCart,
     };
     setTabActivityBusy(true);
     let data: unknown;
@@ -403,7 +412,7 @@ export function PointOfSale() {
         p_discount: valuesDiscount,
         p_customer_phone: values.customerPhone,
         p_customer_address: values.customerAddress,
-        p_lines: values.cart.map((line) => ({
+        p_lines: checkoutCart.map((line) => ({
           product_id: line.product.id,
           quantity: line.quantity,
           expected_price: line.price,
@@ -647,6 +656,7 @@ export function PointOfSale() {
                   index={index}
                   onMove={moveCartItem}
                   onQuantity={setQuantity}
+                  onRemove={removeProduct}
                 />
               ))
             )}

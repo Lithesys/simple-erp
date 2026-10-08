@@ -14,6 +14,7 @@ export function PosCartLine({
   index,
   onMove,
   onQuantity,
+  onRemove,
 }: {
   line: CartLine;
   index: number;
@@ -23,6 +24,7 @@ export function PosCartLine({
     edge: "before" | "after",
   ) => void;
   onQuantity: (id: string, quantity: number) => void;
+  onRemove: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState<"before" | "after" | null>(null);
@@ -116,7 +118,7 @@ export function PosCartLine({
             className="field"
             ariaLabel={"Số lượng " + line.product.name}
             step={0.001}
-            min={0.001}
+            min={0}
             value={line.quantity}
             onChange={(value) => onQuantity(line.product.id, Number(value))}
             onKeyDown={(event) => {
@@ -148,7 +150,7 @@ export function PosCartLine({
           className="pos-remove"
           title="Xóa sản phẩm"
           aria-label={"Xóa " + line.product.name}
-          onClick={() => onQuantity(line.product.id, 0)}
+          onClick={() => onRemove(line.product.id)}
         >
           <Trash2 size={18} />
         </AppButton>
