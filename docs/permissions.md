@@ -35,7 +35,7 @@ Người sửa đơn cần `purchases.update`; theo cấu hình hiện tại, fo
 
 ## Lợi nhuận đơn hàng
 
-Cột **Tiền lời** trong danh sách đơn hàng chỉ dành cho tài khoản có `products.cost.read` và quyền xem đơn tương ứng. Giá vốn được chụp lại theo từng mặt hàng khi thanh toán; lợi nhuận không đổi khi giá vốn danh mục thay đổi và được tính lại khi đơn hàng được chỉnh sửa.
+Cột **Tiền lời** trong danh sách đơn hàng và chỉ số **Tiền lời** trên Dashboard chỉ dành cho tài khoản có `products.cost.read` và quyền xem đơn tương ứng. Truy vấn lợi nhuận chỉ chạy khi quyền này có mặt; RLS tiếp tục giới hạn dữ liệu theo quyền xem đơn. Giá vốn được chụp lại theo từng mặt hàng khi thanh toán; lợi nhuận không đổi khi giá vốn danh mục thay đổi và được tính lại khi đơn hàng được chỉnh sửa.
 
 ## Vai trò mặc định
 

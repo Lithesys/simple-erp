@@ -715,6 +715,18 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
             <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
             <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
           </tr>
+          <tr className="table-summary-row">
+            <th style={{ padding: "4px 1px" }}>Tổng</th>
+            <th style={{ padding: "4px 1px", textAlign: "right" }}>
+              {formatQuantity(
+                receipt.items.reduce((sum, line) => sum + line.quantity, 0),
+              )}
+            </th>
+            <th></th>
+            <th style={{ padding: "4px 1px", textAlign: "right" }}>
+              {formatVnd(receipt.subtotal)}
+            </th>
+          </tr>
         </thead>
         <tbody>
           {receipt.items.map((line) => (

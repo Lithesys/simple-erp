@@ -1,0 +1,19 @@
+Bugs:
+- Khi chọn "Áp dụng" trong daterangepicker, apply thay đổi ngay tức thì, hiện tại phải bấm thêm nút tìm kiếm ở phần filter popover mới apply thay đổi về ngày.
+- Hiển thị "Tổng tiền lời" trong bảng giống "Tổng tiền thu"
+- Table:
+	- Khi sort theo collumn phải sử dụng icon sortup và sort down. Hiện tại chỉ đang phát sáng nút sort khiến người dùng không hiểu
+	- Mặc định thêm một hàng tổng tất cả các cột số của bảng đó với filter tương ứng (tham khảo bảng orders).
+
+Feature:
+/dashboard
+	- Thêm hiển thị tổng tiền lời.
+	- Thêm daterangepicker ở "page-heading" thay cho giá trị mặc định ngày hôm nay.
+		- Khi thay đổi sẽ cập nhật số liệu của cả trang /dashboard
+	- Ở "dashboard-metrics" chỉ hiển thị: Doanh thu, số đơn, tiền lời
+- Kiểm tra phân quyền với các giá trị không xem được: VD không dc xem giá vốn thì không được xem tiền lời.
+
+Bugs trong ảnh:
+- Ô chọn năm đang che mất nửa số cuối cùng. Mặc định hiển thị 6 giá trị trong select với năm và tháng.
+- Đưa toàn bộ CTA của filter popover sang bottom-right và hiển thị flex horizontal.
+- Đồng bộ style của 3 ô search

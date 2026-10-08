@@ -797,6 +797,10 @@ export function ProductManagement({
     (column) => !hiddenColumns.includes(column.key),
   );
   const visibleProducts = rows;
+  const visibleStockTotal = visibleProducts.reduce(
+    (sum, product) => sum + Number(product.stock || 0),
+    0,
+  );
   function moveProductColumn(
     source: string,
     target: string,
@@ -1033,6 +1037,24 @@ export function ProductManagement({
                     ))}
                     <th></th>
                   </tr>
+                  <tr className="table-summary-row">
+                    {visibleColumns.map((column, index) => (
+                      <th key={column.key}>
+                        {column.key === "stock"
+                          ? index === 0
+                            ? `Tổng trang (${visibleProducts.length}) · ${formatQuantity(visibleStockTotal)}`
+                            : formatQuantity(visibleStockTotal)
+                          : index === 0
+                            ? `Tổng trang (${visibleProducts.length})`
+                            : ""}
+                      </th>
+                    ))}
+                    <th>
+                      {visibleColumns.length === 0
+                        ? `Tổng trang (${visibleProducts.length})`
+                        : ""}
+                    </th>
+                  </tr>
                 </thead>
                 <tbody>
                   {visibleProducts.map((product) => (
@@ -1175,6 +1197,26 @@ export function ProductManagement({
                                         <th>Thay đổi</th>
                                         <th>Tồn sau giao dịch</th>
                                         <th>Người thực hiện</th>
+                                      </tr>
+                                      <tr className="table-summary-row">
+                                        <th>
+                                          Tổng ({movements.length} giao dịch)
+                                        </th>
+                                        <th></th>
+                                        <th>
+                                          {formatQuantity(
+                                            movements.reduce(
+                                              (sum, movement) =>
+                                                sum +
+                                                Number(
+                                                  movement.quantity_change || 0,
+                                                ),
+                                              0,
+                                            ),
+                                          )}
+                                        </th>
+                                        <th></th>
+                                        <th></th>
                                       </tr>
                                     </thead>
                                     <tbody>

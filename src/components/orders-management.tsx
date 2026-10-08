@@ -71,6 +71,13 @@ type OrderFilters = {
   from: string;
   to: string;
 };
+type OrderSummary = {
+  count: number;
+  subtotal: number;
+  discount: number;
+  total: number;
+  profit: number;
+};
 type ProductFilterOption = { sku: string; product_name: string };
 const todayBangkok = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -153,11 +160,12 @@ export function OrdersManagement({
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const filterRootRef = useRef<HTMLElement>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
-  const [summary, setSummary] = useState({
+  const [summary, setSummary] = useState<OrderSummary>({
     count: 0,
     subtotal: 0,
     discount: 0,
     total: 0,
+    profit: 0,
   });
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -278,7 +286,98 @@ export function OrdersManagement({
             };
           },
         });
-        setSummary(summaryData);
+        const profitTotal = canViewProfit
+          ? await queryClient.fetchQuery({
+              queryKey: [
+                "orders-profit-summary",
+                userId,
+                canReadAll,
+                invoice,
+                customer,
+                urlFilters.productSkus,
+                urlFilters.statuses,
+                urlFilters.from,
+                urlFilters.to,
+              ],
+              staleTime: 30_000,
+              queryFn: async () => {
+                const orderIds = new Set<string>();
+                const pageSize = 1000;
+                let offset = 0;
+
+                while (true) {
+                  let matchingOrders = supabase
+                    .from("orders")
+                    .select("id" + itemJoin)
+                    .order("created_at", { ascending: false })
+                    .range(offset, offset + pageSize - 1);
+                  if (!canReadAll)
+                    matchingOrders = matchingOrders.eq("cashier_id", userId);
+                  if (invoice)
+                    matchingOrders = matchingOrders.ilike(
+                      "order_no",
+                      "%" + invoice + "%",
+                    );
+                  if (customer)
+                    matchingOrders = matchingOrders.or(
+                      "customer_name.ilike.%" +
+                        customer +
+                        "%,customer_phone.ilike.%" +
+                        customer +
+                        "%",
+                    );
+                  if (urlFilters.productSkus.length)
+                    matchingOrders = matchingOrders.in(
+                      "order_items.sku",
+                      urlFilters.productSkus,
+                    );
+                  if (urlFilters.statuses.length)
+                    matchingOrders = matchingOrders.in(
+                      "status",
+                      urlFilters.statuses,
+                    );
+                  if (urlFilters.from)
+                    matchingOrders = matchingOrders.gte(
+                      "created_at",
+                      urlFilters.from + "T00:00:00+07:00",
+                    );
+                  if (urlFilters.to)
+                    matchingOrders = matchingOrders.lte(
+                      "created_at",
+                      urlFilters.to + "T23:59:59.999+07:00",
+                    );
+
+                  const result = await matchingOrders;
+                  if (result.error) throw result.error;
+                  const matchingRows = (result.data ?? []) as unknown as {
+                    id: string;
+                  }[];
+                  for (const row of matchingRows) orderIds.add(row.id);
+                  if (matchingRows.length < pageSize) break;
+                  offset += pageSize;
+                }
+
+                const ids = [...orderIds];
+                let profit = 0;
+                for (let index = 0; index < ids.length; index += 250) {
+                  const result = await supabase
+                    .from("order_profit_snapshots")
+                    .select("profit")
+                    .in("order_id", ids.slice(index, index + 250));
+                  if (result.error) throw result.error;
+                  const snapshots = (result.data ?? []) as {
+                    profit: number | null;
+                  }[];
+                  profit += snapshots.reduce(
+                    (sum, row) => sum + Number(row.profit || 0),
+                    0,
+                  );
+                }
+                return profit;
+              },
+            })
+          : 0;
+        setSummary({ ...summaryData, profit: profitTotal });
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : "Không tải được đơn hàng.",
@@ -616,7 +715,9 @@ export function OrdersManagement({
     }));
   }
   function changeDraftDates(from: string, to: string) {
-    setDraftFilters((current) => ({ ...current, from, to }));
+    const nextFilters = { ...draftFilters, from, to };
+    setDraftFilters(nextFilters);
+    void load(1, size, nextFilters);
   }
   useEffect(() => {
     if (!selected || editing) return;
@@ -935,6 +1036,7 @@ export function OrdersManagement({
                           key: "profit",
                           label: "Tiền lời",
                           value: (order: Order) => Number(order.profit),
+                          summary: formatVnd(summary.profit),
                           render: (order: Order) =>
                             formatVnd(Number(order.profit ?? 0)),
                         },
@@ -1099,6 +1201,32 @@ export function OrdersManagement({
                   <th>SL</th>
                   <th>Đơn giá</th>
                   <th>Thành tiền</th>
+                </tr>
+                <tr className="table-summary-row">
+                  <th>Tổng</th>
+                  <th>
+                    {formatQuantity(
+                      items.reduce(
+                        (sum, item) => sum + Number(item.quantity || 0),
+                        0,
+                      ),
+                    )}
+                  </th>
+                  <th></th>
+                  <th>
+                    {formatVnd(
+                      editing
+                        ? items.reduce(
+                            (sum, item) =>
+                              sum +
+                              Math.round(
+                                Number(item.unit_price) * Number(item.quantity),
+                              ),
+                            0,
+                          )
+                        : selected.subtotal,
+                    )}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -1306,6 +1434,21 @@ export function OrdersManagement({
                 <th style={{ padding: "4px 1px", textAlign: "right" }}>SL</th>
                 <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
                 <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
+              </tr>
+              <tr className="table-summary-row">
+                <th style={{ padding: "4px 1px" }}>Tổng</th>
+                <th style={{ padding: "4px 1px", textAlign: "right" }}>
+                  {formatQuantity(
+                    items.reduce(
+                      (sum, item) => sum + Number(item.quantity || 0),
+                      0,
+                    ),
+                  )}
+                </th>
+                <th></th>
+                <th style={{ padding: "4px 1px", textAlign: "right" }}>
+                  {formatVnd(selected.subtotal)}
+                </th>
               </tr>
             </thead>
             <tbody>

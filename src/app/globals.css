@@ -589,6 +589,26 @@ textarea.field {
   width: 100%;
   margin-top: 7px;
 }
+.orders-filter-grid .form-label.orders-product-filter .field[role="combobox"] {
+  background: var(--surface);
+}
+.orders-filter-grid .pos-customer-picker,
+.orders-filter-grid .pos-customer-picker .form-label {
+  min-width: 0;
+  margin: 0;
+}
+.orders-filter-grid .pos-customer-picker .search-input-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-compact);
+  margin-top: 7px;
+  border-radius: var(--radius-button);
+}
+.orders-filter-grid .pos-customer-picker .search-input-field .field {
+  height: calc(var(--control-height-compact) - 2px);
+  margin: 0;
+  background: transparent;
+}
 .orders-product-filter {
   position: relative;
   display: grid;
@@ -719,7 +739,7 @@ textarea.field {
 }
 .dashboard-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   margin-bottom: 14px;
 }
@@ -1135,6 +1155,13 @@ textarea.field {
   .print-only {
     overflow-wrap: anywhere;
   }
+  .print-only .table-summary-row th {
+    height: auto;
+    padding: 4px 1px;
+    border-bottom: 0;
+    background: transparent;
+    color: var(--print-text);
+  }
 }
 @media (max-width: 720px) {
   .sidebar {
@@ -1222,6 +1249,13 @@ select:not(:disabled),
   font-family: var(--font-family) !important;
   box-shadow: var(--shadow-card) !important;
 }
+.daterangepicker.opensleft::before,
+.daterangepicker.opensleft::after,
+.daterangepicker.opensright::before,
+.daterangepicker.opensright::after {
+  left: var(--date-range-arrow-left) !important;
+  right: auto !important;
+}
 .daterangepicker table {
   width: auto;
   min-width: 0;
@@ -1253,6 +1287,17 @@ select:not(:disabled),
   font-family: var(--font-family);
   font-size: 12px;
   cursor: pointer;
+}
+.daterangepicker .calendar-table th.month {
+  white-space: nowrap;
+}
+.daterangepicker select.monthselect {
+  width: auto;
+  min-width: 108px;
+}
+.daterangepicker select.yearselect {
+  width: auto;
+  min-width: 78px;
 }
 .daterangepicker select.monthselect:hover,
 .daterangepicker select.yearselect:hover {
@@ -1290,11 +1335,25 @@ select:not(:disabled),
   color: var(--text-primary) !important;
 }
 .daterangepicker .drp-buttons {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   border-top: 1px solid var(--border-subtle) !important;
+}
+.daterangepicker .drp-buttons .drp-selected {
+  margin-right: auto;
 }
 .daterangepicker .drp-buttons .btn {
   min-height: 30px;
+  margin: 0 !important;
   border-radius: 6px;
+}
+.daterangepicker .drp-buttons .cancelBtn {
+  order: 0;
+}
+.daterangepicker .drp-buttons .applyBtn {
+  order: 1;
 }
 .daterangepicker .drp-buttons .applyBtn {
   background: var(--primary);
@@ -1306,6 +1365,10 @@ select:not(:disabled),
 }
 .date-range-field {
   min-width: 220px;
+}
+.dashboard-date-range-field {
+  max-width: 300px;
+  margin-left: auto;
 }
 .app-select {
   min-width: 0;
@@ -2086,6 +2149,14 @@ svg.lucide {
   }
   .dashboard-metrics {
     grid-template-columns: 1fr;
+  }
+  .dashboard-heading {
+    align-items: stretch;
+  }
+  .dashboard-date-range-field {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
   }
   .dashboard-chart {
     height: 240px;

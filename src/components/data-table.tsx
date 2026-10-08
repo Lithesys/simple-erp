@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { FaSort, FaTable } from "react-icons/fa6";
+import { FaSort, FaSortDown, FaSortUp, FaTable } from "react-icons/fa6";
 import { GripVertical, MoreHorizontal } from "lucide-react";
 import { useDrag, useDrop } from "react-dnd";
 import { usePreference } from "@/lib/preferences";
@@ -198,6 +198,13 @@ export function DraggableHeader({
   return (
     <th
       ref={setNode}
+      aria-sort={
+        sort?.key === column.key
+          ? sort.direction === "asc"
+            ? "ascending"
+            : "descending"
+          : undefined
+      }
       className={[
         isDragging || dragging === column.key ? "column-dragging" : "",
         isOver ? "column-drop-target" : "",
@@ -222,13 +229,15 @@ export function DraggableHeader({
             onClick={() => setSort(column)}
           >
             {column.label}
-            <FaSort
-              className={
-                sort?.key === column.key
-                  ? `sort-icon ${sort.direction}`
-                  : "sort-icon"
-              }
-            />
+            {sort?.key === column.key ? (
+              sort.direction === "asc" ? (
+                <FaSortUp className="sort-icon asc" aria-hidden="true" />
+              ) : (
+                <FaSortDown className="sort-icon desc" aria-hidden="true" />
+              )
+            ) : (
+              <FaSort className="sort-icon" aria-hidden="true" />
+            )}
           </button>
         ) : (
           column.label
@@ -387,6 +396,9 @@ export function DataTable<T>({
       return sort.direction === "asc" ? comparison : -comparison;
     });
   }, [columns, rows, sort]);
+  const hasVisibleSummary = displayColumns.some(
+    (column) => column.summary !== undefined,
+  );
   return (
     <>
       <div className="data-table-tools">
@@ -442,13 +454,20 @@ export function DataTable<T>({
               />
             ))}
           </tr>
-          {displayColumns.some((column) => column.summary !== undefined) && (
-            <tr className="table-summary-row">
-              {displayColumns.map((column) => (
-                <th key={column.key}>{column.summary}</th>
-              ))}
-            </tr>
-          )}
+          <tr className="table-summary-row">
+            {displayColumns.length === 0 ? (
+              <th>Tổng trang ({ordered.length})</th>
+            ) : (
+              displayColumns.map((column, index) => (
+                <th key={column.key}>
+                  {column.summary ??
+                    (!hasVisibleSummary && index === 0
+                      ? `Tổng trang (${ordered.length})`
+                      : "")}
+                </th>
+              ))
+            )}
+          </tr>
         </thead>
         <tbody>
           {ordered.map((row) => (

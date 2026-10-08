@@ -149,6 +149,9 @@ export function AccountManagement() {
         .toLowerCase()
         .includes(debouncedQuery.toLowerCase()),
   );
+  const activeVisibleCount = visible.filter(
+    (user) => user.profile?.is_active,
+  ).length;
   function start(user?: Account) {
     setError("");
     const nextDraft = user
@@ -259,6 +262,7 @@ export function AccountManagement() {
                     key: "account",
                     label: "Tài khoản",
                     value: (user) => user.profile?.username || user.email,
+                    summary: `Tổng trang (${visible.length})`,
                     render: (user) => (
                       <>
                         <div style={{ fontWeight: 600 }}>
@@ -285,6 +289,7 @@ export function AccountManagement() {
                     key: "status",
                     label: "Trạng thái",
                     value: (user) => (user.profile?.is_active ? 1 : 0),
+                    summary: `${activeVisibleCount} hoạt động · ${visible.length - activeVisibleCount} đã khóa`,
                     render: (user) => (
                       <span
                         className={

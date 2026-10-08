@@ -60,6 +60,8 @@ export function DateRangeInput({
   useEffect(() => {
     let active = true;
     let wrapped: JQueryPluginInput | null = null;
+    let alignPickerArrow: (() => void) | null = null;
+    let handleResize: (() => void) | null = null;
 
     async function attachPicker() {
       const [{ default: jquery }, { default: moment }] = await Promise.all([
@@ -121,6 +123,33 @@ export function DateRangeInput({
           firstDay: 1,
         },
       });
+      alignPickerArrow = () => {
+        const input = inputRef.current;
+        const pickerElement =
+          document.querySelector<HTMLElement>(".daterangepicker");
+        if (!input || !pickerElement) return;
+        const inputBounds = input.getBoundingClientRect();
+        const pickerBounds = pickerElement.getBoundingClientRect();
+        const arrowStyle = window.getComputedStyle(pickerElement, "::before");
+        const arrowWidth =
+          Number.parseFloat(arrowStyle.borderLeftWidth) +
+          Number.parseFloat(arrowStyle.borderRightWidth);
+        const centeredLeft =
+          inputBounds.left +
+          inputBounds.width / 2 -
+          pickerBounds.left -
+          arrowWidth / 2;
+        const left = Math.max(
+          10,
+          Math.min(centeredLeft, pickerBounds.width - arrowWidth - 10),
+        );
+        pickerElement.style.setProperty("--date-range-arrow-left", `${left}px`);
+      };
+      wrapped.on("show.daterangepicker", () => {
+        window.requestAnimationFrame(() => alignPickerArrow?.());
+      });
+      handleResize = () => alignPickerArrow?.();
+      window.addEventListener("resize", handleResize);
       wrapped.on("apply.daterangepicker", (_event, picker) => {
         const nextStart = picker.startDate.format("YYYY-MM-DD");
         const nextEnd = picker.endDate.format("YYYY-MM-DD");
@@ -144,6 +173,8 @@ export function DateRangeInput({
       active = false;
       wrapped?.off("apply.daterangepicker");
       wrapped?.off("cancel.daterangepicker");
+      wrapped?.off("show.daterangepicker");
+      if (handleResize) window.removeEventListener("resize", handleResize);
       wrapped?.data("daterangepicker")?.remove?.();
       jqueryRef.current = null;
     };

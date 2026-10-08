@@ -13,64 +13,180 @@ import {
 } from "recharts";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
-import { formatDate } from "@/lib/date";
+import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
+import {
+  addCalendarDays,
+  getReportingDate,
+  getReportingRangeBounds,
+  REPORTING_TIME_ZONE,
+  summarizeDashboardOrders,
+  type DashboardOrder,
+} from "@/lib/dashboard-metrics";
 
-type Order = {
-  id: string;
-  total: number;
-  subtotal: number;
-  created_at: string;
-};
+type Order = DashboardOrder & { id: string; created_at: string };
 type Sold = { product_name: string; quantity: number };
+type DashboardRange = { from: string; to: string };
+type ChartPoint = { label: string; revenue: number };
+
+async function readAllPages<T>(
+  loadPage: (
+    from: number,
+    to: number,
+  ) => Promise<{ data: T[] | null; error: { message: string } | null }>,
+) {
+  const pageSize = 1000;
+  const rows: T[] = [];
+  let offset = 0;
+
+  while (true) {
+    const result = await loadPage(offset, offset + pageSize - 1);
+    if (result.error) throw result.error;
+    const page = result.data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+    offset += pageSize;
+  }
+}
+
+function dateKeyInReportingZone(value: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: REPORTING_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
+}
+
+function formatDateKey(value: string) {
+  const [year, month, day] = value.split("-");
+  return `${day}/${month}/${year}`;
+}
+
+function buildRevenueChart(
+  orders: Order[],
+  range: DashboardRange,
+): ChartPoint[] {
+  const revenueByHour = new Map<number, number>();
+  const revenueByDate = new Map<string, number>();
+  const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: REPORTING_TIME_ZONE,
+    hour: "2-digit",
+    hourCycle: "h23",
+  });
+
+  for (const order of orders) {
+    const revenue = Number(order.total || 0);
+    const dateKey = dateKeyInReportingZone(order.created_at);
+    revenueByDate.set(dateKey, (revenueByDate.get(dateKey) || 0) + revenue);
+    if (range.from && range.from === range.to && dateKey === range.from) {
+      const hour = Number(hourFormatter.format(new Date(order.created_at)));
+      revenueByHour.set(hour, (revenueByHour.get(hour) || 0) + revenue);
+    }
+  }
+
+  if (range.from && range.from === range.to) {
+    return Array.from({ length: 24 }, (_, hour) => ({
+      label: `${String(hour).padStart(2, "0")}:00`,
+      revenue: revenueByHour.get(hour) || 0,
+    }));
+  }
+
+  const dateKeys = new Set(revenueByDate.keys());
+  if (range.from && range.to) {
+    let cursor = range.from;
+    let daysAdded = 0;
+    while (cursor <= range.to && daysAdded < 366) {
+      dateKeys.add(cursor);
+      cursor = addCalendarDays(cursor, 1);
+      daysAdded += 1;
+    }
+  }
+
+  return [...dateKeys].sort().map((date) => ({
+    label: formatDateKey(date),
+    revenue: revenueByDate.get(date) || 0,
+  }));
+}
 
 export default function DashboardPage() {
   const [access, setAccess] =
     useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
+  const [range, setRange] = useState<DashboardRange>(() => {
+    const today = getReportingDate();
+    return { from: today, to: today };
+  });
+
   useEffect(() => {
     getUserPermissions().then(setAccess);
   }, []);
+
   const supabase = createClient();
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Bangkok",
-  }).format(new Date());
+  const canViewDashboard = Boolean(
+    access && canAccessPage("dashboard", access.permissions),
+  );
+  const canViewProfit = Boolean(
+    access?.permissions.includes("products.cost.read"),
+  );
+  const { start, endExclusive } = getReportingRangeBounds(range.from, range.to);
   const {
     data,
     isLoading: loading,
     error: queryError,
   } = useQuery({
-    queryKey: ["dashboard", today],
+    queryKey: ["dashboard", range.from, range.to, canViewProfit],
+    enabled: canViewDashboard,
     queryFn: async () => {
-      const start = `${today}T00:00:00+07:00`;
-      const [orderResult, soldResult] = await Promise.all([
-        supabase
-          .from("orders")
-          .select("id,total,subtotal,created_at")
-          .eq("status", "completed")
-          .gte("created_at", start)
-          .order("created_at", { ascending: true })
-          .limit(5000),
-        supabase
-          .from("order_items")
-          .select("product_name,quantity,orders!inner(created_at,status)")
-          .eq("orders.status", "completed")
-          .gte("orders.created_at", start)
-          .limit(10000),
+      const orderColumns =
+        "id,total,created_at" +
+        (canViewProfit ? ",order_profit_snapshots(profit)" : "");
+      const [orders, soldLines] = await Promise.all([
+        readAllPages<Order>(async (from, to) => {
+          let request = supabase
+            .from("orders")
+            .select(orderColumns)
+            .eq("status", "completed")
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+          if (start) request = request.gte("created_at", start);
+          if (endExclusive) request = request.lt("created_at", endExclusive);
+          const result = await request;
+          return {
+            data: result.data as unknown as Order[] | null,
+            error: result.error,
+          };
+        }),
+        readAllPages<Sold>(async (from, to) => {
+          let request = supabase
+            .from("order_items")
+            .select("id,product_name,quantity,orders!inner(created_at,status)")
+            .eq("orders.status", "completed")
+            .order("id", { ascending: true })
+            .range(from, to);
+          if (start) request = request.gte("orders.created_at", start);
+          if (endExclusive)
+            request = request.lt("orders.created_at", endExclusive);
+          const result = await request;
+          return {
+            data: result.data as unknown as Sold[] | null,
+            error: result.error,
+          };
+        }),
       ]);
-      if (orderResult.error || soldResult.error)
-        throw new Error(
-          "Không tải được thống kê. Kiểm tra quyền truy cập và kết nối cơ sở dữ liệu.",
-        );
+
       const totals = new Map<string, number>();
-      for (const line of (soldResult.data ?? []) as unknown as Sold[])
+      for (const line of soldLines)
         totals.set(
           line.product_name,
           (totals.get(line.product_name) ?? 0) + Number(line.quantity),
         );
+
       return {
-        orders: (orderResult.data ?? []) as Order[],
+        orders,
+        metrics: summarizeDashboardOrders(orders),
         soldKinds: totals.size,
         sold: [...totals]
           .map(([product_name, quantity]) => ({ product_name, quantity }))
@@ -79,42 +195,37 @@ export default function DashboardPage() {
       };
     },
   });
+
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
   const sold = data?.sold ?? [];
-  const soldKinds = data?.soldKinds ?? 0;
+  const chart = useMemo(
+    () => buildRevenueChart(orders, range),
+    [orders, range],
+  );
   const error = queryError instanceof Error ? queryError.message : "";
-  const sales = orders.reduce((sum, order) => sum + Number(order.total), 0);
-  const chart = useMemo(() => {
-    const hourFormatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Bangkok",
-      hour: "2-digit",
-      hourCycle: "h23",
-    });
-    return Array.from({ length: 24 }, (_, hour) => ({
-      hour: `${String(hour).padStart(2, "0")}:00`,
-      revenue: orders
-        .filter(
-          (order) =>
-            Number(hourFormatter.format(new Date(order.created_at))) === hour,
-        )
-        .reduce((sum, order) => sum + Number(order.total), 0),
-    }));
-  }, [orders]);
+
   if (!access) return <LoadingSkeleton rows={6} />;
-  if (!canAccessPage("dashboard", access.permissions))
+  if (!canViewDashboard)
     return (
       <div className="alert">
         Tài khoản không có quyền xem thống kê đơn hàng.
       </div>
     );
+
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading dashboard-heading">
         <div>
           <h1>Tổng quan</h1>
-          <p>Doanh thu và lượng hàng hóa đã bán hôm nay.</p>
+          <p>Số liệu bán hàng theo khoảng thời gian đã chọn.</p>
         </div>
-        <span className="badge">{formatDate(new Date())}</span>
+        <DateRangeInput
+          start={range.from}
+          end={range.to}
+          className="field date-range-field dashboard-date-range-field"
+          ariaLabel="Khoảng thời gian báo cáo"
+          onChange={(from, to) => setRange({ from, to })}
+        />
       </div>
       {error && (
         <div className="alert" role="alert">
@@ -127,20 +238,25 @@ export default function DashboardPage() {
         <>
           <section className="dashboard-metrics">
             <article className="card dashboard-metric">
-              <span>Doanh thu hôm nay</span>
-              <strong>{formatVnd(sales)}</strong>
+              <span>Doanh thu</span>
+              <strong>{formatVnd(data?.metrics.revenue ?? 0)}</strong>
             </article>
             <article className="card dashboard-metric">
-              <span>Số đơn đã thanh toán</span>
-              <strong>{formatQuantity(orders.length)}</strong>
+              <span>Số đơn</span>
+              <strong>{formatQuantity(data?.metrics.orderCount ?? 0)}</strong>
             </article>
-            <article className="card dashboard-metric">
-              <span>Số loại hàng đã bán</span>
-              <strong>{formatQuantity(soldKinds)}</strong>
-            </article>
+            {canViewProfit && (
+              <article className="card dashboard-metric">
+                <span>Tiền lời</span>
+                <strong>{formatVnd(data?.metrics.profit ?? 0)}</strong>
+              </article>
+            )}
           </section>
           <section className="card dashboard-card">
-            <h2>Doanh thu theo giờ</h2>
+            <h2>
+              Doanh thu theo{" "}
+              {range.from && range.from === range.to ? "giờ" : "ngày"}
+            </h2>
             <div className="dashboard-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart}>
@@ -148,7 +264,11 @@ export default function DashboardPage() {
                     strokeDasharray="3 3"
                     stroke="var(--border-subtle)"
                   />
-                  <XAxis dataKey="hour" interval={2} tick={{ fontSize: 11 }} />
+                  <XAxis
+                    dataKey="label"
+                    interval="preserveStartEnd"
+                    tick={{ fontSize: 11 }}
+                  />
                   <YAxis
                     tick={{ fontSize: 11 }}
                     tickFormatter={(value: number) =>
@@ -176,6 +296,14 @@ export default function DashboardPage() {
                   <th>Hàng hóa</th>
                   <th>Số lượng bán</th>
                 </tr>
+                <tr className="table-summary-row">
+                  <th>Tổng (top {sold.length})</th>
+                  <th>
+                    {formatQuantity(
+                      sold.reduce((sum, item) => sum + item.quantity, 0),
+                    )}
+                  </th>
+                </tr>
               </thead>
               <tbody>
                 {sold.map((item) => (
@@ -191,7 +319,7 @@ export default function DashboardPage() {
                       className="muted"
                       style={{ textAlign: "center" }}
                     >
-                      Chưa có hàng bán hôm nay.
+                      Chưa có hàng bán trong khoảng thời gian này.
                     </td>
                   </tr>
                 )}

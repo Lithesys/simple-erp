@@ -780,6 +780,7 @@ export function PurchaseManagement({
                     key: "purchase_no",
                     label: "Mã đơn nhập",
                     value: (order) => order.purchase_no,
+                    summary: `${visibleOrders.length} phiếu`,
                     render: (order) => <strong>{order.purchase_no}</strong>,
                   },
                   {
@@ -794,6 +795,12 @@ export function PurchaseManagement({
                           key: "total",
                           label: "Số tiền phải trả cho NCC",
                           value: (order: PurchaseOrder) => Number(order.total),
+                          summary: formatVnd(
+                            visibleOrders.reduce(
+                              (sum, order) => sum + Number(order.total || 0),
+                              0,
+                            ),
+                          ),
                           render: (order: PurchaseOrder) =>
                             formatVnd(Number(order.total)),
                         },
@@ -1229,6 +1236,30 @@ export function PurchaseManagement({
                       <>
                         <th>Giá nhập</th>
                         <th>Thành tiền</th>
+                      </>
+                    )}
+                  </tr>
+                  <tr className="table-summary-row">
+                    <th>Tổng</th>
+                    <th>
+                      {formatQuantity(
+                        selectedItems.reduce(
+                          (sum, item) => sum + Number(item.quantity || 0),
+                          0,
+                        ),
+                      )}
+                    </th>
+                    {canViewCost && (
+                      <>
+                        <th></th>
+                        <th>
+                          {formatVnd(
+                            selectedItems.reduce(
+                              (sum, item) => sum + Number(item.line_total || 0),
+                              0,
+                            ),
+                          )}
+                        </th>
                       </>
                     )}
                   </tr>

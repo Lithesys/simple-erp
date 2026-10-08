@@ -199,6 +199,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                     key: "name",
                     label: "Tên khách hàng",
                     value: (row) => row.name,
+                    summary: `Tổng ${total} khách hàng`,
                     render: (row) => row.name,
                   },
                   {
