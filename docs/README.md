@@ -4,7 +4,7 @@
 - [Architecture](./architecture/overview.md): cấu trúc ứng dụng, quyền truy cập và luồng dữ liệu.
 - [Permissions](./permissions.md): danh mục quyền và yêu cầu quyền riêng cho giá vốn, nhập hàng.
 - [Client data cache](./data-caching.md): phạm vi cache query, quy tắc query key và invalidation sau mutation.
-- [Kiểm thử Playwright](./testing.md): tài khoản local cho cả admin và nhân viên, luồng kiểm tra chỉ đọc, cùng cổng xác nhận trước khi push `main`.
+- [Kiểm thử bằng Chrome](./testing.md): tài khoản local cho cả admin và nhân viên, luồng kiểm tra chỉ đọc, cùng cổng xác nhận trước khi push `main`.
 - [Functions](./functions/README.md): mô tả các nhóm function nghiệp vụ và RPC.
 - [UI components](./components/README.md): field, filter, bảng, button, dialog, menu và màn hình dùng chung.
 - [Execution plan 2026-10-07 - 05](./plans/2026-10-07%20-%2005.txt): backlog gần nhất cho POS, nhập hàng và đơn hàng.

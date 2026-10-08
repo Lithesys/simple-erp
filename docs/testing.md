@@ -1,4 +1,4 @@
-# Kiểm thử Playwright với tài khoản local
+# Kiểm thử trình duyệt bằng Chrome
 
 ## Tài khoản và dữ liệu
 
@@ -12,12 +12,14 @@ LOCAL_TEST_PASSWORD=
 
 Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch sử, log, ảnh chụp hoặc commit. Không copy cookie giữa các hồ sơ trình duyệt. Chỉ dùng các tài khoản kiểm thử trên dữ liệu hiện có; không tạo, sửa hoặc xóa dữ liệu.
 
-## Quy trình Playwright
+## Quy trình kiểm thử trình duyệt
 
-1. Chạy `npm run dev` và mở `http://localhost:3000/login` bằng Playwright. Trong Codex, dùng Playwright CLI cho kiểm thử tài khoản local của dự án này.
-2. Đăng nhập lần lượt bằng `LOCAL_TEST_ADMIN_ACCOUNT` và `LOCAL_TEST_EMPLOYEE_ACCOUNT`, dùng `LOCAL_TEST_PASSWORD` cho cả hai. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
-3. Kiểm tra danh sách không còn skeleton tải; khi dữ liệu rỗng, xác nhận trạng thái rỗng được hiển thị thay cho skeleton.
-4. Kiểm tra các luồng chỉ đọc dưới đây. Quyền của tài khoản quyết định trang nào phải truy cập được.
+1. Chạy `npm run dev` và mở `http://localhost:3000/login` trong browser `@Chrome` được kết nối với ứng dụng ChatGPT desktop. Dùng Chrome profile do người dùng chọn cho bài kiểm thử.
+2. Nếu `@Chrome` chưa xuất hiện trong menu `@`, bật Chrome trong Settings > Computer Use và dùng profile đã cài ChatGPT extension. Xem [hướng dẫn thiết lập Chrome](https://learn.chatgpt.com/docs/chrome-extension). Không sao chép cookie, session hoặc credentials giữa các profile.
+3. Chỉ dùng Browser Use CLI khi người dùng yêu cầu rõ hoặc `@Chrome` không khả dụng. Không dùng Playwright làm mặc định cho browser test của repo này.
+4. Đăng nhập lần lượt bằng `LOCAL_TEST_ADMIN_ACCOUNT` và `LOCAL_TEST_EMPLOYEE_ACCOUNT`, dùng `LOCAL_TEST_PASSWORD` cho cả hai. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
+5. Kiểm tra danh sách không còn skeleton tải; khi dữ liệu rỗng, xác nhận trạng thái rỗng được hiển thị thay cho skeleton.
+6. Kiểm tra các luồng chỉ đọc dưới đây. Quyền của tài khoản quyết định trang nào phải truy cập được.
 
 ### Admin
 
@@ -41,6 +43,6 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 ## Cổng kiểm tra và push `main`
 
-Với mỗi thay đổi ứng dụng, chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` và kiểm thử Playwright bằng cả hai tài khoản. Nếu bất kỳ kiểm tra nào lỗi, tìm nguyên nhân, sửa rồi chạy lại các kiểm tra bị ảnh hưởng và toàn bộ cổng trước khi phát hành. Không push khi còn lỗi chưa giải quyết hoặc chưa chạy được.
+Với mỗi thay đổi ứng dụng, chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` và kiểm thử hai tài khoản trong `@Chrome` (hoặc Browser Use CLI khi được yêu cầu hay `@Chrome` không khả dụng). Nếu bất kỳ kiểm tra nào lỗi, tìm nguyên nhân, sửa rồi chạy lại các kiểm tra bị ảnh hưởng và toàn bộ cổng trước khi phát hành. Không push khi còn lỗi chưa giải quyết hoặc chưa chạy được.
 
 Khi tất cả kiểm tra đều đạt, xác nhận diff chỉ gồm thay đổi dự định, không có credential trong staged files, nhánh là `main`, rồi commit và push lên `origin/main`. Sau push, xác nhận `HEAD` bằng `origin/main` và báo rõ các thay đổi local nào vẫn chưa được commit.

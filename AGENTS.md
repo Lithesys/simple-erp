@@ -16,9 +16,9 @@ Follow the formatter and linter selected for the project, and commit their confi
 
 Vitest is used for unit tests (`npm test`). Add focused unit tests with new behavior and bug fixes, and document how to run them.
 
-For local account browser checks, use Playwright against the local app with `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT`, and the shared `LOCAL_TEST_PASSWORD` from `.env.local`. Keep the flow read-only and follow `docs/testing.md`; never print or commit credentials. Check both roles and their route permissions.
+For local account browser checks, use the connected `@Chrome` browser in the ChatGPT desktop app by default and use the Chrome profile selected by the user. If `@Chrome` is missing from the `@` menu, enable it under Settings > Computer Use and use the profile where the ChatGPT extension is installed. Do not copy cookies, sessions, or credentials between profiles. Use Browser Use CLI only when the user explicitly asks for it or `@Chrome` is unavailable. Follow `docs/testing.md` for the two-role, read-only checks using `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT`, and the shared `LOCAL_TEST_PASSWORD` from `.env.local`; never print or commit credentials.
 
-For application changes, run lint, typecheck, unit tests, build, and the two-role Playwright checks. If a check fails, fix the cause and repeat the affected checks and the full validation gate before delivery. When checks pass, push the intended commit to `origin/main`, then verify `HEAD == origin/main`; preserve unrelated local notes and report any that remain uncommitted.
+For application changes, run lint, typecheck, unit tests, build, and the two-role `@Chrome` checks (or the documented Browser Use CLI fallback). If a check fails, fix the cause and repeat the affected checks and the full validation gate before delivery. When checks pass, push the intended commit to `origin/main`, then verify `HEAD == origin/main`; preserve unrelated local notes and report any that remain uncommitted.
 
 ## Commit & Pull Request Guidelines
 
