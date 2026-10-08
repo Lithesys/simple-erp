@@ -17,6 +17,7 @@ import {
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
+import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { productCost } from "@/lib/products";
 import type { PriceList, Product } from "@/lib/types";
 import { AppSelect } from "@/components/app-select";
@@ -1605,7 +1606,7 @@ export function ProductManagement({
                     }}
                     render={({ field }) => (
                       <NumberInputField
-                        step={0.001}
+                        step={DECIMAL_INPUT_STEP}
                         value={field.value}
                         onChange={field.onChange}
                       />

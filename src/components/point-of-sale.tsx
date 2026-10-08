@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
+import { DECIMAL_SCALE } from "@/lib/constants";
 import { calculateTotals } from "@/lib/pricing";
 import { CustomerPicker } from "@/components/customer-picker";
 import { SearchInputField } from "@/components/search-input-field";
@@ -285,7 +286,9 @@ export function PointOfSale() {
             line.product.id === product.id
               ? {
                   ...line,
-                  quantity: Math.round((line.quantity + 1) * 1000) / 1000,
+                  quantity:
+                    Math.round((line.quantity + 1) * DECIMAL_SCALE) /
+                    DECIMAL_SCALE,
                 }
               : line,
           )
@@ -297,7 +300,7 @@ export function PointOfSale() {
   }
   function setQuantity(id: string, quantity: number) {
     const next = Number.isFinite(quantity)
-      ? Math.max(0, Math.round(quantity * 1000) / 1000)
+      ? Math.max(0, Math.round(quantity * DECIMAL_SCALE) / DECIMAL_SCALE)
       : 0;
     updateCart((current) =>
       current.map((line) =>

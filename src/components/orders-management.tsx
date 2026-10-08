@@ -18,6 +18,7 @@ import {
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
+import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { AppSelect } from "@/components/app-select";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateRangeInput } from "@/components/date-range-input";
@@ -1243,7 +1244,7 @@ export function OrdersManagement({
                           render={({ field }) => (
                             <NumberInputField
                               min={0}
-                              step={0.001}
+                              step={DECIMAL_INPUT_STEP}
                               value={field.value}
                               onChange={(value) =>
                                 field.onChange(Number(value))

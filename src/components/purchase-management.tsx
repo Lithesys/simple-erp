@@ -18,6 +18,7 @@ import {
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
+import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { SearchInputField } from "@/components/search-input-field";
 import { AppSelect } from "@/components/app-select";
@@ -1147,8 +1148,8 @@ export function PurchaseManagement({
                     <div className="purchase-quantity">
                       <NumberInputField
                         ariaLabel={`Số lượng ${name}`}
-                        min={0.001}
-                        step={0.001}
+                        min={DECIMAL_INPUT_STEP}
+                        step={DECIMAL_INPUT_STEP}
                         value={line.quantity}
                         onChange={(quantity) =>
                           editingOrderId

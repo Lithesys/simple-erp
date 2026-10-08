@@ -1,3 +1,5 @@
+import { MAX_DECIMAL_PLACES } from "@/lib/constants";
+
 export function formatVnd(value: number) {
   return (
     new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
@@ -7,9 +9,9 @@ export function formatVnd(value: number) {
 }
 
 export function formatQuantity(value: number) {
-  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(
-    value,
-  );
+  return new Intl.NumberFormat("vi-VN", {
+    maximumFractionDigits: MAX_DECIMAL_PLACES,
+  }).format(value);
 }
 
 export function todayLocal() {

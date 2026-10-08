@@ -7,6 +7,7 @@ import { useDrag, useDrop } from "react-dnd";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatQuantity, formatVnd } from "@/lib/format";
+import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import type { CartLine } from "@/lib/types";
 
 export function PosCartLine({
@@ -117,7 +118,7 @@ export function PosCartLine({
           <NumberInputField
             className="field"
             ariaLabel={"Số lượng " + line.product.name}
-            step={0.001}
+            step={DECIMAL_INPUT_STEP}
             min={0}
             value={line.quantity}
             onChange={(value) => onQuantity(line.product.id, Number(value))}
