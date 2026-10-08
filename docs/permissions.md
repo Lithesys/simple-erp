@@ -4,28 +4,28 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 
 ## Danh mục quyền
 
-| Nhóm | Mã quyền | Cho phép |
-| --- | --- | --- |
-| Hàng hóa | `products.read` | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá. |
-| Hàng hóa | `products.create` | Tạo hàng hóa. |
-| Hàng hóa | `products.update` | Sửa tên, đơn vị, tồn kho và giá hàng hóa. |
-| Hàng hóa | `products.archive` | Ngừng kinh doanh hàng hóa. |
-| Hàng hóa | `products.cost.read` | Xem giá vốn và các trường giá nhập đã được cấp quyền. |
-| Bán hàng | `sales.create` | Tạo và thanh toán đơn hàng. |
-| Đơn hàng | `orders.read_own` | Xem đơn hàng do tài khoản tạo. |
-| Đơn hàng | `orders.read_all` | Xem toàn bộ đơn hàng. |
-| Đơn hàng | `orders.edit` | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng. |
-| Đơn hàng | `orders.delete` | Xóa đơn hàng theo quy tắc hoàn tồn kho. |
-| Nhập hàng | `purchases.read` | Xem danh sách và chi tiết đơn nhập. |
-| Nhập hàng | `purchases.create` | Tạo đơn nhập chờ duyệt. |
-| Nhập hàng | `purchases.update` | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá. |
-| Nhập hàng | `purchases.delete` | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho. |
-| Nhập hàng | `purchases.approve` | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`. |
-| Khách hàng | `customers.read` | Tìm và xem khách hàng. |
-| Khách hàng | `customers.manage` | Thêm, sửa và xóa khách hàng. |
-| Bảng giá | `price_lists.manage` | Quản lý bảng giá. |
-| Tài khoản | `accounts.manage` | Quản lý tài khoản và vai trò gắn với tài khoản. |
-| Vai trò | `roles.manage` | Tạo, sửa và xóa vai trò. |
+| Nhóm       | Mã quyền             | Cho phép                                                                              |
+| ---------- | -------------------- | ------------------------------------------------------------------------------------- |
+| Hàng hóa   | `products.read`      | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá.                        |
+| Hàng hóa   | `products.create`    | Tạo hàng hóa.                                                                         |
+| Hàng hóa   | `products.update`    | Sửa tên, đơn vị, tồn kho và giá hàng hóa.                                             |
+| Hàng hóa   | `products.archive`   | Ngừng kinh doanh hàng hóa.                                                            |
+| Hàng hóa   | `products.cost.read` | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                 |
+| Bán hàng   | `sales.create`       | Tạo và thanh toán đơn hàng.                                                           |
+| Đơn hàng   | `orders.read_own`    | Xem đơn hàng do tài khoản tạo.                                                        |
+| Đơn hàng   | `orders.read_all`    | Xem toàn bộ đơn hàng.                                                                 |
+| Đơn hàng   | `orders.edit`        | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng.                             |
+| Đơn hàng   | `orders.delete`      | Xóa đơn hàng theo quy tắc hoàn tồn kho.                                               |
+| Nhập hàng  | `purchases.read`     | Xem danh sách và chi tiết đơn nhập.                                                   |
+| Nhập hàng  | `purchases.create`   | Tạo đơn nhập chờ duyệt.                                                               |
+| Nhập hàng  | `purchases.update`   | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.    |
+| Nhập hàng  | `purchases.delete`   | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho.                                     |
+| Nhập hàng  | `purchases.approve`  | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`. |
+| Khách hàng | `customers.read`     | Tìm và xem khách hàng.                                                                |
+| Khách hàng | `customers.manage`   | Thêm, sửa và xóa khách hàng.                                                          |
+| Bảng giá   | `price_lists.manage` | Quản lý bảng giá.                                                                     |
+| Tài khoản  | `accounts.manage`    | Quản lý tài khoản và vai trò gắn với tài khoản.                                       |
+| Vai trò    | `roles.manage`       | Tạo, sửa và xóa vai trò.                                                              |
 
 ## Quyền xem giá vốn khi nhập hàng
 

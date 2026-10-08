@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState } from "react";
 
 export function usePreference<T>(key: string, initial: T) {
   const [value, setValue] = useState(initial);
@@ -11,11 +11,14 @@ export function usePreference<T>(key: string, initial: T) {
       // Restore a preference after hydration so server and client markup match.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (saved !== null) setValue(JSON.parse(saved) as T);
-    } catch { /* Invalid preferences fall back to the default. */ }
+    } catch {
+      /* Invalid preferences fall back to the default. */
+    }
     setReady(true);
   }, [key]);
   useEffect(() => {
-    if (ready) localStorage.setItem(`erp-preference:${key}`, JSON.stringify(value));
+    if (ready)
+      localStorage.setItem(`erp-preference:${key}`, JSON.stringify(value));
   }, [key, ready, value]);
   return [value, setValue] as const;
 }

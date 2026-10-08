@@ -1,39 +1,75 @@
-'use client';
+"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
-import { createClient } from '@/lib/supabase/client';
-import { formatQuantity, formatVnd } from '@/lib/format';
-import { calculateTotals } from '@/lib/pricing';
-import { CustomerPicker } from '@/components/customer-picker';
-import { SearchInputField } from '@/components/search-input-field';
-import { NumberInputField } from '@/components/number-input-field';
-import { PosCartLine } from '@/components/pos-cart-line';
-import { formatDateTime } from '@/lib/date';
-import { AppSelect } from '@/components/app-select';
-import { normalizeSearchText } from '@/lib/search';
-import { useDebounce } from '@/lib/debounce';
-import { useQueryClient } from '@tanstack/react-query';
-import { fetchCachedQuery } from '@/lib/query-cache';
-import type { CartLine, PriceList, Product } from '@/lib/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import { createClient } from "@/lib/supabase/client";
+import { formatQuantity, formatVnd } from "@/lib/format";
+import { calculateTotals } from "@/lib/pricing";
+import { CustomerPicker } from "@/components/customer-picker";
+import { SearchInputField } from "@/components/search-input-field";
+import { NumberInputField } from "@/components/number-input-field";
+import { PosCartLine } from "@/components/pos-cart-line";
+import { formatDateTime } from "@/lib/date";
+import { AppSelect } from "@/components/app-select";
+import { normalizeSearchText } from "@/lib/search";
+import { useDebounce } from "@/lib/debounce";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchCachedQuery } from "@/lib/query-cache";
+import type { CartLine, PriceList, Product } from "@/lib/types";
+import { Controller, useForm } from "react-hook-form";
 
-type Receipt = { order_no: string; customer_name: string; customer_phone: string; customer_address: string; price_list_name: string; subtotal: number; discount: number; total: number; created_at: string; items: CartLine[] };
+type Receipt = {
+  order_no: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_address: string;
+  price_list_name: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  created_at: string;
+  items: CartLine[];
+};
+type SaleFormValues = {
+  listId: string;
+  customer: string;
+  customerPhone: string;
+  customerAddress: string;
+  discount: number;
+  cart: CartLine[];
+};
 
 export function PointOfSale() {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<Product[]>([]);
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
-  const [listId, setListId] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const debouncedQuery = useDebounce(query);
-  const [cart, setCart] = useState<CartLine[]>([]);
-  const [customer, setCustomer] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerAddress, setCustomerAddress] = useState('');
-  const [discount, setDiscount] = useState(0);
+  const saleForm = useForm<SaleFormValues>({
+    defaultValues: {
+      listId: "",
+      customer: "",
+      customerPhone: "",
+      customerAddress: "",
+      discount: 0,
+      cart: [],
+    },
+  });
+  const {
+    getValues: getSaleValue,
+    setValue: setSaleValue,
+    handleSubmit: handleSaleSubmit,
+    control: saleFormControl,
+  } = saleForm;
+  const listId = saleForm.watch("listId");
+  const cart = saleForm.watch("cart");
+  const customer = saleForm.watch("customer");
+  const customerPhone = saleForm.watch("customerPhone");
+  const customerAddress = saleForm.watch("customerAddress");
+  const discount = saleForm.watch("discount");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const productSearchRef = useRef<HTMLInputElement>(null);
@@ -42,196 +78,697 @@ export function PointOfSale() {
 
   const load = useCallback(async () => {
     try {
-    const loadAllProducts = async () => {
-      const all: Product[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase.from('products')
-          .select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)')
-          .eq('is_active', true).order('name').range(offset, offset + 499);
-        if (error) throw error;
-        const batch = (data ?? []) as unknown as Product[];
-        all.push(...batch);
-        if (batch.length < 500) return all;
-      }
-    };
-    const [nextProducts, nextLists] = await Promise.all([
-      fetchCachedQuery(queryClient, supabase, ['pos-products'], loadAllProducts),
-      fetchCachedQuery(queryClient, supabase, ['active-price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'); if (result.error) throw result.error; return result.data; }),
-    ]);
-    const nextListsTyped = (nextLists ?? []) as PriceList[];
-    setProducts(nextProducts); setPriceLists(nextListsTyped);
-    setListId((current) => current || nextListsTyped.find((item) => item.is_default)?.id || nextListsTyped[0]?.id || '');
-    return nextProducts;
+      const loadAllProducts = async () => {
+        const all: Product[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await supabase
+            .from("products")
+            .select(
+              "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)",
+            )
+            .eq("is_active", true)
+            .order("name")
+            .range(offset, offset + 499);
+          if (error) throw error;
+          const batch = (data ?? []) as unknown as Product[];
+          all.push(...batch);
+          if (batch.length < 500) return all;
+        }
+      };
+      const [nextProducts, nextLists] = await Promise.all([
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["pos-products"],
+          loadAllProducts,
+        ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["active-price-lists"],
+          async () => {
+            const result = await supabase
+              .from("price_lists")
+              .select("id,name,is_default,is_active")
+              .eq("is_active", true)
+              .order("name");
+            if (result.error) throw result.error;
+            return result.data;
+          },
+        ),
+      ]);
+      const nextListsTyped = (nextLists ?? []) as PriceList[];
+      setProducts(nextProducts);
+      setPriceLists(nextListsTyped);
+      if (!getSaleValue("listId"))
+        setSaleValue(
+          "listId",
+          nextListsTyped.find((item) => item.is_default)?.id ||
+            nextListsTyped[0]?.id ||
+            "",
+        );
+      return nextProducts;
     } catch {
-      setNotice('Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.');
+      setNotice(
+        "Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.",
+      );
       return null;
     }
-  }, [queryClient, supabase]);
+  }, [getSaleValue, queryClient, setSaleValue, supabase]);
 
-  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
   const filtered = useMemo(() => {
     const normalized = normalizeSearchText(debouncedQuery);
     if (!normalized) return [];
-    return products.filter((item) => normalizeSearchText(item.name).includes(normalized) || normalizeSearchText(item.sku).includes(normalized)).slice(0, 8);
+    return products
+      .filter(
+        (item) =>
+          normalizeSearchText(item.name).includes(normalized) ||
+          normalizeSearchText(item.sku).includes(normalized),
+      )
+      .slice(0, 8);
   }, [products, debouncedQuery]);
-  const rawSubtotal = cart.reduce((sum, item) => sum + Math.round(item.price * item.quantity), 0);
-  const validDiscount = Math.max(0, Math.min(rawSubtotal, Math.round(Number(discount) || 0)));
+  const rawSubtotal = cart.reduce(
+    (sum, item) => sum + Math.round(item.price * item.quantity),
+    0,
+  );
+  const validDiscount = Math.max(
+    0,
+    Math.min(rawSubtotal, Math.round(Number(discount) || 0)),
+  );
   const { subtotal, total } = calculateTotals(cart, validDiscount);
   const totalQuantity = cart.reduce((sum, line) => sum + line.quantity, 0);
 
+  const updateCart = useCallback(
+    (updater: (current: CartLine[]) => CartLine[]) => {
+      setSaleValue("cart", updater(getSaleValue("cart")), {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    },
+    [getSaleValue, setSaleValue],
+  );
+
   function addProduct(product: Product) {
-    const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
-    if (price === undefined) { setNotice('"' + product.name + '" chưa được thiết lập giá trong bảng giá đã chọn.'); return; }
-    setCart((current) => {
+    const price = product.product_prices?.find(
+      (item) => item.price_list_id === listId,
+    )?.price;
+    if (price === undefined) {
+      setNotice(
+        '"' +
+          product.name +
+          '" chưa được thiết lập giá trong bảng giá đã chọn.',
+      );
+      return;
+    }
+    updateCart((current) => {
       const present = current.find((line) => line.product.id === product.id);
-      return present ? current.map((line) => line.product.id === product.id ? { ...line, quantity: Math.round((line.quantity + 1) * 1000) / 1000 } : line)
+      return present
+        ? current.map((line) =>
+            line.product.id === product.id
+              ? {
+                  ...line,
+                  quantity: Math.round((line.quantity + 1) * 1000) / 1000,
+                }
+              : line,
+          )
         : [{ product, quantity: 1, price }, ...current];
     });
-    setQuery(''); setNotice(''); setRetryKey(null);
+    setQuery("");
+    setNotice("");
+    setRetryKey(null);
   }
   function setQuantity(id: string, quantity: number) {
     const next = Math.round(quantity * 1000) / 1000;
-    setCart((current) => next <= 0 ? current.filter((line) => line.product.id !== id) : current.map((line) => line.product.id === id ? { ...line, quantity: next } : line));
+    updateCart((current) =>
+      next <= 0
+        ? current.filter((line) => line.product.id !== id)
+        : current.map((line) =>
+            line.product.id === id ? { ...line, quantity: next } : line,
+          ),
+    );
     setRetryKey(null);
   }
-  const moveCartItem = useCallback((sourceId: string, targetId: string, edge: 'before' | 'after') => {
-    setCart((current) => {
-      const next = [...current];
-      const from = next.findIndex((line) => line.product.id === sourceId);
-      if (from < 0) return current;
-      const [moved] = next.splice(from, 1);
-      const target = next.findIndex((line) => line.product.id === targetId);
-      if (target < 0) return current;
-      next.splice(target + (edge === 'after' ? 1 : 0), 0, moved);
-      return next;
-    });
-  }, []);
+  const moveCartItem = useCallback(
+    (sourceId: string, targetId: string, edge: "before" | "after") => {
+      updateCart((current) => {
+        const next = [...current];
+        const from = next.findIndex((line) => line.product.id === sourceId);
+        if (from < 0) return current;
+        const [moved] = next.splice(from, 1);
+        const target = next.findIndex((line) => line.product.id === targetId);
+        if (target < 0) return current;
+        next.splice(target + (edge === "after" ? 1 : 0), 0, moved);
+        return next;
+      });
+    },
+    [updateCart],
+  );
   function changeList(id: string) {
-    setListId(id);
-    setCart((current) => current.map((line) => ({ ...line, price: line.product.product_prices?.find((item) => item.price_list_id === id)?.price ?? 0 })));
+    setSaleValue("listId", id, { shouldDirty: true });
+    updateCart((current) =>
+      current.map((line) => ({
+        ...line,
+        price:
+          line.product.product_prices?.find((item) => item.price_list_id === id)
+            ?.price ?? 0,
+      })),
+    );
     setRetryKey(null);
   }
-  const draft: Receipt = { order_no: 'TẠM TÍNH', customer_name: customer.trim() || 'Khách lẻ', customer_phone: customerPhone.trim(), customer_address: customerAddress.trim(), price_list_name: priceLists.find((item) => item.id === listId)?.name || '', subtotal, discount: validDiscount, total, created_at: formatDateTime(new Date()), items: cart };
+  const draft: Receipt = {
+    order_no: "TẠM TÍNH",
+    customer_name: customer.trim() || "Khách lẻ",
+    customer_phone: customerPhone.trim(),
+    customer_address: customerAddress.trim(),
+    price_list_name: priceLists.find((item) => item.id === listId)?.name || "",
+    subtotal,
+    discount: validDiscount,
+    total,
+    created_at: formatDateTime(new Date()),
+    items: cart,
+  };
 
-  async function pay() {
-    if (cart.length === 0 || busy) return;
-    if (Number(discount) < 0 || Number(discount) > subtotal) { setNotice('Giảm giá phải từ 0 đến tổng tiền hàng.'); return; }
-    if (cart.some((line) => !Number.isFinite(line.quantity) || line.quantity <= 0 || line.quantity > 100000000)) { setNotice('Số lượng không hợp lệ.'); return; }
-    setBusy(true); setNotice('');
-    const attemptKey = retryKey || crypto.randomUUID(); setRetryKey(attemptKey);
-    const expected: Receipt = { ...draft, order_no: '', created_at: formatDateTime(new Date()) };
-    const { data, error } = await supabase.rpc('checkout_order', {
-      p_idempotency_key: attemptKey, p_price_list_id: listId, p_customer_name: customer,
-      p_discount: validDiscount, p_customer_phone: customerPhone, p_customer_address: customerAddress,
-      p_lines: cart.map((line) => ({ product_id: line.product.id, quantity: line.quantity, expected_price: line.price })),
+  async function pay(values: SaleFormValues) {
+    if (values.cart.length === 0 || busy) return;
+    const valuesSubtotal = values.cart.reduce(
+      (sum, item) => sum + Math.round(item.price * item.quantity),
+      0,
+    );
+    const valuesDiscount = Math.max(
+      0,
+      Math.min(valuesSubtotal, Math.round(Number(values.discount) || 0)),
+    );
+    const valuesTotals = calculateTotals(values.cart, valuesDiscount);
+    if (
+      Number(values.discount) < 0 ||
+      Number(values.discount) > valuesTotals.subtotal
+    ) {
+      setNotice("Giảm giá phải từ 0 đến tổng tiền hàng.");
+      return;
+    }
+    if (
+      values.cart.some(
+        (line) =>
+          !Number.isFinite(line.quantity) ||
+          line.quantity <= 0 ||
+          line.quantity > 100000000,
+      )
+    ) {
+      setNotice("Số lượng không hợp lệ.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    const attemptKey = retryKey || crypto.randomUUID();
+    setRetryKey(attemptKey);
+    const expected: Receipt = {
+      order_no: "",
+      customer_name: values.customer.trim() || "Khách lẻ",
+      customer_phone: values.customerPhone.trim(),
+      customer_address: values.customerAddress.trim(),
+      price_list_name:
+        priceLists.find((item) => item.id === values.listId)?.name || "",
+      subtotal: valuesTotals.subtotal,
+      discount: valuesDiscount,
+      total: valuesTotals.total,
+      created_at: formatDateTime(new Date()),
+      items: values.cart,
+    };
+    const { data, error } = await supabase.rpc("checkout_order", {
+      p_idempotency_key: attemptKey,
+      p_price_list_id: values.listId,
+      p_customer_name: values.customer,
+      p_discount: valuesDiscount,
+      p_customer_phone: values.customerPhone,
+      p_customer_address: values.customerAddress,
+      p_lines: values.cart.map((line) => ({
+        product_id: line.product.id,
+        quantity: line.quantity,
+        expected_price: line.price,
+      })),
     });
     setBusy(false);
     if (error) {
       const stale = /giá.*thay đổi/i.test(error.message);
-      setNotice(stale ? error.message + '. Giá đã được tải mới; vui lòng kiểm tra lại rồi thanh toán.' : error.message.replace(/^Error: /, ''));
+      setNotice(
+        stale
+          ? error.message +
+              ". Giá đã được tải mới; vui lòng kiểm tra lại rồi thanh toán."
+          : error.message.replace(/^Error: /, ""),
+      );
       if (stale) {
         setRetryKey(null);
-        await queryClient.invalidateQueries({ queryKey: ['pos-products'] });
+        await queryClient.invalidateQueries({ queryKey: ["pos-products"] });
         const fresh = await load();
-        if (fresh) setCart((current) => current.map((line) => { const product = fresh.find((item) => item.id === line.product.id); return product ? { ...line, product, price: product.product_prices?.find((item) => item.price_list_id === listId)?.price ?? 0 } : line; }));
+        if (fresh)
+          updateCart((current) =>
+            current.map((line) => {
+              const product = fresh.find((item) => item.id === line.product.id);
+              return product
+                ? {
+                    ...line,
+                    product,
+                    price:
+                      product.product_prices?.find(
+                        (item) => item.price_list_id === values.listId,
+                      )?.price ?? 0,
+                  }
+                : line;
+            }),
+          );
       }
       return;
     }
     const result = data as { order_no: string; total: number };
-    setReceipt({ ...expected, order_no: result.order_no, total: Number(result.total) });
-    setCart([]); setCustomer(''); setCustomerPhone(''); setCustomerAddress(''); setDiscount(0); setRetryKey(null);
-    toast.success('Thanh toán thành công · ' + result.order_no);
+    setReceipt({
+      ...expected,
+      order_no: result.order_no,
+      total: Number(result.total),
+    });
+    saleForm.reset({
+      listId: values.listId,
+      customer: "",
+      customerPhone: "",
+      customerAddress: "",
+      discount: 0,
+      cart: [],
+    });
+    setRetryKey(null);
+    toast.success("Thanh toán thành công · " + result.order_no);
     window.setTimeout(() => window.print(), 300);
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['pos-products'] }),
-      queryClient.invalidateQueries({ queryKey: ['purchase-products'] }),
-      queryClient.invalidateQueries({ queryKey: ['products'] }),
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      queryClient.invalidateQueries({ queryKey: ['orders'] }),
-      queryClient.invalidateQueries({ queryKey: ['orders-summary'] }),
-      queryClient.invalidateQueries({ queryKey: ['product-inventory-history'] }),
-      queryClient.invalidateQueries({ queryKey: ['product-sales-summary'] }),
+      queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
+      queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),
+      queryClient.invalidateQueries({ queryKey: ["products"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      queryClient.invalidateQueries({ queryKey: ["orders"] }),
+      queryClient.invalidateQueries({ queryKey: ["orders-summary"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["product-inventory-history"],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["product-sales-summary"] }),
     ]);
     await load();
   }
 
-  const payRef = useRef(pay);
+  const submitPayment = handleSaleSubmit(pay);
+  const payRef = useRef(submitPayment);
   useEffect(() => {
-    payRef.current = pay;
-  }, [pay]);
+    payRef.current = submitPayment;
+  }, [submitPayment]);
   useEffect(() => {
     function onShortcut(event: KeyboardEvent) {
-      if (event.key === 'F3') {
+      if (event.key === "F3") {
         event.preventDefault();
         productSearchRef.current?.focus();
-      } else if (event.key === 'F4') {
+      } else if (event.key === "F4") {
         event.preventDefault();
         customerInputRef.current?.focus();
-      } else if (event.key === 'F9') {
+      } else if (event.key === "F9") {
         event.preventDefault();
         void payRef.current();
       }
     }
-    window.addEventListener('keydown', onShortcut, true);
-    return () => window.removeEventListener('keydown', onShortcut, true);
+    window.addEventListener("keydown", onShortcut, true);
+    return () => window.removeEventListener("keydown", onShortcut, true);
   }, []);
 
-  return <>
-    <div className="pos-screen no-print">
-      <section className="pos-left">
-        <SearchInputField className="pos-search-field" ref={productSearchRef} autoFocus aria-keyshortcuts="F3" placeholder="Nhập tên hoặc mã hàng hóa · F3" value={query} onChange={(value) => { setQuery(value); setActiveProductIndex(0); }} onClear={() => { setQuery(''); setActiveProductIndex(0); }} onKeyDown={(e) => {
-            if (e.key === 'ArrowDown' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index + 1) % filtered.length); }
-            if (e.key === 'ArrowUp' && filtered.length) { e.preventDefault(); setActiveProductIndex((index) => (index - 1 + filtered.length) % filtered.length); }
-            if (e.key === 'Enter' && debouncedQuery === query && filtered[activeProductIndex]) { e.preventDefault(); addProduct(filtered[activeProductIndex]); }
-            if (e.key === 'Escape') setQuery('');
-          }} />
-        {query && <div className="pos-search-results" role="listbox" aria-label="Hàng hóa phù hợp">
-          {filtered.length === 0 ? <div className="muted" style={{ padding: 12, fontSize: 13 }}>Không tìm thấy hàng phù hợp.</div> : filtered.map((product, index) => {
-            const price = product.product_prices?.find((item) => item.price_list_id === listId)?.price;
-            return <button key={product.id} type="button" role="option" className={'btn btn-quiet' + (index === activeProductIndex ? ' search-option-active' : '')} aria-selected={index === activeProductIndex} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 58, textAlign: 'left' }} onMouseEnter={() => setActiveProductIndex(index)} onClick={() => addProduct(product)}>
-              <span style={{ minWidth: 0 }}><b>{product.name}</b><span className="muted" style={{ marginLeft: 9 }}>{product.sku}</span><small className="muted" style={{ display: 'block', marginTop: 4 }}>Tồn: {formatQuantity(product.stock)} {product.unit}</small></span><span>{price === undefined ? 'Chưa có giá' : formatVnd(price)}</span>
-            </button>;
-          })}
-        </div>}
-        <div className="pos-lines">
-          {cart.length === 0 ? <div className="muted" style={{ textAlign: 'center', paddingTop: 72 }}>Tìm hàng hóa để bắt đầu đơn hàng</div> : cart.map((line, index) => <PosCartLine key={line.product.id} line={line} index={index} onMove={moveCartItem} onQuantity={setQuantity} />)}
-        </div>
-        <div className="card pos-bottom"><span>Đơn hàng bán lẻ</span><span style={{ marginLeft: 'auto' }}>{cart.length} dòng · {formatQuantity(totalQuantity)} sản phẩm</span></div>
-      </section>
-      <aside className="pos-panel">
-        <div className="pos-panel-top"><span className="muted" style={{ fontSize: 12 }}>HÓA ĐƠN MỚI</span><span className="badge">{cart.length} dòng</span></div>
-        <CustomerPicker compact inputRef={customerInputRef} value={{ name: customer, phone: customerPhone, address: customerAddress }} disabled={busy} onChange={(value) => { setCustomer(value.name); setCustomerPhone(value.phone); setCustomerAddress(value.address); setRetryKey(null); }} />
-        <div className="form-label"><label htmlFor="pos-price-list">Bảng giá</label><AppSelect id="pos-price-list" ariaLabel="Bảng giá" value={listId} isDisabled={!priceLists.length} options={priceLists.map((item) => ({ value: item.id, label: item.name }))} onChange={changeList} /></div>
-        {!listId && <div className="alert" style={{ marginTop: 10 }}>Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản lý.</div>}
-        <div className="pos-summary">
-          <div className="summary-row"><span>Tổng tiền hàng</span><b>{formatVnd(subtotal)}</b></div>
-          <div className="summary-row"><label htmlFor="discount">Giảm giá</label><NumberInputField id="discount" className="pos-discount-input" min={0} step={1000} value={discount} onChange={(value) => { setDiscount(Number(value)); setRetryKey(null); }} /></div>
-          <div className="summary-row summary-payable"><span>Khách cần trả</span><strong className="summary-total">{formatVnd(total)}</strong></div>
-        </div>
-        {cart.some((line) => line.quantity > line.product.stock) && <div className="notice" style={{ marginTop: 13 }}>Có sản phẩm vượt tồn kho. Đơn vẫn có thể thanh toán và tồn sẽ âm.</div>}
-        {notice && <div className="alert" style={{ marginTop: 13 }}>{notice}</div>}
-        <div className="pos-actions">
-          <button className="btn-pay" aria-keyshortcuts="F9" title="Thanh toán và tự in hóa đơn · F9" disabled={!cart.length || busy || !listId} onClick={pay}>{busy ? 'ĐANG LƯU…' : 'THANH TOÁN'}</button>
-        </div>
-      </aside>
-    </div>
+  return (
+    <>
+      <div className="pos-screen no-print">
+        <section className="pos-left">
+          <SearchInputField
+            className="pos-search-field"
+            ref={productSearchRef}
+            autoFocus
+            aria-keyshortcuts="F3"
+            placeholder="Nhập tên hoặc mã hàng hóa · F3"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setActiveProductIndex(0);
+            }}
+            onClear={() => {
+              setQuery("");
+              setActiveProductIndex(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && filtered.length) {
+                e.preventDefault();
+                setActiveProductIndex((index) => (index + 1) % filtered.length);
+              }
+              if (e.key === "ArrowUp" && filtered.length) {
+                e.preventDefault();
+                setActiveProductIndex(
+                  (index) => (index - 1 + filtered.length) % filtered.length,
+                );
+              }
+              if (
+                e.key === "Enter" &&
+                debouncedQuery === query &&
+                filtered[activeProductIndex]
+              ) {
+                e.preventDefault();
+                addProduct(filtered[activeProductIndex]);
+              }
+              if (e.key === "Escape") setQuery("");
+            }}
+          />
+          {query && (
+            <div
+              className="pos-search-results"
+              role="listbox"
+              aria-label="Hàng hóa phù hợp"
+            >
+              {filtered.length === 0 ? (
+                <div className="muted" style={{ padding: 12, fontSize: 13 }}>
+                  Không tìm thấy hàng phù hợp.
+                </div>
+              ) : (
+                filtered.map((product, index) => {
+                  const price = product.product_prices?.find(
+                    (item) => item.price_list_id === listId,
+                  )?.price;
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      role="option"
+                      className={
+                        "btn btn-quiet" +
+                        (index === activeProductIndex
+                          ? " search-option-active"
+                          : "")
+                      }
+                      aria-selected={index === activeProductIndex}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        minHeight: 58,
+                        textAlign: "left",
+                      }}
+                      onMouseEnter={() => setActiveProductIndex(index)}
+                      onClick={() => addProduct(product)}
+                    >
+                      <span style={{ minWidth: 0 }}>
+                        <b>{product.name}</b>
+                        <span className="muted" style={{ marginLeft: 9 }}>
+                          {product.sku}
+                        </span>
+                        <small
+                          className="muted"
+                          style={{ display: "block", marginTop: 4 }}
+                        >
+                          Tồn: {formatQuantity(product.stock)} {product.unit}
+                        </small>
+                      </span>
+                      <span>
+                        {price === undefined ? "Chưa có giá" : formatVnd(price)}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+          <div className="pos-lines">
+            {cart.length === 0 ? (
+              <div
+                className="muted"
+                style={{ textAlign: "center", paddingTop: 72 }}
+              >
+                Tìm hàng hóa để bắt đầu đơn hàng
+              </div>
+            ) : (
+              cart.map((line, index) => (
+                <PosCartLine
+                  key={line.product.id}
+                  line={line}
+                  index={index}
+                  onMove={moveCartItem}
+                  onQuantity={setQuantity}
+                />
+              ))
+            )}
+          </div>
+          <div className="card pos-bottom">
+            <span>Đơn hàng bán lẻ</span>
+            <span style={{ marginLeft: "auto" }}>
+              {cart.length} dòng · {formatQuantity(totalQuantity)} sản phẩm
+            </span>
+          </div>
+        </section>
+        <form
+          className="pos-panel"
+          aria-label="Hóa đơn mới"
+          onSubmit={submitPayment}
+        >
+          <div className="pos-panel-top">
+            <span className="muted" style={{ fontSize: 12 }}>
+              HÓA ĐƠN MỚI
+            </span>
+            <span className="badge">{cart.length} dòng</span>
+          </div>
+          <Controller
+            control={saleFormControl}
+            name="customer"
+            render={({ field }) => (
+              <CustomerPicker
+                compact
+                inputRef={customerInputRef}
+                value={{
+                  name: field.value,
+                  phone: customerPhone,
+                  address: customerAddress,
+                }}
+                disabled={busy}
+                onChange={(value) => {
+                  field.onChange(value.name);
+                  setSaleValue("customerPhone", value.phone);
+                  setSaleValue("customerAddress", value.address);
+                  setRetryKey(null);
+                }}
+              />
+            )}
+          />
+          <div className="form-label">
+            <label htmlFor="pos-price-list">Bảng giá</label>
+            <Controller
+              control={saleFormControl}
+              name="listId"
+              rules={{ required: true }}
+              render={({ field }) => (
+                <AppSelect
+                  id="pos-price-list"
+                  ariaLabel="Bảng giá"
+                  value={field.value}
+                  isDisabled={!priceLists.length}
+                  options={priceLists.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  }))}
+                  onChange={changeList}
+                />
+              )}
+            />
+          </div>
+          {!listId && (
+            <div className="alert" style={{ marginTop: 10 }}>
+              Chưa có bảng giá đang hoạt động. Hãy tạo bảng giá trong phần quản
+              lý.
+            </div>
+          )}
+          <div className="pos-summary">
+            <div className="summary-row">
+              <span>Tổng tiền hàng</span>
+              <b>{formatVnd(subtotal)}</b>
+            </div>
+            <div className="summary-row">
+              <label htmlFor="discount">Giảm giá</label>
+              <Controller
+                control={saleFormControl}
+                name="discount"
+                rules={{ required: true, min: 0 }}
+                render={({ field }) => (
+                  <NumberInputField
+                    id="discount"
+                    className="pos-discount-input"
+                    min={0}
+                    step={1000}
+                    value={field.value}
+                    onChange={(value) => {
+                      field.onChange(Number(value));
+                      setRetryKey(null);
+                    }}
+                  />
+                )}
+              />
+            </div>
+            <div className="summary-row summary-payable">
+              <span>Khách cần trả</span>
+              <strong className="summary-total">{formatVnd(total)}</strong>
+            </div>
+          </div>
+          {cart.some((line) => line.quantity > line.product.stock) && (
+            <div className="notice" style={{ marginTop: 13 }}>
+              Có sản phẩm vượt tồn kho. Đơn vẫn có thể thanh toán và tồn sẽ âm.
+            </div>
+          )}
+          {notice && (
+            <div className="alert" style={{ marginTop: 13 }}>
+              {notice}
+            </div>
+          )}
+          <div className="pos-actions">
+            <button
+              type="submit"
+              className="btn-pay"
+              aria-keyshortcuts="F9"
+              title="Thanh toán và tự in hóa đơn · F9"
+              disabled={!cart.length || busy || !listId}
+            >
+              {busy ? "ĐANG LƯU…" : "THANH TOÁN"}
+            </button>
+          </div>
+        </form>
+      </div>
 
-    <ReceiptPrint receipt={receipt || draft} />
-    {receipt && <div className="modal-backdrop no-print"><div className="modal card" style={{ width: 390, textAlign: 'center' }}>
-      <div className="badge badge-green" style={{ margin: '2px auto 14px' }}>Đã thanh toán</div>
-      <h2 style={{ margin: '0 0 5px' }}>Đơn hàng {receipt.order_no}</h2><p className="muted" style={{ margin: '0 0 18px', fontSize: 13 }}>Tổng tiền {formatVnd(receipt.total)}</p>
-      <div className="form-actions" style={{ justifyContent: 'center' }}><button className="btn btn-secondary" onClick={() => setReceipt(null)}>Đóng</button><button className="btn btn-primary btn-print" aria-label="In hóa đơn" onClick={() => window.print()}>In hóa đơn</button></div>
-    </div></div>}
-  </>;
+      <ReceiptPrint receipt={receipt || draft} />
+      {receipt && (
+        <div className="modal-backdrop no-print">
+          <div
+            className="modal card"
+            style={{ width: 390, textAlign: "center" }}
+          >
+            <div
+              className="badge badge-green"
+              style={{ margin: "2px auto 14px" }}
+            >
+              Đã thanh toán
+            </div>
+            <h2 style={{ margin: "0 0 5px" }}>Đơn hàng {receipt.order_no}</h2>
+            <p className="muted" style={{ margin: "0 0 18px", fontSize: 13 }}>
+              Tổng tiền {formatVnd(receipt.total)}
+            </p>
+            <div className="form-actions" style={{ justifyContent: "center" }}>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setReceipt(null)}
+              >
+                Đóng
+              </button>
+              <button
+                className="btn btn-primary btn-print"
+                aria-label="In hóa đơn"
+                onClick={() => window.print()}
+              >
+                In hóa đơn
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
 
 function ReceiptPrint({ receipt }: { receipt: Receipt }) {
-  return <article className="print-only" style={{ fontFamily: 'var(--font-family)', color: 'var(--print-text)', fontSize: 11 }}>
-    <div style={{ textAlign: 'center', borderBottom: '1px dashed var(--print-border)', paddingBottom: 9, marginBottom: 8 }}><b style={{ fontSize: 15 }}>LAN DUY LINH</b><div>HÓA ĐƠN BÁN HÀNG</div><div>{receipt.created_at}</div></div>
-    <div>Mã đơn: {receipt.order_no}</div><div>Khách hàng: {receipt.customer_name}</div><div>Số điện thoại: {receipt.customer_phone || '—'}</div><div>Địa chỉ: {receipt.customer_address || '—'}</div><div>Bảng giá: {receipt.price_list_name}</div>
-    <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}><thead><tr><th style={{ padding: '4px 1px' }}>Hàng hóa</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>SL</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Giá</th><th style={{ padding: '4px 1px', textAlign: 'right' }}>Tiền</th></tr></thead>
-      <tbody>{receipt.items.map((line) => <tr key={line.product.id}><td style={{ padding: '5px 1px' }}>{line.product.name}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatQuantity(line.quantity)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price)}</td><td style={{ padding: '5px 1px', textAlign: 'right' }}>{formatVnd(line.price * line.quantity)}</td></tr>)}</tbody></table>
-    <div style={{ borderTop: '1px dashed var(--print-border)', paddingTop: 7, marginTop: 7 }}><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tổng tiền hàng</span><b>{formatVnd(receipt.subtotal)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}><span>Giảm giá</span><b>{formatVnd(receipt.discount)}</b></div><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginTop: 6 }}><b>THANH TOÁN</b><b>{formatVnd(receipt.total)}</b></div></div>
-    <div style={{ textAlign: 'center', marginTop: 15 }}>Xin cảm ơn quý khách!</div>
-  </article>;
+  return (
+    <article
+      className="print-only"
+      style={{
+        fontFamily: "var(--font-family)",
+        color: "var(--print-text)",
+        fontSize: 11,
+      }}
+    >
+      <div
+        style={{
+          textAlign: "center",
+          borderBottom: "1px dashed var(--print-border)",
+          paddingBottom: 9,
+          marginBottom: 8,
+        }}
+      >
+        <b style={{ fontSize: 15 }}>LAN DUY LINH</b>
+        <div>HÓA ĐƠN BÁN HÀNG</div>
+        <div>{receipt.created_at}</div>
+      </div>
+      <div>Mã đơn: {receipt.order_no}</div>
+      <div>Khách hàng: {receipt.customer_name}</div>
+      <div>Số điện thoại: {receipt.customer_phone || "—"}</div>
+      <div>Địa chỉ: {receipt.customer_address || "—"}</div>
+      <div>Bảng giá: {receipt.price_list_name}</div>
+      <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
+        <thead>
+          <tr>
+            <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
+            <th style={{ padding: "4px 1px", textAlign: "right" }}>SL</th>
+            <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
+            <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
+          </tr>
+        </thead>
+        <tbody>
+          {receipt.items.map((line) => (
+            <tr key={line.product.id}>
+              <td style={{ padding: "5px 1px" }}>{line.product.name}</td>
+              <td style={{ padding: "5px 1px", textAlign: "right" }}>
+                {formatQuantity(line.quantity)}
+              </td>
+              <td style={{ padding: "5px 1px", textAlign: "right" }}>
+                {formatVnd(line.price)}
+              </td>
+              <td style={{ padding: "5px 1px", textAlign: "right" }}>
+                {formatVnd(line.price * line.quantity)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div
+        style={{
+          borderTop: "1px dashed var(--print-border)",
+          paddingTop: 7,
+          marginTop: 7,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span>Tổng tiền hàng</span>
+          <b>{formatVnd(receipt.subtotal)}</b>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            marginTop: 4,
+          }}
+        >
+          <span>Giảm giá</span>
+          <b>{formatVnd(receipt.discount)}</b>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            fontSize: 14,
+            marginTop: 6,
+          }}
+        >
+          <b>THANH TOÁN</b>
+          <b>{formatVnd(receipt.total)}</b>
+        </div>
+      </div>
+      <div style={{ textAlign: "center", marginTop: 15 }}>
+        Xin cảm ơn quý khách!
+      </div>
+    </article>
+  );
 }

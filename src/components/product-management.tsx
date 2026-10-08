@@ -1,32 +1,98 @@
-'use client';
+"use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Pencil, Plus, X, Boxes } from 'lucide-react';
-import { toast } from 'react-toastify';
-import { createClient } from '@/lib/supabase/client';
-import { formatQuantity, formatVnd, todayLocal } from '@/lib/format';
-import { productCost } from '@/lib/products';
-import type { PriceList, Product } from '@/lib/types';
-import { AppSelect } from '@/components/app-select';
-import { DateRangeInput } from '@/components/date-range-input';
-import { NumberInputField } from '@/components/number-input-field';
-import { SearchInputField } from '@/components/search-input-field';
-import { FaSort, FaSortDown, FaSortUp, FaTable } from 'react-icons/fa6';
-import { formatDateTime } from '@/lib/date';
-import { usePreference } from '@/lib/preferences';
-import { LoadingSkeleton } from '@/components/loading-skeleton';
-import { useDebounce } from '@/lib/debounce';
-import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
-import { useQueryClient } from '@tanstack/react-query';
-import { fetchCachedQuery } from '@/lib/query-cache';
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Pencil,
+  Plus,
+  X,
+  Boxes,
+} from "lucide-react";
+import { toast } from "react-toastify";
+import { createClient } from "@/lib/supabase/client";
+import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
+import { productCost } from "@/lib/products";
+import type { PriceList, Product } from "@/lib/types";
+import { AppSelect } from "@/components/app-select";
+import { DateRangeInput } from "@/components/date-range-input";
+import { NumberInputField } from "@/components/number-input-field";
+import { SearchInputField } from "@/components/search-input-field";
+import { FaTable } from "react-icons/fa6";
+import { formatDateTime } from "@/lib/date";
+import { usePreference } from "@/lib/preferences";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { useDebounce } from "@/lib/debounce";
+import {
+  ConfirmDialog,
+  type ConfirmRequest,
+} from "@/components/confirm-dialog";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchCachedQuery } from "@/lib/query-cache";
+import { Controller, useForm } from "react-hook-form";
+import { DraggableHeader, type DataColumn } from "@/components/data-table";
 
-type Draft = { id?: string; name: string; unit: string; stock: string; cost: string; prices: Record<string, string> };
-type Movement = { id: string; created_at: string; reason: string; quantity_change: number; stock_after: number | null; counterparty: string; actor_name: string };
-type ExportProduct = { id: string; sku: string; name: string; unit: string; stock: number; is_active: boolean; cost: number | null; prices: Record<string, number>; quantity_sold: number };
-type ExportField = { value: string; label: string; read: (product: ExportProduct) => string | number | null | undefined };
-const emptyDraft = (lists: PriceList[]): Draft => ({ name: '', unit: 'cái', stock: '0', cost: '0', prices: Object.fromEntries(lists.map((item) => [item.id, '0'])) });
+type Draft = {
+  id?: string;
+  name: string;
+  unit: string;
+  stock: string;
+  cost: string;
+  prices: Record<string, string>;
+};
+type Movement = {
+  id: string;
+  created_at: string;
+  reason: string;
+  quantity_change: number;
+  stock_after: number | null;
+  counterparty: string;
+  actor_name: string;
+};
+type ExportProduct = {
+  id: string;
+  sku: string;
+  name: string;
+  unit: string;
+  stock: number;
+  is_active: boolean;
+  cost: number | null;
+  prices: Record<string, number>;
+  quantity_sold: number;
+};
+type ExportField = {
+  value: string;
+  label: string;
+  read: (product: ExportProduct) => string | number | null | undefined;
+};
+type ExportFormValues = {
+  kind: "inventory" | "sales";
+  from: string;
+  to: string;
+  fields: string[];
+};
+const emptyDraft = (lists: PriceList[]): Draft => ({
+  name: "",
+  unit: "cái",
+  stock: "0",
+  cost: "0",
+  prices: Object.fromEntries(lists.map((item) => [item.id, "0"])),
+});
 
-export function ProductManagement({ canCreate, canUpdate, canUpdateCost, canViewCost, canArchive }: { canCreate: boolean; canUpdate: boolean; canUpdateCost: boolean; canViewCost: boolean; canArchive: boolean }) {
+export function ProductManagement({
+  canCreate,
+  canUpdate,
+  canUpdateCost,
+  canViewCost,
+  canArchive,
+}: {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canUpdateCost: boolean;
+  canViewCost: boolean;
+  canArchive: boolean;
+}) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Product[]>([]);
@@ -34,174 +100,480 @@ export function ProductManagement({ canCreate, canUpdate, canUpdateCost, canView
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
-  const [stockFilter, setStockFilter] = useState<'all' | 'in-stock' | 'out-of-stock'>('all');
+  const [stockFilter, setStockFilter] = useState<
+    "all" | "in-stock" | "out-of-stock"
+  >("all");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [error, setError] = useState('');
+  const productForm = useForm<Draft>({ defaultValues: emptyDraft([]) });
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'history' | 'stats'>('history');
+  const [activeTab, setActiveTab] = useState<"history" | "stats">("history");
   const [movements, setMovements] = useState<Movement[]>([]);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [statsBusy, setStatsBusy] = useState(false);
-  const [salesStats, setSalesStats] = useState<{ quantity: number; revenue: number } | null>(null);
+  const [salesStats, setSalesStats] = useState<{
+    quantity: number;
+    revenue: number;
+  } | null>(null);
   const expandedProductRef = useRef<string | null>(null);
   const historyRequestRef = useRef(0);
   const salesRequestRef = useRef(0);
   const [statsFrom, setStatsFrom] = useState(todayLocal());
   const [statsTo, setStatsTo] = useState(todayLocal());
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportKind, setExportKind] = useState<'inventory' | 'sales'>('inventory');
-  const [exportFrom, setExportFrom] = useState(todayLocal());
-  const [exportTo, setExportTo] = useState(todayLocal());
+  const exportForm = useForm<ExportFormValues>({
+    defaultValues: {
+      kind: "inventory",
+      from: todayLocal(),
+      to: todayLocal(),
+      fields: ["sku", "name", "unit", "stock"],
+    },
+  });
+  const exportValues = exportForm.watch();
+  const {
+    kind: exportKind,
+    from: exportFrom,
+    to: exportTo,
+    fields: selectedExportFields,
+  } = exportValues;
   const [exportBusy, setExportBusy] = useState(false);
-  const [selectedExportFields, setSelectedExportFields] = useState<string[]>(['sku', 'name', 'unit', 'stock']);
   const [loading, setLoading] = useState(true);
-  const [hiddenColumns, setHiddenColumns] = usePreference<string[]>('products.hiddenColumns', []);
+  const [hiddenColumns, setHiddenColumns] = usePreference<string[]>(
+    "products.hiddenColumns",
+    [],
+  );
+  const [columnOrder, setColumnOrder] = useState<string[]>([]);
+  const [columnOrderLoaded, setColumnOrderLoaded] = useState(false);
+  const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
   const [columnMenuOpen, setColumnMenuOpen] = useState(false);
-  const [sort, setSort] = usePreference<{ key: string; direction: 'asc' | 'desc' } | null>('products.sort', null);
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [sort, setSort] = usePreference<{
+    key: string;
+    direction: "asc" | "desc";
+  } | null>("products.sort", null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
+    null,
+  );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const priceWriteQueues = useRef(new Map<string, Promise<unknown>>());
   const enterBlurGuards = useRef(new Set<string>());
   const [savingCells, setSavingCells] = useState<string[]>([]);
-  const invalidateProductCaches = async () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['products'] }),
-    queryClient.invalidateQueries({ queryKey: ['pos-products'] }),
-    queryClient.invalidateQueries({ queryKey: ['purchase-products'] }),
-    queryClient.invalidateQueries({ queryKey: ['product-prices'] }),
-    queryClient.invalidateQueries({ queryKey: ['product-inventory-history'] }),
-    queryClient.invalidateQueries({ queryKey: ['product-sales-summary'] }),
-  ]);
+  const invalidateProductCaches = async () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["products"] }),
+      queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
+      queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),
+      queryClient.invalidateQueries({ queryKey: ["product-prices"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["product-inventory-history"],
+      }),
+      queryClient.invalidateQueries({ queryKey: ["product-sales-summary"] }),
+    ]);
 
   const load = useCallback(async () => {
     setLoading(true);
     const params = new URLSearchParams(window.location.search);
-    const initialPage = Math.max(1, Number(params.get('page')) || 1);
-    const initialSize = [20, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 20;
-    const initialSearch = params.get('q') || '';
-    const initialStockFilter = (['all', 'in-stock', 'out-of-stock'].includes(params.get('stock') || '') ? params.get('stock') : 'all') as 'all' | 'in-stock' | 'out-of-stock';
-    const sortableFields = ['sku', 'name', 'unit', 'stock'] as const;
-    const requestedSort = params.get('sort');
-    const initialSort = requestedSort && sortableFields.includes(requestedSort as typeof sortableFields[number])
-      ? { key: requestedSort, direction: params.get('dir') === 'desc' ? 'desc' as const : 'asc' as const }
-      : null;
-    setPage(initialPage); setSize(initialSize); setSearch(initialSearch); setStockFilter(initialStockFilter); setSort(initialSort);
-    let productsQuery = supabase.from('products').select('id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)' + (canViewCost ? ',product_costs(cost)' : ''), { count: 'exact' })
-      .eq('is_active', true)
-      .order(initialSort?.key || 'name', { ascending: initialSort?.direction !== 'desc' })
-      .order('id', { ascending: true })
+    const initialPage = Math.max(1, Number(params.get("page")) || 1);
+    const initialSize = [20, 50, 100].includes(Number(params.get("size")))
+      ? Number(params.get("size"))
+      : 20;
+    const initialSearch = params.get("q") || "";
+    const initialStockFilter = (
+      ["all", "in-stock", "out-of-stock"].includes(params.get("stock") || "")
+        ? params.get("stock")
+        : "all"
+    ) as "all" | "in-stock" | "out-of-stock";
+    const sortableFields = ["sku", "name", "unit", "stock"] as const;
+    const requestedSort = params.get("sort");
+    const initialSort =
+      requestedSort &&
+      sortableFields.includes(requestedSort as (typeof sortableFields)[number])
+        ? {
+            key: requestedSort,
+            direction:
+              params.get("dir") === "desc"
+                ? ("desc" as const)
+                : ("asc" as const),
+          }
+        : { key: "name", direction: "asc" as const };
+    setPage(initialPage);
+    setSize(initialSize);
+    setSearch(initialSearch);
+    setStockFilter(initialStockFilter);
+    setSort(initialSort);
+    let productsQuery = supabase
+      .from("products")
+      .select(
+        "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)" +
+          (canViewCost ? ",product_costs(cost)" : ""),
+        { count: "exact" },
+      )
+      .eq("is_active", true)
+      .order(initialSort?.key || "name", {
+        ascending: initialSort?.direction !== "desc",
+      })
+      .order("id", { ascending: true })
       .range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
-      .ilike('name', '%' + initialSearch.replace(/[%_]/g, '') + '%');
-    if (initialStockFilter === 'in-stock') productsQuery = productsQuery.gt('stock', 0);
-    if (initialStockFilter === 'out-of-stock') productsQuery = productsQuery.lte('stock', 0);
+      .ilike("name", "%" + initialSearch.replace(/[%_]/g, "") + "%");
+    if (initialStockFilter === "in-stock")
+      productsQuery = productsQuery.gt("stock", 0);
+    if (initialStockFilter === "out-of-stock")
+      productsQuery = productsQuery.lte("stock", 0);
     try {
-    const [productsResult, listsResult] = await Promise.all([
-      fetchCachedQuery(queryClient, supabase, ['products', initialPage, initialSize, initialSearch, initialStockFilter, initialSort?.key, initialSort?.direction, canViewCost], async () => { const result = await productsQuery; if (result.error) throw result.error; return { data: result.data, count: result.count }; }),
-      fetchCachedQuery(queryClient, supabase, ['active-price-lists'], async () => { const result = await supabase.from('price_lists').select('id,name,is_default,is_active').eq('is_active', true).order('name'); if (result.error) throw result.error; return result.data; }),
-    ]);
-    setRows((productsResult.data ?? []) as unknown as Product[]); setTotal(productsResult.count || 0);
-    setLists((listsResult ?? []) as PriceList[]);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không tải được hàng hóa.'); }
+      const [productsResult, listsResult] = await Promise.all([
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          [
+            "products",
+            initialPage,
+            initialSize,
+            initialSearch,
+            initialStockFilter,
+            initialSort?.key,
+            initialSort?.direction,
+            canViewCost,
+          ],
+          async () => {
+            const result = await productsQuery;
+            if (result.error) throw result.error;
+            return { data: result.data, count: result.count };
+          },
+        ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["active-price-lists"],
+          async () => {
+            const result = await supabase
+              .from("price_lists")
+              .select("id,name,is_default,is_active")
+              .eq("is_active", true)
+              .order("name");
+            if (result.error) throw result.error;
+            return result.data;
+          },
+        ),
+      ]);
+      setRows((productsResult.data ?? []) as unknown as Product[]);
+      setTotal(productsResult.count || 0);
+      setLists((listsResult ?? []) as PriceList[]);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Không tải được hàng hóa.",
+      );
+    }
     setLoading(false);
   }, [canViewCost, queryClient, setSort, supabase]);
 
-  useEffect(() => { const timer = window.setTimeout(() => { void load(); }, 0); return () => window.clearTimeout(timer); }, [load]);
-  useEffect(() => { const params = new URLSearchParams(window.location.search); const current = params.get('q') || ''; if (!loading && debouncedSearch !== current) updateUrl(1, size, debouncedSearch, stockFilter); }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
-  function updateUrl(nextPage: number, nextSize = size, nextSearch = search, nextStockFilter = stockFilter, nextSort = sort) {
-    setPage(nextPage); setSize(nextSize); setSearch(nextSearch); setStockFilter(nextStockFilter);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
+    const syncFromUrl = () => {
+      void load();
+    };
+    window.addEventListener("popstate", syncFromUrl);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("popstate", syncFromUrl);
+    };
+  }, [load]);
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (nextPage > 1) params.set('page', String(nextPage)); else params.delete('page');
-    if (nextSize !== 20) params.set('size', String(nextSize)); else params.delete('size');
-    if (nextSearch) params.set('q', nextSearch); else params.delete('q');
-    if (nextStockFilter !== 'all') params.set('stock', nextStockFilter); else params.delete('stock');
-    if (nextSort) { params.set('sort', nextSort.key); params.set('dir', nextSort.direction); } else { params.delete('sort'); params.delete('dir'); }
-    window.history.replaceState(null, '', '/management/products' + (params.size ? '?' + params.toString() : ''));
-    window.setTimeout(() => { void load(); }, 0);
+    const current = params.get("q") || "";
+    if (!loading && debouncedSearch !== current)
+      updateUrl(1, size, debouncedSearch, stockFilter);
+  }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
+  function updateUrl(
+    nextPage: number,
+    nextSize = size,
+    nextSearch = search,
+    nextStockFilter = stockFilter,
+    nextSort = sort,
+  ) {
+    setPage(nextPage);
+    setSize(nextSize);
+    setSearch(nextSearch);
+    setStockFilter(nextStockFilter);
+    const params = new URLSearchParams(window.location.search);
+    if (nextPage > 1) params.set("page", String(nextPage));
+    else params.delete("page");
+    if (nextSize !== 20) params.set("size", String(nextSize));
+    else params.delete("size");
+    if (nextSearch) params.set("q", nextSearch);
+    else params.delete("q");
+    if (nextStockFilter !== "all") params.set("stock", nextStockFilter);
+    else params.delete("stock");
+    if (nextSort) {
+      params.set("sort", nextSort.key);
+      params.set("dir", nextSort.direction);
+    } else {
+      params.delete("sort");
+      params.delete("dir");
+    }
+    window.history.replaceState(
+      null,
+      "",
+      "/management/products" + (params.size ? "?" + params.toString() : ""),
+    );
+    window.setTimeout(() => {
+      void load();
+    }, 0);
   }
 
   function changeSort(key: string) {
-    const direction: 'asc' | 'desc' = sort?.key === key && sort.direction === 'asc' ? 'desc' : 'asc';
+    const direction: "asc" | "desc" =
+      sort?.key === key && sort.direction === "asc" ? "desc" : "asc";
     const nextSort = { key, direction };
     setSort(nextSort);
     updateUrl(page, size, search, stockFilter, nextSort);
   }
   function startEdit(product?: Product) {
-    if (!product) { setDraft(emptyDraft(lists)); return; }
-    const prices = Object.fromEntries(lists.map((list) => [list.id, String(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0)]));
-    setDraft({ id: product.id, name: product.name, unit: product.unit, stock: String(product.stock), cost: String(productCost(product)), prices });
+    if (!product) {
+      const nextDraft = emptyDraft(lists);
+      productForm.reset(nextDraft);
+      setDraft(nextDraft);
+      return;
+    }
+    const prices = Object.fromEntries(
+      lists.map((list) => [
+        list.id,
+        String(
+          product.product_prices?.find((item) => item.price_list_id === list.id)
+            ?.price ?? 0,
+        ),
+      ]),
+    );
+    const nextDraft = {
+      id: product.id,
+      name: product.name,
+      unit: product.unit,
+      stock: String(product.stock),
+      cost: String(productCost(product)),
+      prices,
+    };
+    productForm.reset(nextDraft);
+    setDraft(nextDraft);
   }
-  async function save(event: React.FormEvent) {
-    event.preventDefault(); if (!draft) return;
-    setBusy(true); setError('');
+  async function save(values: Draft) {
+    if (!draft) return;
+    setBusy(true);
+    setError("");
     try {
-      if (!draft.name.trim()) throw new Error('Vui lòng nhập tên hàng hóa.');
-      const stock = Number(draft.stock); const cost = Number(draft.cost);
-      if (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0) throw new Error('Số tồn hoặc giá vốn không hợp lệ.');
-      let productId = draft.id;
+      if (!values.name.trim()) throw new Error("Vui lòng nhập tên hàng hóa.");
+      const stock = Number(values.stock);
+      const cost = Number(values.cost);
+      if (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0)
+        throw new Error("Số tồn hoặc giá vốn không hợp lệ.");
+      let productId = values.id;
       if (productId) {
-        const { error: updateError } = await supabase.from('products').update({ name: draft.name.trim(), unit: draft.unit.trim() || 'cái', stock }).eq('id', productId);
+        const { error: updateError } = await supabase
+          .from("products")
+          .update({
+            name: values.name.trim(),
+            unit: values.unit.trim() || "cái",
+            stock,
+          })
+          .eq("id", productId);
         if (updateError) throw updateError;
       } else {
-        if (!canCreate) throw new Error('Tài khoản không có quyền tạo hàng hóa.');
-        const { data, error: insertError } = await supabase.from('products').insert({ name: draft.name.trim(), unit: draft.unit.trim() || 'cái', stock }).select('id').single();
-        if (insertError) throw insertError; productId = data.id;
-        setDraft({ ...draft, id: productId });
+        if (!canCreate)
+          throw new Error("Tài khoản không có quyền tạo hàng hóa.");
+        const { data, error: insertError } = await supabase
+          .from("products")
+          .insert({
+            name: values.name.trim(),
+            unit: values.unit.trim() || "cái",
+            stock,
+          })
+          .select("id")
+          .single();
+        if (insertError) throw insertError;
+        productId = data.id;
+        const persistedDraft = { ...values, id: productId };
+        productForm.setValue("id", productId);
+        setDraft(persistedDraft);
       }
       for (const list of lists) {
-        const price = Number(draft.prices[list.id] || 0);
-        if (!Number.isFinite(price) || price < 0) throw new Error('Giá trong bảng "' + list.name + '" không hợp lệ.');
-        const { error: priceError } = await supabase.from('product_prices').upsert({ product_id: productId, price_list_id: list.id, price }, { onConflict: 'product_id,price_list_id' });
+        const price = Number(values.prices[list.id] || 0);
+        if (!Number.isFinite(price) || price < 0)
+          throw new Error('Giá trong bảng "' + list.name + '" không hợp lệ.');
+        const { error: priceError } = await supabase
+          .from("product_prices")
+          .upsert(
+            { product_id: productId, price_list_id: list.id, price },
+            { onConflict: "product_id,price_list_id" },
+          );
         if (priceError) throw priceError;
       }
       if (canUpdateCost) {
-        const { error: costError } = await supabase.from('product_costs').upsert({ product_id: productId, cost }, { onConflict: 'product_id' });
+        const { error: costError } = await supabase
+          .from("product_costs")
+          .upsert(
+            { product_id: productId, cost },
+            { onConflict: "product_id" },
+          );
         if (costError) throw costError;
       }
-      setDraft(null); await invalidateProductCaches(); await load();
-    } catch (caught) { await invalidateProductCaches(); setError(caught instanceof Error ? caught.message : 'Không lưu được hàng hóa.'); }
+      setDraft(null);
+      await invalidateProductCaches();
+      await load();
+    } catch (caught) {
+      await invalidateProductCaches();
+      setError(
+        caught instanceof Error ? caught.message : "Không lưu được hàng hóa.",
+      );
+    }
     setBusy(false);
   }
   async function archive(product: Product) {
-    confirmAction.current = async () => { const { error: updateError } = await supabase.rpc('archive_product', { p_product_id: product.id }); if (updateError) setError(updateError.message); else { await invalidateProductCaches(); await load(); } };
-    setConfirmRequest({ title: 'Ngừng kinh doanh hàng hóa?', message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`, confirmLabel: 'Ngừng kinh doanh' });
+    confirmAction.current = async () => {
+      const { error: updateError } = await supabase.rpc("archive_product", {
+        p_product_id: product.id,
+      });
+      if (updateError) setError(updateError.message);
+      else {
+        await invalidateProductCaches();
+        await load();
+      }
+    };
+    setConfirmRequest({
+      title: "Ngừng kinh doanh hàng hóa?",
+      message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`,
+      confirmLabel: "Ngừng kinh doanh",
+    });
   }
 
-  async function savePriceCell(product: Product, key: string, priceListId: string | null, oldValue: number, input: HTMLInputElement) {
-    const next = Number(input.value.replace(/,/g, '').trim());
-    if (!Number.isFinite(next) || next < 0) { input.value = formatVnd(oldValue).replace(/[^\d]/g, ''); setError('Giá phải là số không âm.'); return; }
+  async function savePriceCell(
+    product: Product,
+    key: string,
+    priceListId: string | null,
+    oldValue: number,
+    input: HTMLInputElement,
+  ) {
+    const next = Number(input.value.replace(/,/g, "").trim());
+    if (!Number.isFinite(next) || next < 0) {
+      input.value = formatVnd(oldValue).replace(/[^\d]/g, "");
+      setError("Giá phải là số không âm.");
+      return;
+    }
     if (next === oldValue) return;
-    setSavingCells((current) => current.includes(key) ? current : [...current, key]); setError('');
-    const queueKey = `${product.id}:${priceListId || 'cost'}`;
-    const previous = priceWriteQueues.current.get(queueKey) || Promise.resolve();
-    const write = previous.catch(() => undefined).then(async () => {
-      if (priceListId) {
-        const { error: writeError } = await supabase.from('product_prices').upsert({ product_id: product.id, price_list_id: priceListId, price: next }, { onConflict: 'product_id,price_list_id' });
-        if (writeError) throw writeError;
-      } else {
-        const { error: writeError } = await supabase.from('product_costs').upsert({ product_id: product.id, cost: next }, { onConflict: 'product_id' });
-        if (writeError) throw writeError;
-      }
-      return next;
-    });
+    setSavingCells((current) =>
+      current.includes(key) ? current : [...current, key],
+    );
+    setError("");
+    const queueKey = `${product.id}:${priceListId || "cost"}`;
+    const previous =
+      priceWriteQueues.current.get(queueKey) || Promise.resolve();
+    const write = previous
+      .catch(() => undefined)
+      .then(async () => {
+        if (priceListId) {
+          const { error: writeError } = await supabase
+            .from("product_prices")
+            .upsert(
+              {
+                product_id: product.id,
+                price_list_id: priceListId,
+                price: next,
+              },
+              { onConflict: "product_id,price_list_id" },
+            );
+          if (writeError) throw writeError;
+        } else {
+          const { error: writeError } = await supabase
+            .from("product_costs")
+            .upsert(
+              { product_id: product.id, cost: next },
+              { onConflict: "product_id" },
+            );
+          if (writeError) throw writeError;
+        }
+        return next;
+      });
     priceWriteQueues.current.set(queueKey, write);
     try {
       await write;
       await invalidateProductCaches();
-      setRows((current) => current.map((row) => row.id !== product.id ? row : priceListId
-        ? { ...row, product_prices: [...(row.product_prices || []).filter((entry) => entry.price_list_id !== priceListId), { price_list_id: priceListId, price: next }] }
-        : { ...row, product_costs: { cost: next } }));
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Không lưu được giá.'); }
-    finally { if (priceWriteQueues.current.get(queueKey) === write) priceWriteQueues.current.delete(queueKey); setSavingCells((current) => current.filter((value) => value !== key)); }
+      setRows((current) =>
+        current.map((row) =>
+          row.id !== product.id
+            ? row
+            : priceListId
+              ? {
+                  ...row,
+                  product_prices: [
+                    ...(row.product_prices || []).filter(
+                      (entry) => entry.price_list_id !== priceListId,
+                    ),
+                    { price_list_id: priceListId, price: next },
+                  ],
+                }
+              : { ...row, product_costs: { cost: next } },
+        ),
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Không lưu được giá.",
+      );
+    } finally {
+      if (priceWriteQueues.current.get(queueKey) === write)
+        priceWriteQueues.current.delete(queueKey);
+      setSavingCells((current) => current.filter((value) => value !== key));
+    }
   }
 
-  function inlineMoneyCell(product: Product, listId: string | null, value: number) {
-    const key = `${product.id}:${listId || 'cost'}`;
-    return <input className="field inline-money-cell" aria-label={listId ? `Giá ${lists.find((list) => list.id === listId)?.name || ''} của ${product.name}` : `Giá vốn của ${product.name}`} defaultValue={new Intl.NumberFormat('en-US').format(value)} disabled={listId === null ? !canUpdateCost : !canUpdate} title={savingCells.includes(key) ? 'Đang lưu…' : undefined}
-      onFocus={(event) => event.currentTarget.select()}
-      onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); const input = event.currentTarget; const inputs = [...document.querySelectorAll<HTMLInputElement>('.inline-money-cell:not(:disabled)')]; const index = inputs.indexOf(input); enterBlurGuards.current.add(key); void savePriceCell(product, key, listId, value, input).then(() => { input.value = new Intl.NumberFormat('en-US').format(Number(input.value.replace(/,/g, '')) || 0); inputs[index + 1]?.focus(); }); } }}
-      onBlur={(event) => { if (enterBlurGuards.current.delete(key)) return; const input = event.currentTarget; void savePriceCell(product, key, listId, value, input).then(() => { input.value = new Intl.NumberFormat('en-US').format(Number(input.value.replace(/,/g, '')) || value); }); }} />;
+  function inlineMoneyCell(
+    product: Product,
+    listId: string | null,
+    value: number,
+  ) {
+    const key = `${product.id}:${listId || "cost"}`;
+    return (
+      <input
+        className="field inline-money-cell"
+        aria-label={
+          listId
+            ? `Giá ${lists.find((list) => list.id === listId)?.name || ""} của ${product.name}`
+            : `Giá vốn của ${product.name}`
+        }
+        defaultValue={new Intl.NumberFormat("en-US").format(value)}
+        disabled={listId === null ? !canUpdateCost : !canUpdate}
+        title={savingCells.includes(key) ? "Đang lưu…" : undefined}
+        onFocus={(event) => event.currentTarget.select()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            const input = event.currentTarget;
+            const inputs = [
+              ...document.querySelectorAll<HTMLInputElement>(
+                ".inline-money-cell:not(:disabled)",
+              ),
+            ];
+            const index = inputs.indexOf(input);
+            enterBlurGuards.current.add(key);
+            void savePriceCell(product, key, listId, value, input).then(() => {
+              input.value = new Intl.NumberFormat("en-US").format(
+                Number(input.value.replace(/,/g, "")) || 0,
+              );
+              inputs[index + 1]?.focus();
+            });
+          }
+        }}
+        onBlur={(event) => {
+          if (enterBlurGuards.current.delete(key)) return;
+          const input = event.currentTarget;
+          void savePriceCell(product, key, listId, value, input).then(() => {
+            input.value = new Intl.NumberFormat("en-US").format(
+              Number(input.value.replace(/,/g, "")) || value,
+            );
+          });
+        }}
+      />
+    );
   }
 
   async function toggleExpanded(product: Product) {
@@ -217,31 +589,86 @@ export function ProductManagement({ canCreate, canUpdate, canUpdateCost, canView
     expandedProductRef.current = product.id;
     const historyRequest = ++historyRequestRef.current;
     salesRequestRef.current += 1;
-    setExpandedId(product.id); setActiveTab('history'); setMovements([]); setSalesStats(null); setError('');
-    setStatsFrom(todayLocal()); setStatsTo(todayLocal()); setHistoryBusy(true); setStatsBusy(false);
-    let data: unknown[] | null = null; let historyError: Error | null = null;
-    try { data = await fetchCachedQuery(queryClient, supabase, ['product-inventory-history', product.id], async () => { const result = await supabase.rpc('get_product_inventory_history', { p_product_id: product.id }); if (result.error) throw result.error; return result.data as unknown as unknown[]; }); }
-    catch (caught) { historyError = caught instanceof Error ? caught : new Error('Không tải được nhật ký tồn kho.'); }
-    if (historyRequestRef.current !== historyRequest || expandedProductRef.current !== product.id) return;
+    setExpandedId(product.id);
+    setActiveTab("history");
+    setMovements([]);
+    setSalesStats(null);
+    setError("");
+    setStatsFrom(todayLocal());
+    setStatsTo(todayLocal());
+    setHistoryBusy(true);
+    setStatsBusy(false);
+    let data: unknown[] | null = null;
+    let historyError: Error | null = null;
+    try {
+      data = await fetchCachedQuery(
+        queryClient,
+        supabase,
+        ["product-inventory-history", product.id],
+        async () => {
+          const result = await supabase.rpc("get_product_inventory_history", {
+            p_product_id: product.id,
+          });
+          if (result.error) throw result.error;
+          return result.data as unknown as unknown[];
+        },
+      );
+    } catch (caught) {
+      historyError =
+        caught instanceof Error
+          ? caught
+          : new Error("Không tải được nhật ký tồn kho.");
+    }
+    if (
+      historyRequestRef.current !== historyRequest ||
+      expandedProductRef.current !== product.id
+    )
+      return;
     setHistoryBusy(false);
-    if (historyError) setError(historyError.message); else setMovements((data || []) as Movement[]);
+    if (historyError) setError(historyError.message);
+    else setMovements((data || []) as Movement[]);
   }
 
   async function loadSalesStats(productId: string, from: string, to: string) {
     if (!from || !to) return;
     const request = ++salesRequestRef.current;
     setStatsBusy(true);
-    let data: unknown = null; let statsError: Error | null = null;
-    try { data = await fetchCachedQuery(queryClient, supabase, ['product-sales-summary', productId, from, to], async () => { const result = await supabase.rpc('get_product_sales_summary', { p_product_id: productId, p_from: from, p_to: to }); if (result.error) throw result.error; return result.data; }); }
-    catch (caught) { statsError = caught instanceof Error ? caught : new Error('Không tải được thống kê bán.'); }
-    if (salesRequestRef.current !== request || expandedProductRef.current !== productId) return;
+    let data: unknown = null;
+    let statsError: Error | null = null;
+    try {
+      data = await fetchCachedQuery(
+        queryClient,
+        supabase,
+        ["product-sales-summary", productId, from, to],
+        async () => {
+          const result = await supabase.rpc("get_product_sales_summary", {
+            p_product_id: productId,
+            p_from: from,
+            p_to: to,
+          });
+          if (result.error) throw result.error;
+          return result.data;
+        },
+      );
+    } catch (caught) {
+      statsError =
+        caught instanceof Error
+          ? caught
+          : new Error("Không tải được thống kê bán.");
+    }
+    if (
+      salesRequestRef.current !== request ||
+      expandedProductRef.current !== productId
+    )
+      return;
     setStatsBusy(false);
     if (statsError) setError(statsError.message);
     else setSalesStats(data as { quantity: number; revenue: number });
   }
 
   function changeStatsRange(from: string, to: string) {
-    setStatsFrom(from); setStatsTo(to);
+    setStatsFrom(from);
+    setStatsTo(to);
     if (expandedId && from && to) void loadSalesStats(expandedId, from, to);
     else {
       salesRequestRef.current += 1;
@@ -251,123 +678,907 @@ export function ProductManagement({ canCreate, canUpdate, canUpdateCost, canView
   }
 
   const exportFields: ExportField[] = [
-    { value: 'sku', label: 'Mã hàng hóa', read: (item) => item.sku },
-    { value: 'name', label: 'Tên hàng hóa', read: (item) => item.name },
-    { value: 'unit', label: 'Đơn vị tính', read: (item) => item.unit },
-    { value: 'stock', label: 'Tồn kho', read: (item) => item.stock },
-    { value: 'status', label: 'Trạng thái', read: (item) => item.is_active ? 'Đang kinh doanh' : 'Ngừng kinh doanh' },
-    ...(canViewCost ? [{ value: 'cost', label: 'Giá vốn', read: (item: ExportProduct) => item.cost }] : []),
+    { value: "sku", label: "Mã hàng hóa", read: (item) => item.sku },
+    { value: "name", label: "Tên hàng hóa", read: (item) => item.name },
+    { value: "unit", label: "Đơn vị tính", read: (item) => item.unit },
+    { value: "stock", label: "Tồn kho", read: (item) => item.stock },
+    {
+      value: "status",
+      label: "Trạng thái",
+      read: (item) => (item.is_active ? "Đang kinh doanh" : "Ngừng kinh doanh"),
+    },
+    ...(canViewCost
+      ? [
+          {
+            value: "cost",
+            label: "Giá vốn",
+            read: (item: ExportProduct) => item.cost,
+          },
+        ]
+      : []),
     ...lists.map((list) => ({
-      value: 'price:' + list.id,
-      label: 'Giá · ' + list.name,
+      value: "price:" + list.id,
+      label: "Giá · " + list.name,
       read: (item: ExportProduct) => item.prices?.[list.id],
     })),
-    ...(exportKind === 'sales' ? [{
-      value: 'quantity_sold',
-      label: 'Số lượng đã bán trong kỳ',
-      read: (item: ExportProduct) => item.quantity_sold,
-    }] : []),
+    ...(exportKind === "sales"
+      ? [
+          {
+            value: "quantity_sold",
+            label: "Số lượng đã bán trong kỳ",
+            read: (item: ExportProduct) => item.quantity_sold,
+          },
+        ]
+      : []),
   ];
-  const tableColumns = [
-    { key: 'sku', label: 'Mã hàng', value: (product: Product) => product.sku },
-    { key: 'name', label: 'Tên hàng', value: (product: Product) => product.name },
-    { key: 'unit', label: 'Đơn vị', value: (product: Product) => product.unit },
-    { key: 'stock', label: 'Tồn kho', value: (product: Product) => Number(product.stock) },
-    ...lists.map((list) => ({ key: 'price:' + list.id, label: list.name, value: (product: Product) => Number(product.product_prices?.find((price) => price.price_list_id === list.id)?.price ?? 0) })),
-    ...(canViewCost ? [{ key: 'cost', label: 'Giá vốn', value: (product: Product) => Number(productCost(product)) }] : []),
+  const tableColumns: DataColumn<Product>[] = [
+    {
+      key: "sku",
+      label: "Mã hàng",
+      sortable: true,
+      render: () => null,
+      value: (product) => product.sku,
+    },
+    {
+      key: "name",
+      label: "Tên hàng",
+      sortable: true,
+      render: () => null,
+      value: (product) => product.name,
+    },
+    {
+      key: "unit",
+      label: "Đơn vị",
+      sortable: true,
+      render: () => null,
+      value: (product) => product.unit,
+    },
+    {
+      key: "stock",
+      label: "Tồn kho",
+      sortable: true,
+      render: () => null,
+      value: (product) => Number(product.stock),
+    },
+    ...lists.map((list) => ({
+      key: "price:" + list.id,
+      label: list.name,
+      sortable: false,
+      render: () => null,
+      value: (product: Product) =>
+        Number(
+          product.product_prices?.find(
+            (price) => price.price_list_id === list.id,
+          )?.price ?? 0,
+        ),
+    })),
+    ...(canViewCost
+      ? [
+          {
+            key: "cost",
+            label: "Giá vốn",
+            sortable: false,
+            render: () => null,
+            value: (product: Product) => Number(productCost(product)),
+          },
+        ]
+      : []),
   ];
-  const visibleColumns = tableColumns.filter((column) => !hiddenColumns.includes(column.key));
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("erp-table-order:products");
+      // Restore a client-side table preference after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setColumnOrder(
+        saved
+          ? (JSON.parse(saved) as string[])
+          : ["sku", "name", "unit", "stock"],
+      );
+    } catch {
+      setColumnOrder(["sku", "name", "unit", "stock"]);
+    }
+    setColumnOrderLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (columnOrderLoaded)
+      localStorage.setItem(
+        "erp-table-order:products",
+        JSON.stringify(columnOrder),
+      );
+  }, [columnOrder, columnOrderLoaded]);
+  const availableColumnKeys = tableColumns.map((column) => column.key);
+  const orderedColumnKeys = [
+    ...columnOrder.filter((key) => availableColumnKeys.includes(key)),
+    ...availableColumnKeys.filter((key) => !columnOrder.includes(key)),
+  ];
+  const orderedColumns = orderedColumnKeys
+    .map((key) => tableColumns.find((column) => column.key === key))
+    .filter((column): column is DataColumn<Product> => Boolean(column));
+  const visibleColumns = orderedColumns.filter(
+    (column) => !hiddenColumns.includes(column.key),
+  );
   const visibleProducts = rows;
-  const sortableProductColumns = new Set(['sku', 'name', 'unit', 'stock']);
+  function moveProductColumn(
+    source: string,
+    target: string,
+    edge: "before" | "after",
+  ) {
+    if (source === target) return;
+    setColumnOrder((current) => {
+      const order = [...orderedColumnKeys];
+      const from = order.indexOf(source);
+      if (from < 0 || !order.includes(target)) return current;
+      order.splice(from, 1);
+      const to = order.indexOf(target);
+      order.splice(to + (edge === "after" ? 1 : 0), 0, source);
+      return order;
+    });
+  }
+  const setProductSort = (column: DataColumn<unknown>) =>
+    changeSort(column.key);
 
-  async function exportProducts() {
-    if (exportBusy || selectedExportFields.length === 0) return;
-    setExportBusy(true); setError('');
-    const from = exportKind === 'sales' ? exportFrom : null;
-    const to = exportKind === 'sales' ? exportTo : null;
-    let data: unknown = null; let exportError: Error | null = null;
-    try { data = await fetchCachedQuery(queryClient, supabase, ['product-export', from, to, canViewCost], async () => { const result = await supabase.rpc('export_products', { p_from: from, p_to: to }); if (result.error) throw result.error; return result.data; }); }
-    catch (caught) { exportError = caught instanceof Error ? caught : new Error('Không xuất được hàng hóa.'); }
+  async function exportProducts(values: ExportFormValues) {
+    if (exportBusy || values.fields.length === 0) return;
+    setExportBusy(true);
+    setError("");
+    const from = values.kind === "sales" ? values.from : null;
+    const to = values.kind === "sales" ? values.to : null;
+    let data: unknown = null;
+    let exportError: Error | null = null;
+    try {
+      data = await fetchCachedQuery(
+        queryClient,
+        supabase,
+        ["product-export", from, to, canViewCost],
+        async () => {
+          const result = await supabase.rpc("export_products", {
+            p_from: from,
+            p_to: to,
+          });
+          if (result.error) throw result.error;
+          return result.data;
+        },
+      );
+    } catch (caught) {
+      exportError =
+        caught instanceof Error
+          ? caught
+          : new Error("Không xuất được hàng hóa.");
+    }
     setExportBusy(false);
-    if (exportError) { setError(exportError.message); toast.error('Không xuất được hàng hóa.'); return; }
+    if (exportError) {
+      setError(exportError.message);
+      toast.error("Không xuất được hàng hóa.");
+      return;
+    }
     const exported = (data || []) as ExportProduct[];
-    const fields = exportFields.filter((field) => selectedExportFields.includes(field.value));
-    const cell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+    const fields = exportFields.filter((field) =>
+      values.fields.includes(field.value),
+    );
+    const cell = (value: unknown) =>
+      '"' + String(value ?? "").replace(/"/g, '""') + '"';
     const content = [
-      fields.map((field) => cell(field.label)).join(','),
-      ...exported.map((item) => fields.map((field) => cell(field.read(item))).join(',')),
-    ].join('\r\n');
-    const blobUrl = URL.createObjectURL(new Blob(['\ufeff' + content], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
+      fields.map((field) => cell(field.label)).join(","),
+      ...exported.map((item) =>
+        fields.map((field) => cell(field.read(item))).join(","),
+      ),
+    ].join("\r\n");
+    const blobUrl = URL.createObjectURL(
+      new Blob(["\ufeff" + content], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
     link.href = blobUrl;
-    link.download = 'hang-hoa-' + exportKind + '-' + (from || 'hien-tai') + (to ? '-' + to : '') + '.csv';
+    link.download =
+      "hang-hoa-" +
+      values.kind +
+      "-" +
+      (from || "hien-tai") +
+      (to ? "-" + to : "") +
+      ".csv";
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
     setExportOpen(false);
-    toast.success('Đã xuất ' + exported.length + ' hàng hóa.');
+    toast.success("Đã xuất " + exported.length + " hàng hóa.");
   }
 
-  return <>
-    <div className="page-heading"><div><h1>Hàng hóa</h1><p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p></div><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-outline" onClick={() => { setError(''); setExportKind('inventory'); setSelectedExportFields(['sku', 'name', 'unit', 'stock']); setExportOpen(true); }}><Download size={15} /> Xuất dữ liệu</button>{canCreate && <button className="btn btn-outline" onClick={() => startEdit()}><Plus size={16} /> Thêm hàng hóa</button>}</div></div>
-    {error && !draft && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
-    <div className="product-workspace">
-    <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
-      <div className="filter-panel-title"><Boxes size={17} /><span>Bộ lọc</span></div>
-      <label className="filter-label" htmlFor="product-search">Tìm hàng hóa</label>
-      <div className="product-search"><SearchInputField id="product-search" aria-label="Tìm hàng hóa" placeholder="Tên hàng hóa" value={search} onChange={(value) => updateUrl(1, size, value)} onClear={() => updateUrl(1, size, '')} /></div>
-      <fieldset className="filter-group"><legend>Tình trạng tồn kho</legend>
-        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'all'} onChange={() => updateUrl(1, size, search, 'all')} />Tất cả hàng hóa</label>
-        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'in-stock'} onChange={() => updateUrl(1, size, search, 'in-stock')} />Còn hàng</label>
-        <label className="filter-option"><input type="radio" name="stock-filter" checked={stockFilter === 'out-of-stock'} onChange={() => updateUrl(1, size, search, 'out-of-stock')} />Hết hàng</label>
-      </fieldset>
-      <button className="btn btn-text filter-reset" onClick={() => updateUrl(1, size, '', 'all')}>Xóa bộ lọc</button>
-    </aside>
-    <div className="product-results"><div className="results-toolbar"><span className="muted">{total} mặt hàng</span></div>
-    {loading ? <LoadingSkeleton rows={8} /> : <section className="card table-wrap"><div className="data-table-tools"><span className="table-tools-summary"><b>{total}</b> mặt hàng</span><button className="btn btn-outline" aria-expanded={columnMenuOpen} onClick={() => setColumnMenuOpen((value) => !value)}><FaTable /> Cột</button>{columnMenuOpen && <div className="column-menu" role="group" aria-label="Hiện cột">{tableColumns.map((column) => <label key={column.key}><input type="checkbox" checked={!hiddenColumns.includes(column.key)} onChange={(event) => setHiddenColumns((current) => event.target.checked ? [...current, column.key] : current.filter((key) => key !== column.key))} />{column.label}</label>)}</div>}</div><table><thead><tr>{visibleColumns.map((column) => <th key={column.key}>{sortableProductColumns.has(column.key) ? <button type="button" className="table-sort" aria-label={`Sắp xếp theo ${column.label}`} onClick={() => changeSort(column.key)}>{column.label}{sort?.key === column.key ? sort.direction === 'asc' ? <FaSortUp className="sort-icon asc" /> : <FaSortDown className="sort-icon desc" /> : <FaSort className="sort-icon" />}</button> : column.label}</th>)}<th></th></tr></thead>
-      <tbody>{visibleProducts.map((product) => <Fragment key={product.id}>
-        <tr className="product-row" onClick={() => void toggleExpanded(product)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void toggleExpanded(product); } }} tabIndex={0} aria-expanded={expandedId === product.id}>
-          {visibleColumns.some((column) => column.key === 'sku') && <td className="muted">{product.sku}</td>}{visibleColumns.some((column) => column.key === 'name') && <td style={{ fontWeight: 600 }}>{product.name}</td>}{visibleColumns.some((column) => column.key === 'unit') && <td>{product.unit}</td>}{visibleColumns.some((column) => column.key === 'stock') && <td>{formatQuantity(product.stock)}</td>}{lists.filter((list) => !hiddenColumns.includes('price:' + list.id)).map((list) => <td key={list.id} className="money-cell">{inlineMoneyCell(product, list.id, Number(product.product_prices?.find((item) => item.price_list_id === list.id)?.price ?? 0))}</td>)}{canViewCost && !hiddenColumns.includes('cost') && <td className="money-cell">{inlineMoneyCell(product, null, Number(productCost(product)))}</td>}
-          <td><div className="action-list">{canUpdate && <button className="btn btn-quiet" title="Chỉnh sửa" aria-label={'Chỉnh sửa ' + product.name} onClick={(event) => { event.stopPropagation(); startEdit(product); }}><Pencil size={15} /></button>}{canArchive && <button className="btn btn-danger" title="Ngừng kinh doanh" aria-label={'Ngừng kinh doanh ' + product.name} onClick={(event) => { event.stopPropagation(); void archive(product); }}><X size={16} /></button>}</div></td>
-        </tr>
-        {expandedId === product.id && <tr><td colSpan={visibleColumns.length + 1} style={{ padding: 0 }}>
-          <div className="product-expanded">
-            <div className="stock-tabs" role="tablist" aria-label="Thông tin hàng hóa">
-              <button type="button" className={'stock-tab' + (activeTab === 'history' ? ' active' : '')} role="tab" aria-selected={activeTab === 'history'} onClick={() => setActiveTab('history')}>Nhật ký tồn kho</button>
-              <button type="button" className={'stock-tab' + (activeTab === 'stats' ? ' active' : '')} role="tab" aria-selected={activeTab === 'stats'} onClick={() => { setActiveTab('stats'); void loadSalesStats(product.id, statsFrom || todayLocal(), statsTo || todayLocal()); }}>Thống kê bán</button>
-            </div>
-            {activeTab === 'history' ? <div className="table-wrap"><table style={{ minWidth: 600 }}><thead><tr><th>Thời gian</th><th>Khách / đơn nhập</th><th>Thay đổi</th><th>Tồn sau giao dịch</th><th>Người thực hiện</th></tr></thead><tbody>
-              {movements.map((movement) => <tr key={movement.id}><td>{formatDateTime(movement.created_at)}</td><td>{movement.counterparty}</td><td>{formatQuantity(Number(movement.quantity_change))} · {movement.reason}</td><td>{movement.stock_after == null ? '—' : formatQuantity(Number(movement.stock_after))}</td><td>{movement.actor_name}</td></tr>)}
-              {!movements.length && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>{historyBusy ? 'Đang tải nhật ký…' : 'Chưa có giao dịch tồn kho.'}</td></tr>}
-            </tbody></table></div> : <div style={{ display: 'grid', gap: 12 }}>
-              <DateRangeInput start={statsFrom} end={statsTo} ariaLabel="Khoảng thời gian thống kê bán" onChange={changeStatsRange} />
-              <div className="card" style={{ padding: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div><div className="muted" style={{ fontSize: 12 }}>{statsBusy ? 'Đang tính…' : 'Số lượng bán trong kỳ'}</div><b>{salesStats ? formatQuantity(Number(salesStats.quantity)) + ' ' + product.unit : '—'}</b></div>
-                <div><div className="muted" style={{ fontSize: 12 }}>Doanh thu trong kỳ</div><b>{salesStats ? formatVnd(Number(salesStats.revenue)) : '—'}</b></div>
-              </div>
-            </div>}
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Hàng hóa</h1>
+          <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button
+            className="btn btn-outline"
+            onClick={() => {
+              setError("");
+              exportForm.reset({
+                kind: "inventory",
+                from: todayLocal(),
+                to: todayLocal(),
+                fields: ["sku", "name", "unit", "stock"],
+              });
+              setExportOpen(true);
+            }}
+          >
+            <Download size={15} /> Xuất dữ liệu
+          </button>
+          {canCreate && (
+            <button className="btn btn-outline" onClick={() => startEdit()}>
+              <Plus size={16} /> Thêm hàng hóa
+            </button>
+          )}
+        </div>
+      </div>
+      {error && !draft && (
+        <div className="alert" style={{ marginBottom: 12 }}>
+          {error}
+        </div>
+      )}
+      <div className="product-workspace">
+        <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
+          <div className="filter-panel-title">
+            <Boxes size={17} />
+            <span>Bộ lọc</span>
           </div>
-        </td></tr>}
-      </Fragment>)}
-      {rows.length === 0 && <tr><td colSpan={Math.max(6, 5 + lists.length + (canViewCost ? 1 : 0))} className="muted" style={{ textAlign: 'center', padding: 36 }}>Chưa có hàng hóa phù hợp.</td></tr>}</tbody></table>
-      <div className="pagination"><div>Trang {page} · {total} kết quả</div><div style={{ display: 'flex', alignItems: 'center', gap: 9 }}><div style={{ width: 120 }}><AppSelect ariaLabel="Số hàng hóa trên trang" value={size} options={[20, 50, 100].map((value) => ({ value: String(value), label: value + ' / trang' }))} onChange={(value) => updateUrl(1, Number(value))} /></div><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page <= 1} onClick={() => updateUrl(page - 1)}><ChevronLeft size={15} /></button><button className="btn btn-secondary" style={{ minHeight: 32, padding: '0 8px' }} disabled={page * size >= total} onClick={() => updateUrl(page + 1)}><ChevronRight size={15} /></button></div></div>
-    </section>}
-    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
-    {exportOpen && <div className="modal-backdrop"><section className="modal card" role="dialog" aria-modal="true" aria-label="Cấu hình xuất hàng hóa"><div className="modal-title"><h2>Xuất hàng hóa</h2><button className="btn btn-quiet" onClick={() => setExportOpen(false)}><X size={18} /></button></div>
-      <div className="form-label">Loại dữ liệu</div><div style={{ display: 'flex', gap: 8, margin: '7px 0 14px' }}><button type="button" className={'btn ' + (exportKind === 'inventory' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('inventory')}>Tồn kho hiện tại</button><button type="button" className={'btn ' + (exportKind === 'sales' ? 'btn-primary' : 'btn-secondary')} onClick={() => setExportKind('sales')}>Số lượng đã bán</button></div>
-      {exportKind === 'sales' && <div style={{ marginBottom: 14 }}><DateRangeInput start={exportFrom} end={exportTo} ariaLabel="Khoảng thời gian xuất số lượng bán" onChange={(from, to) => { setExportFrom(from); setExportTo(to); }} /></div>}
-      <div className="form-label" style={{ marginBottom: 8 }}>Chọn cột xuất</div><div className="permission-grid">
-        {exportFields.map((field) => <label key={field.value} className="permission-option"><input type="checkbox" checked={selectedExportFields.includes(field.value)} onChange={(event) => setSelectedExportFields((current) => event.target.checked ? [...current, field.value] : current.filter((value) => value !== field.value))} />{field.label}</label>)}
-      </div>{error && <div className="alert" style={{ marginTop: 12 }}>{error}</div>}
-      <div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setExportOpen(false)}>Hủy</button><button className="btn btn-primary" disabled={exportBusy || selectedExportFields.length === 0 || (exportKind === 'sales' && (!exportFrom || !exportTo))} onClick={() => void exportProducts()}>{exportBusy ? 'Đang xuất…' : 'Tải CSV'}</button></div>
-    </section></div>}
-    </div></div>
-    {draft && <div className="modal-backdrop"><section className="modal card"><div className="modal-title"><h2>{draft.id ? 'Chỉnh sửa hàng hóa' : 'Thêm hàng hóa'}</h2><button className="btn btn-quiet" onClick={() => { setDraft(null); setError(''); }}><X size={18} /></button></div>
-      <form onSubmit={save}><div className="modal-form"><label className="form-label span-2">Tên hàng hóa<input className="field" required autoFocus value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-        <label className="form-label">Đơn vị tính<input className="field" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} placeholder="cái, kg, lít…" /></label>
-      <label className="form-label">Tồn kho<NumberInputField step={0.001} value={draft.stock} onChange={(stock) => setDraft({ ...draft, stock })} /></label>
-        {canUpdateCost && <label className="form-label span-2">Giá vốn (VNĐ)<NumberInputField min={0} step={1} value={draft.cost} onChange={(cost) => setDraft({ ...draft, cost })} /></label>}
-        {lists.map((list) => <label className="form-label" key={list.id}>{list.name} (VNĐ)<NumberInputField min={0} step={1} value={draft.prices[list.id] ?? '0'} onChange={(price) => setDraft({ ...draft, prices: { ...draft.prices, [list.id]: price } })} /></label>)}
-      </div>{error && <div className="alert" style={{ marginTop: 14 }}>{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu hàng hóa'}</button></div></form>
-    </section></div>}
-  </>;
+          <label className="filter-label" htmlFor="product-search">
+            Tìm hàng hóa
+          </label>
+          <div className="product-search">
+            <SearchInputField
+              id="product-search"
+              aria-label="Tìm hàng hóa"
+              placeholder="Tên hàng hóa"
+              value={search}
+              onChange={(value) => updateUrl(1, size, value)}
+              onClear={() => updateUrl(1, size, "")}
+            />
+          </div>
+          <fieldset className="filter-group">
+            <legend>Tình trạng tồn kho</legend>
+            <label className="filter-option">
+              <input
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "all"}
+                onChange={() => updateUrl(1, size, search, "all")}
+              />
+              Tất cả hàng hóa
+            </label>
+            <label className="filter-option">
+              <input
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "in-stock"}
+                onChange={() => updateUrl(1, size, search, "in-stock")}
+              />
+              Còn hàng
+            </label>
+            <label className="filter-option">
+              <input
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "out-of-stock"}
+                onChange={() => updateUrl(1, size, search, "out-of-stock")}
+              />
+              Hết hàng
+            </label>
+          </fieldset>
+          <button
+            className="btn btn-text filter-reset"
+            onClick={() => updateUrl(1, size, "", "all")}
+          >
+            Xóa bộ lọc
+          </button>
+        </aside>
+        <div className="product-results">
+          {loading ? (
+            <LoadingSkeleton rows={8} />
+          ) : (
+            <section className="card table-wrap">
+              <div className="data-table-tools">
+                <span className="table-tools-summary">
+                  <b>{total}</b> mặt hàng
+                </span>
+                <div className="data-table-tools-actions">
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    aria-expanded={columnMenuOpen}
+                    onClick={() => setColumnMenuOpen((value) => !value)}
+                  >
+                    <FaTable /> Cột
+                  </button>
+                  {columnMenuOpen && (
+                    <div
+                      className="column-menu"
+                      role="group"
+                      aria-label="Hiện cột"
+                    >
+                      {tableColumns.map((column) => (
+                        <label key={column.key}>
+                          <input
+                            type="checkbox"
+                            checked={!hiddenColumns.includes(column.key)}
+                            onChange={(event) =>
+                              setHiddenColumns((current) =>
+                                event.target.checked
+                                  ? current.filter((key) => key !== column.key)
+                                  : current.includes(column.key)
+                                    ? current
+                                    : [...current, column.key],
+                              )
+                            }
+                          />
+                          {column.label}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    {visibleColumns.map((column) => (
+                      <DraggableHeader
+                        key={column.key}
+                        column={column as DataColumn<unknown>}
+                        dragging={draggedColumn}
+                        setDragging={setDraggedColumn}
+                        sort={sort}
+                        setSort={setProductSort}
+                        onMove={moveProductColumn}
+                      />
+                    ))}
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleProducts.map((product) => (
+                    <Fragment key={product.id}>
+                      <tr
+                        className="product-row"
+                        onClick={() => void toggleExpanded(product)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            void toggleExpanded(product);
+                          }
+                        }}
+                        tabIndex={0}
+                        aria-expanded={expandedId === product.id}
+                      >
+                        {visibleColumns.some(
+                          (column) => column.key === "sku",
+                        ) && <td className="muted">{product.sku}</td>}
+                        {visibleColumns.some(
+                          (column) => column.key === "name",
+                        ) && (
+                          <td style={{ fontWeight: 600 }}>{product.name}</td>
+                        )}
+                        {visibleColumns.some(
+                          (column) => column.key === "unit",
+                        ) && <td>{product.unit}</td>}
+                        {visibleColumns.some(
+                          (column) => column.key === "stock",
+                        ) && <td>{formatQuantity(product.stock)}</td>}
+                        {lists
+                          .filter(
+                            (list) =>
+                              !hiddenColumns.includes("price:" + list.id),
+                          )
+                          .map((list) => (
+                            <td key={list.id} className="money-cell">
+                              {inlineMoneyCell(
+                                product,
+                                list.id,
+                                Number(
+                                  product.product_prices?.find(
+                                    (item) => item.price_list_id === list.id,
+                                  )?.price ?? 0,
+                                ),
+                              )}
+                            </td>
+                          ))}
+                        {canViewCost && !hiddenColumns.includes("cost") && (
+                          <td className="money-cell">
+                            {inlineMoneyCell(
+                              product,
+                              null,
+                              Number(productCost(product)),
+                            )}
+                          </td>
+                        )}
+                        <td>
+                          <div className="action-list">
+                            {canUpdate && (
+                              <button
+                                className="btn btn-quiet"
+                                title="Chỉnh sửa"
+                                aria-label={"Chỉnh sửa " + product.name}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  startEdit(product);
+                                }}
+                              >
+                                <Pencil size={15} />
+                              </button>
+                            )}
+                            {canArchive && (
+                              <button
+                                className="btn btn-danger"
+                                title="Ngừng kinh doanh"
+                                aria-label={"Ngừng kinh doanh " + product.name}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  void archive(product);
+                                }}
+                              >
+                                <X size={16} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {expandedId === product.id && (
+                        <tr>
+                          <td
+                            colSpan={visibleColumns.length + 1}
+                            style={{ padding: 0 }}
+                          >
+                            <div className="product-expanded">
+                              <div
+                                className="stock-tabs"
+                                role="tablist"
+                                aria-label="Thông tin hàng hóa"
+                              >
+                                <button
+                                  type="button"
+                                  className={
+                                    "stock-tab" +
+                                    (activeTab === "history" ? " active" : "")
+                                  }
+                                  role="tab"
+                                  aria-selected={activeTab === "history"}
+                                  onClick={() => setActiveTab("history")}
+                                >
+                                  Nhật ký tồn kho
+                                </button>
+                                <button
+                                  type="button"
+                                  className={
+                                    "stock-tab" +
+                                    (activeTab === "stats" ? " active" : "")
+                                  }
+                                  role="tab"
+                                  aria-selected={activeTab === "stats"}
+                                  onClick={() => {
+                                    setActiveTab("stats");
+                                    void loadSalesStats(
+                                      product.id,
+                                      statsFrom || todayLocal(),
+                                      statsTo || todayLocal(),
+                                    );
+                                  }}
+                                >
+                                  Thống kê bán
+                                </button>
+                              </div>
+                              {activeTab === "history" ? (
+                                <div className="table-wrap">
+                                  <table style={{ minWidth: 600 }}>
+                                    <thead>
+                                      <tr>
+                                        <th>Thời gian</th>
+                                        <th>Khách / đơn nhập</th>
+                                        <th>Thay đổi</th>
+                                        <th>Tồn sau giao dịch</th>
+                                        <th>Người thực hiện</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {movements.map((movement) => (
+                                        <tr key={movement.id}>
+                                          <td>
+                                            {formatDateTime(
+                                              movement.created_at,
+                                            )}
+                                          </td>
+                                          <td>{movement.counterparty}</td>
+                                          <td>
+                                            {formatQuantity(
+                                              Number(movement.quantity_change),
+                                            )}{" "}
+                                            · {movement.reason}
+                                          </td>
+                                          <td>
+                                            {movement.stock_after == null
+                                              ? "—"
+                                              : formatQuantity(
+                                                  Number(movement.stock_after),
+                                                )}
+                                          </td>
+                                          <td>{movement.actor_name}</td>
+                                        </tr>
+                                      ))}
+                                      {!movements.length && (
+                                        <tr>
+                                          <td
+                                            colSpan={5}
+                                            className="muted"
+                                            style={{ textAlign: "center" }}
+                                          >
+                                            {historyBusy
+                                              ? "Đang tải nhật ký…"
+                                              : "Chưa có giao dịch tồn kho."}
+                                          </td>
+                                        </tr>
+                                      )}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ) : (
+                                <div style={{ display: "grid", gap: 12 }}>
+                                  <DateRangeInput
+                                    start={statsFrom}
+                                    end={statsTo}
+                                    ariaLabel="Khoảng thời gian thống kê bán"
+                                    onChange={changeStatsRange}
+                                  />
+                                  <div
+                                    className="card"
+                                    style={{
+                                      padding: 14,
+                                      display: "grid",
+                                      gridTemplateColumns: "1fr 1fr",
+                                      gap: 12,
+                                    }}
+                                  >
+                                    <div>
+                                      <div
+                                        className="muted"
+                                        style={{ fontSize: 12 }}
+                                      >
+                                        {statsBusy
+                                          ? "Đang tính…"
+                                          : "Số lượng bán trong kỳ"}
+                                      </div>
+                                      <b>
+                                        {salesStats
+                                          ? formatQuantity(
+                                              Number(salesStats.quantity),
+                                            ) +
+                                            " " +
+                                            product.unit
+                                          : "—"}
+                                      </b>
+                                    </div>
+                                    <div>
+                                      <div
+                                        className="muted"
+                                        style={{ fontSize: 12 }}
+                                      >
+                                        Doanh thu trong kỳ
+                                      </div>
+                                      <b>
+                                        {salesStats
+                                          ? formatVnd(
+                                              Number(salesStats.revenue),
+                                            )
+                                          : "—"}
+                                      </b>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                  {rows.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={Math.max(
+                          6,
+                          5 + lists.length + (canViewCost ? 1 : 0),
+                        )}
+                        className="muted"
+                        style={{ textAlign: "center", padding: 36 }}
+                      >
+                        Chưa có hàng hóa phù hợp.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+              <div className="pagination">
+                <div>
+                  Trang {page} · {total} kết quả
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                  <div style={{ width: 120 }}>
+                    <AppSelect
+                      ariaLabel="Số hàng hóa trên trang"
+                      value={size}
+                      options={[20, 50, 100].map((value) => ({
+                        value: String(value),
+                        label: value + " / trang",
+                      }))}
+                      onChange={(value) => updateUrl(1, Number(value))}
+                    />
+                  </div>
+                  <button
+                    className="btn btn-secondary"
+                    style={{ minHeight: 32, padding: "0 8px" }}
+                    disabled={page <= 1}
+                    onClick={() => updateUrl(page - 1)}
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    style={{ minHeight: 32, padding: "0 8px" }}
+                    disabled={page * size >= total}
+                    onClick={() => updateUrl(page + 1)}
+                  >
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+          <ConfirmDialog
+            request={confirmRequest}
+            onCancel={() => {
+              confirmAction.current = null;
+              setConfirmRequest(null);
+            }}
+            onConfirm={() => {
+              const action = confirmAction.current;
+              confirmAction.current = null;
+              setConfirmRequest(null);
+              if (action) void action();
+            }}
+          />
+          {exportOpen && (
+            <div className="modal-backdrop">
+              <form
+                className="modal card"
+                onSubmit={exportForm.handleSubmit(exportProducts)}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Cấu hình xuất hàng hóa"
+              >
+                <div className="modal-title">
+                  <h2>Xuất hàng hóa</h2>
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    onClick={() => setExportOpen(false)}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="form-label">Loại dữ liệu</div>
+                <div style={{ display: "flex", gap: 8, margin: "7px 0 14px" }}>
+                  <button
+                    type="button"
+                    className={
+                      "btn " +
+                      (exportKind === "inventory"
+                        ? "btn-primary"
+                        : "btn-secondary")
+                    }
+                    onClick={() => exportForm.setValue("kind", "inventory")}
+                  >
+                    Tồn kho hiện tại
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      "btn " +
+                      (exportKind === "sales" ? "btn-primary" : "btn-secondary")
+                    }
+                    onClick={() => exportForm.setValue("kind", "sales")}
+                  >
+                    Số lượng đã bán
+                  </button>
+                </div>
+                {exportKind === "sales" && (
+                  <div style={{ marginBottom: 14 }}>
+                    <DateRangeInput
+                      start={exportFrom}
+                      end={exportTo}
+                      ariaLabel="Khoảng thời gian xuất số lượng bán"
+                      onChange={(from, to) => {
+                        exportForm.setValue("from", from);
+                        exportForm.setValue("to", to);
+                      }}
+                    />
+                  </div>
+                )}
+                <div className="form-label" style={{ marginBottom: 8 }}>
+                  Chọn cột xuất
+                </div>
+                <div className="permission-grid">
+                  {exportFields.map((field) => (
+                    <label key={field.value} className="permission-option">
+                      <input
+                        type="checkbox"
+                        checked={selectedExportFields.includes(field.value)}
+                        onChange={(event) =>
+                          exportForm.setValue(
+                            "fields",
+                            event.target.checked
+                              ? [...selectedExportFields, field.value]
+                              : selectedExportFields.filter(
+                                  (value) => value !== field.value,
+                                ),
+                          )
+                        }
+                      />
+                      {field.label}
+                    </label>
+                  ))}
+                </div>
+                {error && (
+                  <div className="alert" style={{ marginTop: 12 }}>
+                    {error}
+                  </div>
+                )}
+                <div className="form-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setExportOpen(false)}
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={
+                      exportBusy ||
+                      selectedExportFields.length === 0 ||
+                      (exportKind === "sales" && (!exportFrom || !exportTo))
+                    }
+                  >
+                    {exportBusy ? "Đang xuất…" : "Tải CSV"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+      {draft && (
+        <div className="modal-backdrop">
+          <section className="modal card">
+            <div className="modal-title">
+              <h2>{draft.id ? "Chỉnh sửa hàng hóa" : "Thêm hàng hóa"}</h2>
+              <button
+                className="btn btn-quiet"
+                onClick={() => {
+                  setDraft(null);
+                  setError("");
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={productForm.handleSubmit(save)}>
+              <div className="modal-form">
+                <label className="form-label span-2">
+                  Tên hàng hóa
+                  <input
+                    className="field"
+                    required
+                    autoFocus
+                    {...productForm.register("name", { required: true })}
+                  />
+                </label>
+                <label className="form-label">
+                  Đơn vị tính
+                  <input
+                    className="field"
+                    {...productForm.register("unit")}
+                    placeholder="cái, kg, lít…"
+                  />
+                </label>
+                <label className="form-label">
+                  Tồn kho
+                  <Controller
+                    control={productForm.control}
+                    name="stock"
+                    rules={{
+                      required: true,
+                      validate: (value) =>
+                        Number.isFinite(Number(value)) ||
+                        "Số tồn không hợp lệ.",
+                    }}
+                    render={({ field }) => (
+                      <NumberInputField
+                        step={0.001}
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                </label>
+                {canUpdateCost && (
+                  <label className="form-label span-2">
+                    Giá vốn (VNĐ)
+                    <Controller
+                      control={productForm.control}
+                      name="cost"
+                      rules={{
+                        required: true,
+                        validate: (value) =>
+                          (Number.isFinite(Number(value)) &&
+                            Number(value) >= 0) ||
+                          "Giá vốn không hợp lệ.",
+                      }}
+                      render={({ field }) => (
+                        <NumberInputField
+                          min={0}
+                          step={1}
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </label>
+                )}
+                {lists.map((list) => (
+                  <label className="form-label" key={list.id}>
+                    {list.name} (VNĐ)
+                    <Controller
+                      control={productForm.control}
+                      name={`prices.${list.id}`}
+                      rules={{
+                        required: true,
+                        validate: (value) =>
+                          (Number.isFinite(Number(value)) &&
+                            Number(value) >= 0) ||
+                          `Giá trong bảng "${list.name}" không hợp lệ.`,
+                      }}
+                      render={({ field }) => (
+                        <NumberInputField
+                          min={0}
+                          step={1}
+                          value={field.value ?? "0"}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </label>
+                ))}
+              </div>
+              {error && (
+                <div className="alert" style={{ marginTop: 14 }}>
+                  {error}
+                </div>
+              )}
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setDraft(null)}
+                >
+                  Hủy
+                </button>
+                <button className="btn btn-primary" disabled={busy}>
+                  {busy ? "Đang lưu…" : "Lưu hàng hóa"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
 }

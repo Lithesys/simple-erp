@@ -1,32 +1,226 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import { useQueryClient } from '@tanstack/react-query';
-import { fetchCachedQuery } from '@/lib/query-cache';
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { createClient } from "@/lib/supabase/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchCachedQuery } from "@/lib/query-cache";
 
 export function AccountSettings() {
   const supabase = createClient();
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState(''); const [name, setName] = useState(''); const [oldPassword, setOldPassword] = useState(''); const [newPassword, setNewPassword] = useState(''); const [confirmPassword, setConfirmPassword] = useState(''); const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { let active = true; void fetchCachedQuery(queryClient, supabase, ['account-settings'], async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) throw new Error('Phiên đăng nhập đã hết hạn.'); const { data, error } = await supabase.from('profiles').select('display_name').eq('id', user.id).single(); if (error) throw error; return { email: user.email || '', name: data?.display_name || '' }; }).then((profile) => { if (active) { setEmail(profile.email); setName(profile.name); } }).catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Không tải được thông tin tài khoản.'); }); return () => { active = false; }; }, [queryClient, supabase]);
-  async function save(event: React.FormEvent) { event.preventDefault(); setBusy(true); setError(''); setMessage('');
-    const authUpdate: { email?: string } = {}; if (email) authUpdate.email = email;
-    if (Object.keys(authUpdate).length) { const { error: authError } = await supabase.auth.updateUser(authUpdate); if (authError) { setError(authError.message); setBusy(false); return; } }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setError('Phiên đăng nhập đã hết hạn.'); setBusy(false); return; }
-    const { error: profileError } = await supabase.from('profiles').update({ display_name: name }).eq('id', user.id);
-    setBusy(false); if (profileError) setError(profileError.message); else { await queryClient.invalidateQueries({ queryKey: ['account-settings'] }); setMessage('Đã lưu thay đổi. Nếu đổi email, hãy xác nhận email mới theo hướng dẫn từ Supabase.'); }
+  const profileForm = useForm<{ email: string; name: string }>({
+    defaultValues: { email: "", name: "" },
+  });
+  const passwordForm = useForm<{
+    oldPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }>({
+    defaultValues: { oldPassword: "", newPassword: "", confirmPassword: "" },
+  });
+  const busy =
+    profileForm.formState.isSubmitting || passwordForm.formState.isSubmitting;
+  const {
+    register: registerProfile,
+    handleSubmit: submitProfile,
+    reset: resetProfile,
+  } = profileForm;
+  const {
+    register: registerPassword,
+    handleSubmit: submitPassword,
+    reset: resetPassword,
+    getValues: getPasswordValues,
+  } = passwordForm;
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void fetchCachedQuery(
+      queryClient,
+      supabase,
+      ["account-settings"],
+      async () => {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) throw new Error("Phiên đăng nhập đã hết hạn.");
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("display_name")
+          .eq("id", user.id)
+          .single();
+        if (error) throw error;
+        return { email: user.email || "", name: data?.display_name || "" };
+      },
+    )
+      .then((profile) => {
+        if (active) resetProfile(profile);
+      })
+      .catch((caught) => {
+        if (active)
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được thông tin tài khoản.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [queryClient, supabase, resetProfile]);
+  async function save(values: { email: string; name: string }) {
+    setError("");
+    setMessage("");
+    const authUpdate: { email?: string } = {};
+    if (values.email) authUpdate.email = values.email;
+    if (Object.keys(authUpdate).length) {
+      const { error: authError } = await supabase.auth.updateUser(authUpdate);
+      if (authError) {
+        setError(authError.message);
+        return;
+      }
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setError("Phiên đăng nhập đã hết hạn.");
+      return;
+    }
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({ display_name: values.name })
+      .eq("id", user.id);
+    if (profileError) setError(profileError.message);
+    else {
+      await queryClient.invalidateQueries({ queryKey: ["account-settings"] });
+      setMessage(
+        "Đã lưu thay đổi. Nếu đổi email, hãy xác nhận email mới theo hướng dẫn từ Supabase.",
+      );
+    }
   }
-  async function changePassword(event: React.FormEvent) {
-    event.preventDefault(); setError(''); setMessage('');
-    if (newPassword.length < 8) { setError('Mật khẩu mới cần ít nhất 8 ký tự.'); return; }
-    if (newPassword !== confirmPassword) { setError('Mật khẩu xác nhận không khớp.'); return; }
-    setBusy(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password: newPassword, current_password: oldPassword });
-    setBusy(false);
+  async function changePassword(values: {
+    oldPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }) {
+    setError("");
+    setMessage("");
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: values.newPassword,
+      current_password: values.oldPassword,
+    });
     if (updateError) setError(updateError.message);
-    else { setOldPassword(''); setNewPassword(''); setConfirmPassword(''); setMessage('Đã đổi mật khẩu.'); }
+    else {
+      resetPassword();
+      setMessage("Đã đổi mật khẩu.");
+    }
   }
-  return <><div className="page-heading"><div><h1>Tài khoản của tôi</h1><p>Cập nhật email đăng nhập và tên hiển thị.</p></div></div><section className="card" style={{ maxWidth: 560, padding: 22 }}><form className="auth-form" style={{ marginTop: 0 }} onSubmit={save}><label className="form-label">Email đăng nhập<input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label className="form-label">Tên hiển thị<input className="field" value={name} onChange={(e) => setName(e.target.value)} /></label>{error && <div className="alert">{error}</div>}{message && <div className="badge badge-green" style={{ display: 'block', borderRadius: 8, padding: 10 }}>{message}</div>}<button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu thay đổi'}</button></form></section><section className="card" style={{ maxWidth: 560, padding: 22, marginTop: 14 }}><h2 style={{ marginTop: 0, fontSize: 17 }}>Đổi mật khẩu</h2><form className="auth-form" style={{ marginTop: 0 }} onSubmit={changePassword}><label className="form-label">Mật khẩu hiện tại<input className="field" type="password" autoComplete="current-password" required value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} /></label><label className="form-label">Mật khẩu mới<input className="field" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label><label className="form-label">Xác nhận mật khẩu mới<input className="field" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} /></label>{error && <div className="alert">{error}</div>}{message && <div className="badge badge-green" style={{ display: 'block', borderRadius: 8, padding: 10 }}>{message}</div>}<button className="btn btn-primary" disabled={busy}>{busy ? 'Đang cập nhật…' : 'Đổi mật khẩu'}</button></form></section></>;
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Tài khoản của tôi</h1>
+          <p>Cập nhật email đăng nhập và tên hiển thị.</p>
+        </div>
+      </div>
+      <section className="card" style={{ maxWidth: 560, padding: 22 }}>
+        <form
+          className="auth-form"
+          style={{ marginTop: 0 }}
+          onSubmit={submitProfile(save)}
+        >
+          <label className="form-label">
+            Email đăng nhập
+            <input
+              className="field"
+              type="email"
+              required
+              {...registerProfile("email", { required: true })}
+            />
+          </label>
+          <label className="form-label">
+            Tên hiển thị
+            <input className="field" {...registerProfile("name")} />
+          </label>
+          {error && <div className="alert">{error}</div>}
+          {message && (
+            <div
+              className="badge badge-green"
+              style={{ display: "block", borderRadius: 8, padding: 10 }}
+            >
+              {message}
+            </div>
+          )}
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Đang lưu…" : "Lưu thay đổi"}
+          </button>
+        </form>
+      </section>
+      <section
+        className="card"
+        style={{ maxWidth: 560, padding: 22, marginTop: 14 }}
+      >
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>Đổi mật khẩu</h2>
+        <form
+          className="auth-form"
+          style={{ marginTop: 0 }}
+          onSubmit={submitPassword(changePassword)}
+        >
+          <label className="form-label">
+            Mật khẩu hiện tại
+            <input
+              className="field"
+              type="password"
+              autoComplete="current-password"
+              required
+              {...registerPassword("oldPassword", { required: true })}
+            />
+          </label>
+          <label className="form-label">
+            Mật khẩu mới
+            <input
+              className="field"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+              {...registerPassword("newPassword", {
+                required: true,
+                minLength: 8,
+              })}
+            />
+          </label>
+          <label className="form-label">
+            Xác nhận mật khẩu mới
+            <input
+              className="field"
+              type="password"
+              autoComplete="new-password"
+              required
+              {...registerPassword("confirmPassword", {
+                required: true,
+                validate: (value) =>
+                  value === getPasswordValues("newPassword") ||
+                  "Mật khẩu xác nhận không khớp.",
+              })}
+            />
+          </label>
+          {error && <div className="alert">{error}</div>}
+          {message && (
+            <div
+              className="badge badge-green"
+              style={{ display: "block", borderRadius: 8, padding: 10 }}
+            >
+              {message}
+            </div>
+          )}
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? "Đang cập nhật…" : "Đổi mật khẩu"}
+          </button>
+        </form>
+      </section>
+    </>
+  );
 }

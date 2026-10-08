@@ -6,17 +6,17 @@
 
 ## Màu
 
-| Token | Giá trị | Sử dụng |
-| --- | --- | --- |
-| `--primary` | `#0070F4` | Thanh trên, nút chính, tổng thanh toán |
-| `--secondary` | `#677484` | Nút phụ và nút In |
-| `--text-primary` | `#15171A` | Nội dung |
-| `--text-secondary` | `#525D6A` | Chú thích |
-| `--text-icon` | `#292E35` | Thao tác icon |
-| `--surface` | `#FFFFFF` | Panel, ô nhập |
-| `--surface-subtle` | `#F7F8F9` | Vùng phụ |
-| `--background` | `#F0F1F3` | Nền trang, tìm khách |
-| `--background-end` | `#E8EAED` | Cuối gradient nền |
+| Token              | Giá trị   | Sử dụng                                |
+| ------------------ | --------- | -------------------------------------- |
+| `--primary`        | `#0070F4` | Thanh trên, nút chính, tổng thanh toán |
+| `--secondary`      | `#677484` | Nút phụ và nút In                      |
+| `--text-primary`   | `#15171A` | Nội dung                               |
+| `--text-secondary` | `#525D6A` | Chú thích                              |
+| `--text-icon`      | `#292E35` | Thao tác icon                          |
+| `--surface`        | `#FFFFFF` | Panel, ô nhập                          |
+| `--surface-subtle` | `#F7F8F9` | Vùng phụ                               |
+| `--background`     | `#F0F1F3` | Nền trang, tìm khách                   |
+| `--background-end` | `#E8EAED` | Cuối gradient nền                      |
 
 Màu trạng thái bổ sung gồm `--success`, `--warning`, `--danger` và nền `*-subtle`; đường viền dùng `--border`, `--border-subtle`. Hóa đơn dùng `--print-text`, `--print-border` để giữ độ tương phản khi in. Backdrop dùng `--overlay`, nền trắng bán trong suốt dùng `--surface-overlay`.
 
@@ -84,6 +84,7 @@ Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Kiểm 
 - Các trang quản trị dùng thanh tiện ích và navbar riêng; bỏ sidebar dọc để tăng không gian nội dung.
 - Bảng hàng hóa có cột bộ lọc tồn kho, truy vấn thực và kiểu dáng compact.
 - Lint, typecheck và build thành công; chưa kiểm tra trực quan sau đăng nhập hoặc trên màn hình nhỏ.
+
 # Components và tương tác dùng chung
 
 - Input tìm kiếm đặt icon bên trong trường nhập; danh sách gợi ý hỗ trợ mũi tên lên/xuống, Enter để chọn và Escape để đóng/xóa.

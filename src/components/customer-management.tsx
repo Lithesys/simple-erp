@@ -1,94 +1,359 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { customerValues, type Customer } from '@/lib/customers';
-import { DataTable } from '@/components/data-table';
-import { SearchInputField } from '@/components/search-input-field';
-import { usePreference } from '@/lib/preferences';
-import { LoadingSkeleton } from '@/components/loading-skeleton';
-import { ConfirmDialog, type ConfirmRequest } from '@/components/confirm-dialog';
-import { useRef } from 'react';
-import { useDebounce } from '@/lib/debounce';
-import { useQueryClient } from '@tanstack/react-query';
-import { fetchCachedQuery } from '@/lib/query-cache';
+import { useEffect, useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { customerValues, type Customer } from "@/lib/customers";
+import { DataTable } from "@/components/data-table";
+import { SearchInputField } from "@/components/search-input-field";
+import { usePreference } from "@/lib/preferences";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import {
+  ConfirmDialog,
+  type ConfirmRequest,
+} from "@/components/confirm-dialog";
+import { useRef } from "react";
+import { useDebounce } from "@/lib/debounce";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchCachedQuery } from "@/lib/query-cache";
+import { useForm } from "react-hook-form";
 
 export function CustomerManagement({ canManage }: { canManage: boolean }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Customer[]>([]);
-  const [query, setQuery] = usePreference('customers.search', '');
+  const [query, setQuery] = usePreference("customers.search", "");
   const debouncedQuery = useDebounce(query);
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
+    null,
+  );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<Customer | null>(null);
+  const { register, handleSubmit, reset } = useForm<Customer>({
+    defaultValues: { id: "", name: "", phone: "", address: "" },
+  });
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
-      const data = await fetchCachedQuery(queryClient, supabase, ['customers', debouncedQuery, page, 20], async () => {
-        const response = await supabase.rpc('search_customers', { p_query: debouncedQuery, p_offset: page * 20, p_limit: 20 });
-        if (response.error) throw response.error;
-        return response.data;
-      });
-      if (!active) return;
-      setLoading(false);
-      setRows(data?.rows ?? []); setTotal(data?.total ?? 0); setError('');
-      if (page > 0 && !data?.rows?.length) setPage(page - 1);
+        const data = await fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["customers", debouncedQuery, page, 20],
+          async () => {
+            const response = await supabase.rpc("search_customers", {
+              p_query: debouncedQuery,
+              p_offset: page * 20,
+              p_limit: 20,
+            });
+            if (response.error) throw response.error;
+            return response.data;
+          },
+        );
+        if (!active) return;
+        setLoading(false);
+        setRows(data?.rows ?? []);
+        setTotal(data?.total ?? 0);
+        setError("");
+        if (page > 0 && !data?.rows?.length) setPage(page - 1);
       } catch (caught) {
         if (!active) return;
-        setLoading(false); setError(caught instanceof Error ? caught.message : 'Không tải được khách hàng.'); setRows([]);
+        setLoading(false);
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Không tải được khách hàng.",
+        );
+        setRows([]);
       }
     }, 200);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [supabase, queryClient, debouncedQuery, page, revision]);
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault(); if (!editing || busy) return;
-    setBusy(true); setError('');
+  async function save(values: Customer) {
+    if (!editing || busy) return;
+    setBusy(true);
+    setError("");
     try {
-      const values = customerValues(editing);
+      const payload = customerValues(values);
       const result = editing.id
-        ? await supabase.from('customers').update(values).eq('id', editing.id).select('id').single()
-        : await supabase.from('customers').insert(values).select('id').single();
+        ? await supabase
+            .from("customers")
+            .update(payload)
+            .eq("id", editing.id)
+            .select("id")
+            .single()
+        : await supabase
+            .from("customers")
+            .insert(payload)
+            .select("id")
+            .single();
       if (result.error) throw result.error;
-      setEditing(null); await Promise.all([queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['customer-suggestions'] })]); setRevision((value) => value + 1);
-    } catch (error) { setError(error instanceof Error ? error.message : (error as { message: string }).message); }
-    finally { setBusy(false); }
+      setEditing(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["customers"] }),
+        queryClient.invalidateQueries({ queryKey: ["customer-suggestions"] }),
+      ]);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : (error as { message: string }).message,
+      );
+    } finally {
+      setBusy(false);
+    }
   }
   async function remove(customer: Customer) {
     if (busy) return;
     confirmAction.current = async () => {
-    setBusy(true); setError('');
-    const result = await supabase.from('customers').delete().eq('id', customer.id).select('id').single();
-    setBusy(false);
-    if (result.error) setError(result.error.message); else { await Promise.all([queryClient.invalidateQueries({ queryKey: ['customers'] }), queryClient.invalidateQueries({ queryKey: ['customer-suggestions'] })]); setRevision((value) => value + 1); }
+      setBusy(true);
+      setError("");
+      const result = await supabase
+        .from("customers")
+        .delete()
+        .eq("id", customer.id)
+        .select("id")
+        .single();
+      setBusy(false);
+      if (result.error) setError(result.error.message);
+      else {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["customers"] }),
+          queryClient.invalidateQueries({ queryKey: ["customer-suggestions"] }),
+        ]);
+        setRevision((value) => value + 1);
+      }
     };
-    setConfirmRequest({ title: 'Xóa khách hàng?', message: `Xóa "${customer.name}"? Thông tin trên hóa đơn cũ vẫn được giữ nguyên.`, confirmLabel: 'Xóa khách hàng' });
+    setConfirmRequest({
+      title: "Xóa khách hàng?",
+      message: `Xóa "${customer.name}"? Thông tin trên hóa đơn cũ vẫn được giữ nguyên.`,
+      confirmLabel: "Xóa khách hàng",
+    });
   }
-  return <>
-    <div className="page-heading"><div><h1>Khách hàng</h1><p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p></div>{canManage && <button className="btn btn-primary" onClick={() => { setError(''); setEditing({ id: '', name: '', phone: '', address: '' }); }}><Plus size={16} /> Thêm khách hàng</button>}</div>
-    <div className="customer-table-workspace"><aside className="product-filters card"><label className="filter-label" htmlFor="customer-search">Tìm khách hàng</label><SearchInputField id="customer-search" aria-label="Tìm khách hàng" placeholder="Tên, số điện thoại hoặc địa chỉ" value={query} onChange={(value) => { setQuery(value); setPage(0); }} /></aside><div>
-    {error && <div className="alert" role="alert">{error}</div>}
-    {loading ? <LoadingSkeleton rows={6} /> : <section className="card table-wrap"><DataTable storageKey="customers" rows={rows} rowKey={(row) => row.id} empty="Không tìm thấy khách hàng." columns={[
-      { key: 'name', label: 'Tên khách hàng', value: (row) => row.name, render: (row) => row.name },
-      { key: 'phone', label: 'Số điện thoại', value: (row) => row.phone, render: (row) => row.phone || '—' },
-      { key: 'address', label: 'Địa chỉ', value: (row) => row.address, render: (row) => <span style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{row.address || '—'}</span> },
-      ...(canManage ? [{ key: 'actions', label: 'Thao tác', hideable: false, render: (row: Customer) => <><button className="btn btn-quiet" aria-label={`Sửa ${row.name}`} onClick={() => { setError(''); setEditing(row); }}><Pencil size={16} /></button><button className="btn btn-quiet" disabled={busy} aria-label={`Xóa ${row.name}`} onClick={() => remove(row)}><Trash2 size={16} /></button></> }] : []),
-    ]} /><div className="pagination"><span>Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}</span><div style={{ display: 'flex', gap: 8 }}><button className="btn btn-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Trước</button><button className="btn btn-secondary" disabled={(page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>Sau</button></div></div></section>}</div></div>
-    <ConfirmDialog request={confirmRequest} onCancel={() => { confirmAction.current = null; setConfirmRequest(null); }} onConfirm={() => { const action = confirmAction.current; confirmAction.current = null; setConfirmRequest(null); if (action) void action(); }} />
-    {editing && <div className="modal-backdrop"><form className="modal card" role="dialog" aria-modal="true" aria-label={editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'} onSubmit={save}><h2>{editing.id ? 'Sửa khách hàng' : 'Thêm khách hàng'}</h2><div style={{ display: 'grid', gap: 13 }}>
-      <label className="form-label">Tên khách hàng<input className="field" autoFocus required maxLength={300} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
-      <label className="form-label">Số điện thoại<input className="field" type="tel" maxLength={100} value={editing.phone} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></label>
-      <label className="form-label">Địa chỉ<textarea className="field" maxLength={1000} value={editing.address} onChange={(e) => setEditing({ ...editing, address: e.target.value })} /></label>
-    </div>{error && <div className="alert" role="alert">{error}</div>}<div className="form-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setEditing(null)}>Hủy</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu khách hàng'}</button></div></form></div>}
-  </>;
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Khách hàng</h1>
+          <p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p>
+        </div>
+        {canManage && (
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setError("");
+              const blank = { id: "", name: "", phone: "", address: "" };
+              reset(blank);
+              setEditing(blank);
+            }}
+          >
+            <Plus size={16} /> Thêm khách hàng
+          </button>
+        )}
+      </div>
+      <div className="customer-table-workspace">
+        <aside className="product-filters card">
+          <label className="filter-label" htmlFor="customer-search">
+            Tìm khách hàng
+          </label>
+          <SearchInputField
+            id="customer-search"
+            aria-label="Tìm khách hàng"
+            placeholder="Tên, số điện thoại hoặc địa chỉ"
+            value={query}
+            onChange={(value) => {
+              setQuery(value);
+              setPage(0);
+            }}
+          />
+        </aside>
+        <div>
+          {error && (
+            <div className="alert" role="alert">
+              {error}
+            </div>
+          )}
+          {loading ? (
+            <LoadingSkeleton rows={6} />
+          ) : (
+            <section className="card table-wrap">
+              <DataTable
+                storageKey="customers"
+                rows={rows}
+                rowKey={(row) => row.id}
+                empty="Không tìm thấy khách hàng."
+                columns={[
+                  {
+                    key: "name",
+                    label: "Tên khách hàng",
+                    value: (row) => row.name,
+                    render: (row) => row.name,
+                  },
+                  {
+                    key: "phone",
+                    label: "Số điện thoại",
+                    value: (row) => row.phone,
+                    render: (row) => row.phone || "—",
+                  },
+                  {
+                    key: "address",
+                    label: "Địa chỉ",
+                    value: (row) => row.address,
+                    render: (row) => (
+                      <span
+                        style={{
+                          whiteSpace: "normal",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {row.address || "—"}
+                      </span>
+                    ),
+                  },
+                  ...(canManage
+                    ? [
+                        {
+                          key: "actions",
+                          label: "Thao tác",
+                          hideable: false,
+                          render: (row: Customer) => (
+                            <>
+                              <button
+                                className="btn btn-quiet"
+                                aria-label={`Sửa ${row.name}`}
+                                onClick={() => {
+                                  setError("");
+                                  reset(row);
+                                  setEditing(row);
+                                }}
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button
+                                className="btn btn-quiet"
+                                disabled={busy}
+                                aria-label={`Xóa ${row.name}`}
+                                onClick={() => remove(row)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              <div className="pagination">
+                <span>
+                  Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}
+                </span>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    className="btn btn-secondary"
+                    disabled={page === 0}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Trước
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    disabled={(page + 1) * 20 >= total}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Sau
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+      <ConfirmDialog
+        request={confirmRequest}
+        onCancel={() => {
+          confirmAction.current = null;
+          setConfirmRequest(null);
+        }}
+        onConfirm={() => {
+          const action = confirmAction.current;
+          confirmAction.current = null;
+          setConfirmRequest(null);
+          if (action) void action();
+        }}
+      />
+      {editing && (
+        <div className="modal-backdrop">
+          <form
+            className="modal card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editing.id ? "Sửa khách hàng" : "Thêm khách hàng"}
+            onSubmit={handleSubmit(save)}
+          >
+            <h2>{editing.id ? "Sửa khách hàng" : "Thêm khách hàng"}</h2>
+            <div style={{ display: "grid", gap: 13 }}>
+              <label className="form-label">
+                Tên khách hàng
+                <input
+                  className="field"
+                  autoFocus
+                  required
+                  maxLength={300}
+                  {...register("name", { required: true, maxLength: 300 })}
+                />
+              </label>
+              <label className="form-label">
+                Số điện thoại
+                <input
+                  className="field"
+                  type="tel"
+                  maxLength={100}
+                  {...register("phone", { maxLength: 100 })}
+                />
+              </label>
+              <label className="form-label">
+                Địa chỉ
+                <textarea
+                  className="field"
+                  maxLength={1000}
+                  {...register("address", { maxLength: 1000 })}
+                />
+              </label>
+            </div>
+            {error && (
+              <div className="alert" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="form-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              >
+                Hủy
+              </button>
+              <button className="btn btn-primary" disabled={busy}>
+                {busy ? "Đang lưu…" : "Lưu khách hàng"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
 }

@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
   );
   const users = userData.users.map((user) => ({
     id: user.id,
-      email: user.email || "",
+    email: user.email || "",
     last_sign_in_at: user.last_sign_in_at || null,
     profile: profileMap.get(user.id) || null,
   }));
@@ -131,17 +131,31 @@ export async function POST(request: NextRequest) {
       typeof body.password !== "string" ||
       body.password.length < 8 ||
       !body.role_id ||
-      (body.display_name !== undefined &&
-        typeof body.display_name !== "string")
+      (body.display_name !== undefined && typeof body.display_name !== "string")
     )
       return NextResponse.json(
-        { error: "Tên đăng nhập, email, mật khẩu tối thiểu 8 ký tự và vai trò là bắt buộc." },
+        {
+          error:
+            "Tên đăng nhập, email, mật khẩu tối thiểu 8 ký tự và vai trò là bắt buộc.",
+        },
         { status: 400 },
       );
     const admin = createServiceClient();
-    const { data: existingUsername, error: usernameError } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
-    if (usernameError) return NextResponse.json({ error: usernameError.message }, { status: 500 });
-    if (existingUsername) return NextResponse.json({ error: "Tên đăng nhập đã được sử dụng." }, { status: 409 });
+    const { data: existingUsername, error: usernameError } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("username", username)
+      .maybeSingle();
+    if (usernameError)
+      return NextResponse.json(
+        { error: usernameError.message },
+        { status: 500 },
+      );
+    if (existingUsername)
+      return NextResponse.json(
+        { error: "Tên đăng nhập đã được sử dụng." },
+        { status: 409 },
+      );
     if (displayName.length > 300)
       return NextResponse.json(
         { error: "Tên hiển thị không được vượt quá 300 ký tự." },
@@ -224,13 +238,29 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     const admin = createServiceClient();
-    if (body.id === guard.user.id && body.role_id && body.role_id !== (await createServiceClient().from('profiles').select('role_id').eq('id', body.id).single()).data?.role_id)
-      return NextResponse.json({ error: "Không thể tự đổi vai trò của tài khoản đang đăng nhập." }, { status: 400 });
+    if (
+      body.id === guard.user.id &&
+      body.role_id &&
+      body.role_id !==
+        (
+          await createServiceClient()
+            .from("profiles")
+            .select("role_id")
+            .eq("id", body.id)
+            .single()
+        ).data?.role_id
+    )
+      return NextResponse.json(
+        { error: "Không thể tự đổi vai trò của tài khoản đang đăng nhập." },
+        { status: 400 },
+      );
     if (
       (body.email !== undefined &&
         (!body.email.trim() ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))) ||
-      (body.username !== undefined && (typeof body.username !== "string" || !/^[a-zA-Z0-9._-]{3,32}$/.test(body.username.trim()))) ||
+      (body.username !== undefined &&
+        (typeof body.username !== "string" ||
+          !/^[a-zA-Z0-9._-]{3,32}$/.test(body.username.trim()))) ||
       (body.display_name !== undefined &&
         (typeof body.display_name !== "string" ||
           body.display_name.trim().length > 300)) ||
@@ -272,9 +302,22 @@ export async function PATCH(request: NextRequest) {
     }
     if (body.username !== undefined) {
       const nextUsername = body.username.trim().toLowerCase();
-      const { data: existingUsername, error: usernameError } = await admin.from("profiles").select("id").eq("username", nextUsername).neq("id", body.id).maybeSingle();
-      if (usernameError) return NextResponse.json({ error: usernameError.message }, { status: 500 });
-      if (existingUsername) return NextResponse.json({ error: "Tên đăng nhập đã được sử dụng." }, { status: 409 });
+      const { data: existingUsername, error: usernameError } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("username", nextUsername)
+        .neq("id", body.id)
+        .maybeSingle();
+      if (usernameError)
+        return NextResponse.json(
+          { error: usernameError.message },
+          { status: 500 },
+        );
+      if (existingUsername)
+        return NextResponse.json(
+          { error: "Tên đăng nhập đã được sử dụng." },
+          { status: 409 },
+        );
     }
     const userUpdate: {
       email?: string;
@@ -304,7 +347,8 @@ export async function PATCH(request: NextRequest) {
       userUpdate.password = body.password;
     }
     const profileUpdate: Record<string, unknown> = {};
-    if (body.username !== undefined) profileUpdate.username = body.username.trim().toLowerCase();
+    if (body.username !== undefined)
+      profileUpdate.username = body.username.trim().toLowerCase();
     if (body.display_name !== undefined)
       profileUpdate.display_name = body.display_name.trim();
     if (body.role_id) profileUpdate.role_id = body.role_id;
@@ -377,4 +421,3 @@ export async function DELETE(request: NextRequest) {
     ? NextResponse.json({ error: error.message }, { status: 400 })
     : NextResponse.json({ ok: true });
 }
-

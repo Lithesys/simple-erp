@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write . --ignore-unknown --ignore-path .gitignore",
     "test": "vitest run",
     "bootstrap:admin": "node --env-file=.env.local scripts/create-admin.mjs"
   },
@@ -25,6 +26,7 @@
     "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
     "react-dom": "19.2.8",
+    "react-hook-form": "^7.89.0",
     "react-icons": "^5.7.0",
     "react-loading-skeleton": "^3.4.0",
     "react-select": "^5.10.2",
@@ -39,6 +41,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.9.9",
     "tailwindcss": "^4",
     "typescript": "^5",
     "typescript-eslint": "^8.71.1",

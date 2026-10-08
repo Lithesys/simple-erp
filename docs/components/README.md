@@ -7,6 +7,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 - **Input cơ bản (`.field`)** — lớp CSS dùng cho `<input>`, `<textarea>` và một số control khác. Kết hợp với `<label className="form-label">` để giữ nhãn và khoảng cách nhất quán. Đây là quy ước styling; hiện không có component React tên `InputField`.
 - **`SearchInputField`** ([source](../../src/components/search-input-field.tsx)) — input có kính lúp bên trong, nhận `value` và `onChange(value)`, tùy chọn `onClear`, props HTML input và `ref`. Dùng cho tìm kiếm có nút xóa nội dung.
 - **`NumberInputField`** ([source](../../src/components/number-input-field.tsx)) — hiển thị dấu phân nhóm hàng nghìn, hỗ trợ số thập phân tối đa 3 chữ số, `min`, `step`, nhấn focus để chọn toàn bộ giá trị và chuẩn hóa giá trị rỗng khi blur. Kiểm tra nghiệp vụ trước khi lưu vẫn thuộc về form gọi component.
+- **React Hook Form** — dùng `useForm` cho dữ liệu và submit của mọi form; `register` cho input native, `Controller` cho `AppSelect`, `NumberInputField` và component có state điều khiển. Kiểm tra nghiệp vụ và quyền lưu vẫn thuộc về màn hình hoặc module nghiệp vụ.
 - **`AppSelect`** ([source](../../src/components/app-select.tsx)) — wrapper `react-select` theo design token của ứng dụng. Hỗ trợ đơn lựa chọn, multi-select, tìm kiếm, xóa lựa chọn và disabled. Menu render qua portal để tránh bị cắt bởi modal hoặc vùng cuộn; truyền `ariaLabel` và `options` rõ ràng.
 - **`DateRangeInput`** ([source](../../src/components/date-range-input.tsx)) — chọn khoảng ngày theo locale tiếng Việt; trả ngày theo `YYYY-MM-DD` qua `onChange(start, end)`.
 - **`formatDate` / `formatDateTime`** ([source](../../src/lib/date.ts)) — định dạng ngày và thời điểm hiển thị nhất quán theo giờ Việt Nam.
@@ -20,7 +21,8 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Bảng và dữ liệu
 
-- **`DataTable`** ([source](../../src/components/data-table.tsx)) — bảng dữ liệu có sort phía client, ẩn/hiện cột, kéo thả thứ tự cột, dòng tổng kết, trạng thái rỗng và menu gom thao tác trong ô khi có nhiều hơn hai nút. Cấu hình cột qua `DataColumn<T>`; `value` bật sort, `render` định dạng ô, `summary` hiển thị tổng ở header. Sort chỉ áp dụng trên các dòng được truyền vào, không tự sắp xếp toàn bộ kết quả server-side.
+- **`DataTable`** ([source](../../src/components/data-table.tsx)) — bảng dữ liệu có sort phía client, ẩn/hiện cột, kéo thả thứ tự cột, dòng tổng kết, trạng thái rỗng và menu gom thao tác trong ô khi có nhiều hơn hai nút. Cấu hình cột qua `DataColumn<T>`; `value` bật sort, `sortable: false` tắt sort cho cột nhưng vẫn cho phép kéo, `render` định dạng ô, `summary` hiển thị tổng ở header. Bảng có cột tên mặc định sắp xếp A–Z. Sort chỉ áp dụng trên các dòng được truyền vào, không tự sắp xếp toàn bộ kết quả server-side.
+- **`DraggableHeader`** trong cùng module dùng lại phần header kéo thả và sort khi một màn hình cần cách render dòng riêng như bảng hàng hóa có dòng chi tiết mở rộng.
 - `storageKey` tạo vùng lưu cài đặt cột theo bảng trong `localStorage`. Dùng key ổn định và riêng cho mỗi bảng.
 - **`LoadingSkeleton`** ([source](../../src/components/loading-skeleton.tsx)) — trạng thái tải có số dòng tùy chọn; dùng thay cho nội dung bảng khi dữ liệu đang tải.
 - **`usePreference`** ([source](../../src/lib/preferences.ts)) — lưu tùy chọn giao diện của trình duyệt, đang được dùng cho filter và trạng thái sắp xếp bảng. Không dùng thay cho dữ liệu nghiệp vụ trên máy chủ.

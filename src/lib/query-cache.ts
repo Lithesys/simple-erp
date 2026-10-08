@@ -1,5 +1,5 @@
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const QUERY_STALE_TIME = 30_000;
 
@@ -10,9 +10,11 @@ export async function fetchCachedQuery<T>(
   key: QueryKey,
   queryFn: () => Promise<T>,
 ) {
-  const { data: { session } } = await supabase.auth.getSession();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
   return queryClient.fetchQuery({
-    queryKey: [...key, session?.user.id ?? 'anonymous'],
+    queryKey: [...key, session?.user.id ?? "anonymous"],
     queryFn,
     staleTime: QUERY_STALE_TIME,
   });
