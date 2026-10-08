@@ -9,11 +9,11 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   LogOut,
+  type LucideIcon,
   Shield,
   ShoppingBag,
   UserRound,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPermissions } from "@/lib/auth";
@@ -23,6 +23,7 @@ import {
   type PageAccessKey,
 } from "@/lib/access-control";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { PosOrderTabs } from "@/components/pos-order-tabs";
 
 const nav: {
   href: string;
@@ -121,12 +122,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className={`app-shell${isPos ? " pos-shell" : ""}`}>
       <header className="topbar no-print">
-        <Link href={canSell ? "/pos" : managementHref} className="brand">
-          <span className="brand-mark">
-            <Boxes size={18} />
-          </span>
-          <span>LAN DUY LINH</span>
-        </Link>
+        <div className="topbar-leading">
+          <Link href={canSell ? "/pos" : managementHref} className="brand">
+            <span className="brand-mark">
+              <Boxes size={18} />
+            </span>
+            <span>LAN DUY LINH</span>
+          </Link>
+          {isPos && canSell && <PosOrderTabs />}
+        </div>
         <nav className="workspace-switch" aria-label="Khu vực làm việc">
           {canSell && (
             <Link href="/pos" aria-current={isPos ? "page" : undefined}>

@@ -328,6 +328,11 @@ export function PurchaseManagement({
       ),
     [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters],
   );
+  const visibleSupplierPayable = useMemo(
+    () =>
+      visibleOrders.reduce((sum, order) => sum + Number(order.total || 0), 0),
+    [visibleOrders],
+  );
   const availableProducts = useMemo(() => {
     const queryText = debouncedProductQuery.trim().toLocaleLowerCase();
     return products
@@ -775,6 +780,14 @@ export function PurchaseManagement({
                 rows={visibleOrders}
                 rowKey={(order) => order.id}
                 empty="Chưa có đơn nhập hàng phù hợp."
+                toolbarSummary={
+                  canViewCost ? (
+                    <span>
+                      Tổng số tiền phải trả cho NCC:{" "}
+                      <b>{formatVnd(visibleSupplierPayable)}</b>
+                    </span>
+                  ) : undefined
+                }
                 columns={[
                   {
                     key: "purchase_no",
@@ -795,12 +808,7 @@ export function PurchaseManagement({
                           key: "total",
                           label: "Số tiền phải trả cho NCC",
                           value: (order: PurchaseOrder) => Number(order.total),
-                          summary: formatVnd(
-                            visibleOrders.reduce(
-                              (sum, order) => sum + Number(order.total || 0),
-                              0,
-                            ),
-                          ),
+                          summary: formatVnd(visibleSupplierPayable),
                           render: (order: PurchaseOrder) =>
                             formatVnd(Number(order.total)),
                         },

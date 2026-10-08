@@ -438,6 +438,12 @@ textarea.field {
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
+.product-table-tools-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
 .table-summary-row th {
   height: 36px;
   background: var(--surface-subtle);
@@ -577,7 +583,7 @@ textarea.field {
 }
 .orders-filter-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
 }
@@ -2226,3 +2232,156 @@ svg.lucide {
     height: auto;
   }
 }
+
+.topbar-leading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.pos-shell .brand {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.pos-shell .topbar {
+  height: 56px;
+}
+.pos-order-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: min(48vw, 520px);
+  margin-left: 18px;
+}
+.pos-order-tab-list {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(44vw, 470px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pos-order-tab-list::-webkit-scrollbar {
+  display: none;
+}
+.pos-order-tab-group {
+  position: relative;
+  display: flex;
+  flex: 0 0 120px;
+  align-items: center;
+  min-height: 28px;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--surface-subtle);
+  color: var(--primary);
+}
+.pos-order-tab-group:hover {
+  background: var(--primary-primary-subtle);
+}
+.pos-order-tab-group:hover:not(.active) {
+  background: var(--primary-subtle);
+}
+.pos-order-tab-group.active {
+  background: var(--primary);
+  color: var(--surface);
+}
+.pos-order-tab {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  line-height: 1;
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+  text-align: center;
+  white-space: nowrap;
+}
+.pos-order-tab-group.active .pos-order-tab {
+  font-weight: var(--weight-bold);
+}
+.pos-order-tab-close,
+.pos-order-new {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+.pos-order-tab-close:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.pos-order-tab-close:hover {
+  background: var(--primary-hover);
+  color: var(--surface);
+}
+.pos-order-new {
+  color: var(--primary);
+}
+.pos-order-new:hover:not(:disabled) {
+  background: var(--primary-subtle);
+}
+@media (max-width: 720px) {
+  .pos-order-tabs {
+    max-width: min(38vw, 320px);
+    margin-left: 8px;
+  }
+  .pos-order-tab-list {
+    max-width: min(34vw, 280px);
+  }
+  .pos-order-tab-group {
+    flex-basis: 120px;
+    width: 120px;
+    min-height: 40px;
+  }
+  .pos-order-tab {
+    min-height: 40px;
+    padding-inline: 24px;
+    font-size: 12px;
+  }
+  .pos-order-tab-close,
+  .pos-order-new {
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+  }
+  .pos-order-tab-close {
+    right: 2px;
+  }
+}
+@media (max-width: 520px) {
+  .pos-shell .brand > span:last-child,
+  .pos-shell .header-account span {
+    display: none;
+  }
+  .pos-shell .brand {
+    gap: 0;
+  }
+  .pos-shell .topbar-right {
+    gap: 6px;
+  }
+  .pos-shell .workspace-switch a {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .pos-order-tabs {
+    max-width: min(42vw, 220px);
+  }
+  .pos-order-tab-list {
+    max-width: min(36vw, 185px);
+  }
+}
+

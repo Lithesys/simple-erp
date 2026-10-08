@@ -44,6 +44,6 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 ## Cổng kiểm tra và push `main`
 
-Với mỗi thay đổi ứng dụng, chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` và kiểm thử hai tài khoản trong `@Chrome` (hoặc Browser Use CLI khi được yêu cầu hay `@Chrome` không khả dụng). Nếu bất kỳ kiểm tra nào lỗi, tìm nguyên nhân, sửa rồi chạy lại các kiểm tra bị ảnh hưởng và toàn bộ cổng trước khi phát hành. Không push khi còn lỗi chưa giải quyết hoặc chưa chạy được.
+Thực hiện cổng này trong phiên làm việc hiện tại; không dựa vào kết quả từ phiên cũ. Với mỗi thay đổi ứng dụng, chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` và kiểm thử hai tài khoản trong `@Chrome` (hoặc Browser Use CLI khi được yêu cầu hay `@Chrome` không khả dụng). Nếu bất kỳ kiểm tra nào lỗi, tìm nguyên nhân, sửa rồi chạy lại các kiểm tra bị ảnh hưởng và toàn bộ cổng trước khi phát hành. Không push khi còn lỗi chưa giải quyết hoặc chưa chạy được.
 
 Khi tất cả kiểm tra đều đạt, xác nhận diff chỉ gồm thay đổi dự định, không có credential trong staged files, nhánh là `main`, rồi commit và push lên `origin/main`. Sau push, xác nhận `HEAD` bằng `origin/main` và báo rõ các thay đổi local nào vẫn chưa được commit.

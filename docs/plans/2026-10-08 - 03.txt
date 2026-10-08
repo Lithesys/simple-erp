@@ -1,0 +1,7 @@
+Features - Multi order tab in /pos:
+- Now user can create multiple orders and idle on the web, using switch tab components with styling as in image.
+- The tab list will stay next to header brand.
+- Each tab list will now automatically saved to localStorage after debounce of 2s.
+- Each tab will has its own item lists, customer and money amount differently.
+- Each time switch should be a clean left (or right) swipe depending on the index they are on with 0.2s animation.
+- Each tab should load data instantly instead of fetching anything from the server.

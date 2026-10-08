@@ -1,0 +1,11 @@
+Spec:
+- Apply react-hook-form to all pages.
+- Apply hover cursor for buttons, checkbox, select, datepicker
+
+Bugs:
+- In "/products" Can't toggle show/hide collumns. Can't DnD the collumns
+- Default all table to sort by name so make the name collumn show that sort icon too
+
+Update:
+- In the daterangepicker, apply the styles of the app for month/year picker, Make the outer month less opacity
+- Run format all files before push to main

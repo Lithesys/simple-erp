@@ -39,7 +39,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## App shell và màn hình
 
-- **`AppFrame`** ([source](../../src/components/app-frame.tsx)) — khung điều hướng, trạng thái đăng nhập và lọc mục menu theo quyền.
+- **`AppFrame`** ([source](../../src/components/app-frame.tsx)) — khung điều hướng, trạng thái đăng nhập và lọc mục menu theo quyền. Trên `/pos`, `PosOrderTabs` dùng `PosOrderTabsProvider` để giữ từng hóa đơn độc lập và lưu bản nháp theo tài khoản vào `localStorage` sau 2 giây không có thay đổi.
 - **`AppProviders`** — provider cache và kéo thả bao quanh ứng dụng.
 - `PointOfSale`, `ProductManagement`, `PurchaseManagement`, `OrdersManagement`, `CustomerManagement`, `AccountManagement`, `AccountSettings`, `PriceListManagement`, và `RoleManagement` là các màn hình nghiệp vụ. Giữ truy cập dữ liệu, quyền, và quy tắc lưu trong màn hình hoặc module nghiệp vụ tương ứng; chỉ trích xuất UI khi hành vi thực sự dùng chung.
 

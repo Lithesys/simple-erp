@@ -80,6 +80,10 @@ const emptyDraft = (lists: PriceList[]): Draft => ({
   prices: Object.fromEntries(lists.map((item) => [item.id, "0"])),
 });
 
+function inventoryCapital(product: Product): number {
+  return Number(product.stock || 0) * productCost(product);
+}
+
 export function ProductManagement({
   canCreate,
   canUpdate,
@@ -761,6 +765,13 @@ export function ProductManagement({
             render: () => null,
             value: (product: Product) => Number(productCost(product)),
           },
+          {
+            key: "inventoryCapital",
+            label: "Vốn tồn kho",
+            sortable: false,
+            render: () => null,
+            value: (product: Product) => inventoryCapital(product),
+          },
         ]
       : []),
   ];
@@ -799,6 +810,10 @@ export function ProductManagement({
   const visibleProducts = rows;
   const visibleStockTotal = visibleProducts.reduce(
     (sum, product) => sum + Number(product.stock || 0),
+    0,
+  );
+  const visibleInventoryCapital = visibleProducts.reduce(
+    (sum, product) => sum + inventoryCapital(product),
     0,
   );
   function moveProductColumn(
@@ -981,9 +996,17 @@ export function ProductManagement({
           ) : (
             <section className="card table-wrap">
               <div className="data-table-tools">
-                <span className="table-tools-summary">
-                  <b>{total}</b> mặt hàng
-                </span>
+                <div className="table-tools-summary product-table-tools-summary">
+                  <span>
+                    <b>{total}</b> mặt hàng
+                  </span>
+                  {canViewCost && (
+                    <span>
+                      Tổng vốn tồn kho:{" "}
+                      <b>{formatVnd(visibleInventoryCapital)}</b>
+                    </span>
+                  )}
+                </div>
                 <div className="data-table-tools-actions">
                   <button
                     type="button"
@@ -1044,9 +1067,13 @@ export function ProductManagement({
                           ? index === 0
                             ? `Tổng trang (${visibleProducts.length}) · ${formatQuantity(visibleStockTotal)}`
                             : formatQuantity(visibleStockTotal)
-                          : index === 0
-                            ? `Tổng trang (${visibleProducts.length})`
-                            : ""}
+                          : column.key === "inventoryCapital"
+                            ? index === 0
+                              ? `Tổng trang (${visibleProducts.length}) · ${formatVnd(visibleInventoryCapital)}`
+                              : formatVnd(visibleInventoryCapital)
+                            : index === 0
+                              ? `Tổng trang (${visibleProducts.length})`
+                              : ""}
                       </th>
                     ))}
                     <th>
@@ -1112,6 +1139,12 @@ export function ProductManagement({
                             )}
                           </td>
                         )}
+                        {canViewCost &&
+                          !hiddenColumns.includes("inventoryCapital") && (
+                            <td className="money-cell">
+                              {formatVnd(inventoryCapital(product))}
+                            </td>
+                          )}
                         <td>
                           <div className="action-list">
                             {canUpdate && (
@@ -1325,7 +1358,7 @@ export function ProductManagement({
                       <td
                         colSpan={Math.max(
                           6,
-                          5 + lists.length + (canViewCost ? 1 : 0),
+                          5 + lists.length + (canViewCost ? 2 : 0),
                         )}
                         className="muted"
                         style={{ textAlign: "center", padding: 36 }}

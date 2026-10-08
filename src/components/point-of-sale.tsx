@@ -17,6 +17,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
 import { Controller, useForm } from "react-hook-form";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { usePosOrderTabs } from "@/components/pos-order-tabs-context";
 
 type Receipt = {
   order_no: string;
@@ -40,6 +42,14 @@ type SaleFormValues = {
 };
 
 export function PointOfSale() {
+  const {
+    activeOrder,
+    activeOrderId,
+    transitionDirection,
+    isReady: orderTabsReady,
+    setTabActivityBusy,
+    updateOrder,
+  } = usePosOrderTabs();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<Product[]>([]);
@@ -48,12 +58,12 @@ export function PointOfSale() {
   const debouncedQuery = useDebounce(query);
   const saleForm = useForm<SaleFormValues>({
     defaultValues: {
-      listId: "",
-      customer: "",
-      customerPhone: "",
-      customerAddress: "",
-      discount: 0,
-      cart: [],
+      listId: activeOrder.listId,
+      customer: activeOrder.customer,
+      customerPhone: activeOrder.customerPhone,
+      customerAddress: activeOrder.customerAddress,
+      discount: activeOrder.discount,
+      cart: activeOrder.cart,
     },
   });
   const {
@@ -61,6 +71,7 @@ export function PointOfSale() {
     setValue: setSaleValue,
     handleSubmit: handleSaleSubmit,
     control: saleFormControl,
+    reset: resetSaleForm,
   } = saleForm;
   const listId = saleForm.watch("listId");
   const cart = saleForm.watch("cart");
@@ -75,6 +86,83 @@ export function PointOfSale() {
   const productSearchRef = useRef<HTMLInputElement>(null);
   const customerInputRef = useRef<HTMLInputElement>(null);
   const [activeProductIndex, setActiveProductIndex] = useState(0);
+  const lastFormOrderIdRef = useRef<string | null>(null);
+  const lastAnimatedOrderIdRef = useRef<string | null>(null);
+  const posScreenRef = useRef<HTMLDivElement>(null);
+  const activeOrderRef = useRef(activeOrder);
+
+  useEffect(() => {
+    activeOrderRef.current = activeOrder;
+  }, [activeOrder]);
+
+  useEffect(() => {
+    if (!orderTabsReady || !activeOrderId) return;
+    if (lastFormOrderIdRef.current !== activeOrderId) {
+      lastFormOrderIdRef.current = activeOrderId;
+      const order = activeOrderRef.current;
+      resetSaleForm({
+        listId: order.listId,
+        customer: order.customer,
+        customerPhone: order.customerPhone,
+        customerAddress: order.customerAddress,
+        discount: order.discount,
+        cart: order.cart,
+      });
+      setQuery("");
+      setNotice("");
+      setRetryKey(null);
+      setReceipt(null);
+      return;
+    }
+
+    updateOrder(activeOrderId, {
+      listId,
+      customer,
+      customerPhone,
+      customerAddress,
+      discount: Number(discount) || 0,
+      cart,
+    });
+  }, [
+    orderTabsReady,
+    activeOrderId,
+    listId,
+    customer,
+    customerPhone,
+    customerAddress,
+    discount,
+    cart,
+    resetSaleForm,
+    updateOrder,
+  ]);
+
+  useEffect(() => {
+    if (!orderTabsReady || !activeOrderId) return;
+    if (lastAnimatedOrderIdRef.current === null) {
+      lastAnimatedOrderIdRef.current = activeOrderId;
+      return;
+    }
+    if (lastAnimatedOrderIdRef.current === activeOrderId) return;
+    lastAnimatedOrderIdRef.current = activeOrderId;
+
+    const screen = posScreenRef.current;
+    if (
+      !screen ||
+      typeof screen.animate !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    screen.getAnimations().forEach((animation) => animation.cancel());
+    const offset = transitionDirection === "right" ? "18px" : "-18px";
+    screen.animate(
+      [
+        { transform: `translateX(${offset})`, opacity: 0.9 },
+        { transform: "translateX(0)", opacity: 1 },
+      ],
+      { duration: 200, easing: "ease-out" },
+    );
+  }, [orderTabsReady, activeOrderId, transitionDirection]);
 
   const load = useCallback(async () => {
     try {
@@ -120,13 +208,6 @@ export function PointOfSale() {
       const nextListsTyped = (nextLists ?? []) as PriceList[];
       setProducts(nextProducts);
       setPriceLists(nextListsTyped);
-      if (!getSaleValue("listId"))
-        setSaleValue(
-          "listId",
-          nextListsTyped.find((item) => item.is_default)?.id ||
-            nextListsTyped[0]?.id ||
-            "",
-        );
       return nextProducts;
     } catch {
       setNotice(
@@ -134,7 +215,7 @@ export function PointOfSale() {
       );
       return null;
     }
-  }, [getSaleValue, queryClient, setSaleValue, supabase]);
+  }, [queryClient, supabase]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -142,6 +223,13 @@ export function PointOfSale() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    if (!orderTabsReady || listId || !priceLists.length) return;
+    const defaultListId =
+      priceLists.find((item) => item.is_default)?.id || priceLists[0].id;
+    setSaleValue("listId", defaultListId);
+  }, [orderTabsReady, listId, priceLists, setSaleValue]);
   const filtered = useMemo(() => {
     const normalized = normalizeSearchText(debouncedQuery);
     if (!normalized) return [];
@@ -300,20 +388,35 @@ export function PointOfSale() {
       created_at: formatDateTime(new Date()),
       items: values.cart,
     };
-    const { data, error } = await supabase.rpc("checkout_order", {
-      p_idempotency_key: attemptKey,
-      p_price_list_id: values.listId,
-      p_customer_name: values.customer,
-      p_discount: valuesDiscount,
-      p_customer_phone: values.customerPhone,
-      p_customer_address: values.customerAddress,
-      p_lines: values.cart.map((line) => ({
-        product_id: line.product.id,
-        quantity: line.quantity,
-        expected_price: line.price,
-      })),
-    });
+    setTabActivityBusy(true);
+    let data: unknown;
+    let error: { message: string } | null = null;
+    try {
+      const response = await supabase.rpc("checkout_order", {
+        p_idempotency_key: attemptKey,
+        p_price_list_id: values.listId,
+        p_customer_name: values.customer,
+        p_discount: valuesDiscount,
+        p_customer_phone: values.customerPhone,
+        p_customer_address: values.customerAddress,
+        p_lines: values.cart.map((line) => ({
+          product_id: line.product.id,
+          quantity: line.quantity,
+          expected_price: line.price,
+        })),
+      });
+      data = response.data;
+      error = response.error;
+    } catch (caught) {
+      error = {
+        message:
+          caught instanceof Error
+            ? caught.message
+            : "Không thể kết nối để thanh toán.",
+      };
+    }
     setBusy(false);
+    setTabActivityBusy(false);
     if (error) {
       const stale = /giá.*thay đổi/i.test(error.message);
       setNotice(
@@ -399,9 +502,23 @@ export function PointOfSale() {
     return () => window.removeEventListener("keydown", onShortcut, true);
   }, []);
 
+  if (!orderTabsReady) {
+    return (
+      <div className="pos-screen no-print" aria-busy="true">
+        <LoadingSkeleton rows={6} />
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="pos-screen no-print">
+      <div
+        id="pos-order-panel"
+        ref={posScreenRef}
+        role="tabpanel"
+        aria-labelledby={`pos-order-tab-${activeOrderId}`}
+        className="pos-screen no-print"
+      >
         <section className="pos-left">
           <SearchInputField
             className="pos-search-field"
@@ -528,12 +645,12 @@ export function PointOfSale() {
         </section>
         <form
           className="pos-panel"
-          aria-label="Hóa đơn mới"
+          aria-label={activeOrder.name}
           onSubmit={submitPayment}
         >
           <div className="pos-panel-top">
             <span className="muted" style={{ fontSize: 12 }}>
-              HÓA ĐƠN MỚI
+              {activeOrder.name.toLocaleUpperCase("vi-VN")}
             </span>
             <span className="badge">{cart.length} dòng</span>
           </div>

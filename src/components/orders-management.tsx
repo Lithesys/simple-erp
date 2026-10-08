@@ -979,6 +979,11 @@ export function OrdersManagement({
                     <span>
                       Tổng tiền hàng: <b>{formatVnd(summary.subtotal)}</b>
                     </span>
+                    <span> · </span>
+                    <span>
+                      Tổng tiền khách phải trả:{" "}
+                      <b>{formatVnd(summary.total)}</b>
+                    </span>
                   </>
                 }
                 columns={[
