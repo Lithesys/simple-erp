@@ -1242,8 +1242,8 @@ select:not(:disabled),
   border: 0 !important;
   background: var(--surface) !important;
 }
-.daterangepicker select.monthselect,
-.daterangepicker select.yearselect {
+.daterangepicker select.monthselect:not(:disabled),
+.daterangepicker select.yearselect:not(:disabled) {
   height: 30px;
   padding: 4px 8px;
   border: 1px solid var(--border);

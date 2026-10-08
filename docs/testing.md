@@ -1,0 +1,46 @@
+# Kiểm thử Playwright với tài khoản local
+
+## Tài khoản và dữ liệu
+
+Đặt các biến sau trong `.env.local`; tài khoản admin và nhân viên dùng chung mật khẩu:
+
+```dotenv
+LOCAL_TEST_ADMIN_ACCOUNT=
+LOCAL_TEST_EMPLOYEE_ACCOUNT=
+LOCAL_TEST_PASSWORD=
+```
+
+Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch sử, log, ảnh chụp hoặc commit. Không copy cookie giữa các hồ sơ trình duyệt. Chỉ dùng các tài khoản kiểm thử trên dữ liệu hiện có; không tạo, sửa hoặc xóa dữ liệu.
+
+## Quy trình Playwright
+
+1. Chạy `npm run dev` và mở `http://localhost:3000/login` bằng Playwright. Trong Codex, dùng Playwright CLI cho kiểm thử tài khoản local của dự án này.
+2. Đăng nhập lần lượt bằng `LOCAL_TEST_ADMIN_ACCOUNT` và `LOCAL_TEST_EMPLOYEE_ACCOUNT`, dùng `LOCAL_TEST_PASSWORD` cho cả hai. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
+3. Kiểm tra danh sách không còn skeleton tải; khi dữ liệu rỗng, xác nhận trạng thái rỗng được hiển thị thay cho skeleton.
+4. Kiểm tra các luồng chỉ đọc dưới đây. Quyền của tài khoản quyết định trang nào phải truy cập được.
+
+### Admin
+
+- Mở `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/management/orders`, `/management/price-lists`, `/management/accounts` và `/management/roles`.
+- Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
+- Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Không gửi thao tác cập nhật dữ liệu.
+- Ở Bảng giá, Tài khoản và Vai trò, xác nhận danh sách hoặc thẻ tải xong.
+
+### Nhân viên
+
+- Xác nhận vai trò trong dữ liệu quyền là nhân viên và thanh điều hướng chỉ hiện trang được cấp quyền.
+- Kiểm tra `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers` và `/management/orders` theo quyền của tài khoản.
+- Xác nhận Tài khoản và Vai trò không hiện trong thanh điều hướng. Mở trực tiếp `/management/accounts` và `/management/roles`; trang không được hiển thị bảng dữ liệu trái quyền.
+
+### Chống vòng lặp và lỗi tải
+
+- Sau khi mở trang có bộ lọc, để trang đứng yên ít nhất 30 giây. Xác nhận URL không tự đổi liên tục và Network không lặp cùng truy vấn.
+- Thử tải URL đã lọc, áp dụng/xóa bộ lọc, tải lại và dùng Back/Forward. Giá trị bộ lọc, URL và danh sách phải thống nhất.
+- Nếu trang vẫn hiện skeleton, kiểm tra Console và Network. Không coi trạng thái loading kéo dài là thành công chỉ vì route trả HTTP 200.
+- Nếu tài khoản không có quyền, ghi nhận là bị giới hạn; không dùng tài khoản khác để vượt quyền và không thay đổi role/permission để làm test xanh.
+
+## Cổng kiểm tra và push `main`
+
+Với mỗi thay đổi ứng dụng, chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` và kiểm thử Playwright bằng cả hai tài khoản. Nếu bất kỳ kiểm tra nào lỗi, tìm nguyên nhân, sửa rồi chạy lại các kiểm tra bị ảnh hưởng và toàn bộ cổng trước khi phát hành. Không push khi còn lỗi chưa giải quyết hoặc chưa chạy được.
+
+Khi tất cả kiểm tra đều đạt, xác nhận diff chỉ gồm thay đổi dự định, không có credential trong staged files, nhánh là `main`, rồi commit và push lên `origin/main`. Sau push, xác nhận `HEAD` bằng `origin/main` và báo rõ các thay đổi local nào vẫn chưa được commit.

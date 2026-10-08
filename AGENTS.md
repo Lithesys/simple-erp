@@ -14,7 +14,11 @@ Follow the formatter and linter selected for the project, and commit their confi
 
 ## Testing Guidelines
 
-There is no test framework or coverage requirement yet. Add tests with new behavior and bug fixes once the stack is selected. Name tests after the unit or behavior they cover (for example, `auth.test.ts`) and document the command that runs them.
+Vitest is used for unit tests (`npm test`). Add focused unit tests with new behavior and bug fixes, and document how to run them.
+
+For local account browser checks, use Playwright against the local app with `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT`, and the shared `LOCAL_TEST_PASSWORD` from `.env.local`. Keep the flow read-only and follow `docs/testing.md`; never print or commit credentials. Check both roles and their route permissions.
+
+For application changes, run lint, typecheck, unit tests, build, and the two-role Playwright checks. If a check fails, fix the cause and repeat the affected checks and the full validation gate before delivery. When checks pass, push the intended commit to `origin/main`, then verify `HEAD == origin/main`; preserve unrelated local notes and report any that remain uncommitted.
 
 ## Commit & Pull Request Guidelines
 

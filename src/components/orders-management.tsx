@@ -346,8 +346,10 @@ export function OrdersManagement({
       );
     }
     if (!initialLoad.current) {
-      initialLoad.current = true;
-      const timer = window.setTimeout(readUrlState, 0);
+      const timer = window.setTimeout(() => {
+        initialLoad.current = true;
+        readUrlState();
+      }, 0);
       window.addEventListener("popstate", readUrlState);
       return () => {
         window.clearTimeout(timer);

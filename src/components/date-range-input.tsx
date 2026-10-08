@@ -12,19 +12,27 @@ type DateRangeInputProps = {
   className?: string;
 };
 
+type MomentValue = { format: (template: string) => string };
+type MomentFactory = {
+  (value: string, format: string): MomentValue;
+  locale: (locale: string) => string;
+};
+type DateRangePickerInstance = {
+  startDate: MomentValue;
+  endDate: MomentValue;
+  remove?: () => void;
+  setStartDate?: (date: MomentValue) => void;
+  setEndDate?: (date: MomentValue) => void;
+};
+
 type JQueryPluginInput = {
   daterangepicker: (options: Record<string, unknown>) => void;
-  on: (events: string, callback: (...args: any[]) => void) => void;
+  on: (
+    events: string,
+    callback: (event: unknown, picker: DateRangePickerInstance) => void,
+  ) => void;
   off: (events: string) => void;
-  data: (
-    key: string,
-  ) =>
-    | {
-        remove?: () => void;
-        setStartDate?: (date: any) => void;
-        setEndDate?: (date: any) => void;
-      }
-    | undefined;
+  data: (key: string) => DateRangePickerInstance | undefined;
 };
 
 export function DateRangeInput({
@@ -39,12 +47,15 @@ export function DateRangeInput({
   const jqueryRef = useRef<
     ((element: HTMLElement) => JQueryPluginInput) | null
   >(null);
-  const momentRef = useRef<any>(null);
+  const momentRef = useRef<MomentFactory | null>(null);
   const rangeRef = useRef({ start, end });
   const onChangeRef = useRef(onChange);
   const [ready, setReady] = useState(false);
-  rangeRef.current = { start, end };
-  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    rangeRef.current = { start, end };
+    onChangeRef.current = onChange;
+  }, [start, end, onChange]);
 
   useEffect(() => {
     let active = true;
@@ -71,9 +82,10 @@ export function DateRangeInput({
       globals.$ = jquery;
       globals.moment = moment;
       await import("daterangepicker");
-      if (!active || !inputRef.current) return;
+      const createWrapper = jqueryRef.current;
+      if (!active || !inputRef.current || !createWrapper) return;
 
-      wrapped = jquery(inputRef.current) as unknown as JQueryPluginInput;
+      wrapped = createWrapper(inputRef.current);
       const initialStart = rangeRef.current.start || todayLocal();
       const initialEnd = rangeRef.current.end || initialStart;
       wrapped.daterangepicker({

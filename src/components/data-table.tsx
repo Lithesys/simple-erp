@@ -277,10 +277,11 @@ export function DataTable<T>({
     columns.find(
       (column) => column.value && /^Tên(?:\s|$)/i.test(column.label),
     );
+  const defaultSortKey = defaultSortColumn?.key;
   useEffect(() => {
-    if (preferencesLoaded && !sort && defaultSortColumn)
-      setSort({ key: defaultSortColumn.key, direction: "asc" });
-  }, [defaultSortColumn?.key, preferencesLoaded, setSort, sort]);
+    if (preferencesLoaded && !sort && defaultSortKey)
+      setSort({ key: defaultSortKey, direction: "asc" });
+  }, [defaultSortKey, preferencesLoaded, setSort, sort]);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`erp-table-columns:${storageKey}`);

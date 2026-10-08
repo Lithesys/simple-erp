@@ -768,7 +768,6 @@ export function ProductManagement({
     try {
       const saved = localStorage.getItem("erp-table-order:products");
       // Restore a client-side table preference after hydration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setColumnOrder(
         saved
           ? (JSON.parse(saved) as string[])
