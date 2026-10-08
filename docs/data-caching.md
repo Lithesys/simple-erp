@@ -9,6 +9,7 @@
 - Query key phải phân biệt tài khoản đăng nhập, bộ lọc, phân trang, ngày và tham số RPC. Không dùng chung key cho hai tập kết quả khác nhau.
 - Query function phải throw khi Supabase/API trả lỗi; không lưu lỗi như dữ liệu thành công.
 - Sau khi tạo, sửa, xóa, duyệt hoặc thanh toán thành công, invalidate mọi query có thể bị ảnh hưởng. Cache chỉ cập nhật sau khi server xác nhận ghi thành công.
+- Với bảng đang giữ dữ liệu bằng local state, chỉ hiển thị skeleton ở lần tải đầu. Khi refresh sau CRUD hoặc đổi bộ lọc, giữ các hàng đã tải thành công cho đến khi có kết quả mới; lỗi refresh không xóa dữ liệu đang hiển thị.
 - Không cache dữ liệu form đang sửa, giỏ POS, mật khẩu, idempotency key hoặc kết quả ghi dữ liệu. Những phần này là state của thao tác hiện tại, không phải server state dùng chung.
 - Quyền truy cập vẫn do API/RLS kiểm soát. Cache không thay thế kiểm tra quyền. Key có user ID để phân tách dữ liệu giữa phiên; không đưa service role hoặc dữ liệu bí mật vào query key.
 

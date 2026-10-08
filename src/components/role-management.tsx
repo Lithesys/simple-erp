@@ -13,6 +13,7 @@ import {
 } from "@/components/confirm-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useForm } from "react-hook-form";
 
 type Role = {
@@ -109,13 +110,12 @@ export function RoleManagement() {
   const selectedPermissions = watch("permissions");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await fetchCachedQuery(
         queryClient,
@@ -138,9 +138,9 @@ export function RoleManagement() {
         caught instanceof Error ? caught.message : "Không tải được vai trò.",
       );
     } finally {
-      setLoading(false);
+      finishInitialLoad();
     }
-  }, [queryClient, supabase]);
+  }, [finishInitialLoad, queryClient, supabase]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();

@@ -19,6 +19,7 @@ import { useRef } from "react";
 import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useForm } from "react-hook-form";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
@@ -46,12 +47,11 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
     defaultValues: { id: "", name: "", phone: "", address: "" },
   });
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
-      setLoading(true);
       try {
         const data = await fetchCachedQuery(
           queryClient,
@@ -70,27 +70,26 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
           },
         );
         if (!active) return;
-        setLoading(false);
+        finishInitialLoad();
         setRows(data?.rows ?? []);
         setTotal(data?.total ?? 0);
         setError("");
         if (page > 0 && !data?.rows?.length) setPage(page - 1);
       } catch (caught) {
         if (!active) return;
-        setLoading(false);
+        finishInitialLoad();
         setError(
           caught instanceof Error
             ? caught.message
             : "Không tải được khách hàng.",
         );
-        setRows([]);
       }
     }, 200);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [supabase, queryClient, debouncedQuery, page, revision, sort]);
+  }, [supabase, queryClient, debouncedQuery, finishInitialLoad, page, revision, sort]);
 
   async function save(values: Customer) {
     if (!editing || busy) return;

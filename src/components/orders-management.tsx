@@ -33,6 +33,7 @@ import {
 } from "@/components/confirm-dialog";
 import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { Controller, useForm } from "react-hook-form";
 
@@ -183,7 +184,7 @@ export function OrdersManagement({
     profit: 0,
   });
   const [deleting, setDeleting] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [editing, setEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const load = useCallback(
@@ -193,7 +194,6 @@ export function OrdersManagement({
       nextFilters: OrderFilters = filters,
       nextSort: DataTableSort = sort,
     ) => {
-      setLoading(true);
       const urlPage = Math.max(1, nextPage);
       const urlSize = nextSize;
       const urlFilters: OrderFilters = {
@@ -341,7 +341,7 @@ export function OrdersManagement({
       setFilters(urlFilters);
       setDraftFilters(urlFilters);
       setDraftContact({ name: urlFilters.customer, phone: "", address: "" });
-      setLoading(false);
+      finishInitialLoad();
       const next = new URLSearchParams();
       if (urlPage > 1) next.set("page", String(urlPage));
       if (urlSize !== 20) next.set("size", String(urlSize));
@@ -365,6 +365,7 @@ export function OrdersManagement({
       canReadAll,
       canViewProfit,
       filters,
+      finishInitialLoad,
       page,
       sort,
       queryClient,

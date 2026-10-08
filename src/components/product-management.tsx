@@ -35,6 +35,7 @@ import {
 } from "@/components/confirm-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useForm } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 
@@ -157,7 +158,7 @@ export function ProductManagement({
     fields: selectedExportFields,
   } = exportValues;
   const [exportBusy, setExportBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [hiddenColumns, setHiddenColumns] = usePreference<string[]>(
     "products.hiddenColumns",
     [],
@@ -192,7 +193,6 @@ export function ProductManagement({
     ]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     const params = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, Number(params.get("page")) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get("size")))
@@ -310,8 +310,8 @@ export function ProductManagement({
         caught instanceof Error ? caught.message : "Không tải được hàng hóa.",
       );
     }
-    setLoading(false);
-  }, [canViewCost, queryClient, setSort, supabase]);
+    finishInitialLoad();
+  }, [canViewCost, finishInitialLoad, queryClient, setSort, supabase]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

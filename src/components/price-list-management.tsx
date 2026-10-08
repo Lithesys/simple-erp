@@ -22,6 +22,7 @@ import {
 } from "@/components/confirm-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useForm } from "react-hook-form";
 
 export function PriceListManagement() {
@@ -33,12 +34,17 @@ export function PriceListManagement() {
   const renameForm = useForm<{ name: string }>({ defaultValues: { name: "" } });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
-  const invalidateLists = async () =>
+  const invalidateListMetadata = async () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["price-lists"] }),
+      queryClient.invalidateQueries({ queryKey: ["active-price-lists"] }),
+    ]);
+  const invalidateListProducts = async () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["price-lists"] }),
       queryClient.invalidateQueries({ queryKey: ["active-price-lists"] }),
@@ -46,7 +52,6 @@ export function PriceListManagement() {
       queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
     ]);
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const data = await fetchCachedQuery(
         queryClient,
@@ -68,8 +73,8 @@ export function PriceListManagement() {
         caught instanceof Error ? caught.message : "Không tải được bảng giá.",
       );
     }
-    setLoading(false);
-  }, [queryClient, supabase]);
+    finishInitialLoad();
+  }, [finishInitialLoad, queryClient, supabase]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();
@@ -127,7 +132,7 @@ export function PriceListManagement() {
     }
     createForm.reset();
     setBusy(false);
-    await invalidateLists();
+    await invalidateListProducts();
     await load();
   }
   async function saveName(values: { name: string }) {
@@ -141,7 +146,7 @@ export function PriceListManagement() {
     setBusy(false);
     if (!updateError) {
       setRenaming(null);
-      await invalidateLists();
+      await invalidateListMetadata();
       await load();
     }
   }
@@ -152,7 +157,7 @@ export function PriceListManagement() {
     );
     setError(updateError?.message || "");
     if (!updateError) {
-      await invalidateLists();
+      await invalidateListMetadata();
       await load();
     }
   }
@@ -167,7 +172,7 @@ export function PriceListManagement() {
       .eq("id", list.id);
     setError(updateError?.message || "");
     if (!updateError) {
-      await invalidateLists();
+      await invalidateListProducts();
       await load();
     }
   }
@@ -183,7 +188,7 @@ export function PriceListManagement() {
       if (deleteError) setError(deleteError.message);
       else {
         toast.success("Đã xóa bảng giá " + list.name + ".");
-        await invalidateLists();
+        await invalidateListProducts();
         await load();
       }
     };

@@ -26,6 +26,7 @@ import { useDebounce } from "@/lib/debounce";
 import { createClient } from "@/lib/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useForm } from "react-hook-form";
 
 type Role = { id: string; name: string };
@@ -97,7 +98,7 @@ export function AccountManagement() {
   );
   const sort = savedSort ?? defaultAccountSort;
   const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [query, setQuery] = usePreference("accounts.search", "");
   const debouncedQuery = useDebounce(query);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
@@ -106,7 +107,6 @@ export function AccountManagement() {
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(
     async (nextPage = page, nextSize = size, nextSort = sort) => {
-      setLoading(true);
       try {
         const params = new URLSearchParams();
         params.set("page", String(nextPage));
@@ -148,10 +148,10 @@ export function AccountManagement() {
       } catch {
         setError("Không thể kết nối để tải tài khoản.");
       } finally {
-        setLoading(false);
+        finishInitialLoad();
       }
     },
-    [page, size, sort, debouncedQuery, queryClient, supabase],
+    [page, size, sort, debouncedQuery, finishInitialLoad, queryClient, supabase],
   );
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

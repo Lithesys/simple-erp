@@ -34,6 +34,7 @@ import {
 import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useForm } from "react-hook-form";
 
 type PurchaseProduct = {
@@ -127,7 +128,7 @@ export function PurchaseManagement({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [retryKey, setRetryKey] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { loading, finishInitialLoad } = useInitialTableLoading();
   const [query, setQuery] = usePreference("purchases.search", "");
   const debouncedQuery = useDebounce(query);
   const [savedSort, setSort] = usePreference<DataTableSort | null>(
@@ -229,7 +230,6 @@ export function PurchaseManagement({
   ]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const [productRows, orderRows] = await Promise.all([
         canCreate || canUpdate
@@ -304,7 +304,7 @@ export function PurchaseManagement({
           : "Không tải được dữ liệu nhập hàng.",
       );
     }
-    setLoading(false);
+    finishInitialLoad();
   }, [
     canCreate,
     canUpdate,
@@ -316,6 +316,7 @@ export function PurchaseManagement({
     statusFilters,
     sort,
     queryClient,
+    finishInitialLoad,
     supabase,
   ]);
 
