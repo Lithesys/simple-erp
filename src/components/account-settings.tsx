@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { createClient } from "@/lib/supabase/client";
@@ -133,7 +136,7 @@ export function AccountSettings() {
         >
           <label className="form-label">
             Email đăng nhập
-            <input
+            <AppInput
               className="field"
               type="email"
               required
@@ -142,7 +145,7 @@ export function AccountSettings() {
           </label>
           <label className="form-label">
             Tên hiển thị
-            <input className="field" {...registerProfile("name")} />
+            <AppInput className="field" {...registerProfile("name")} />
           </label>
           {error && <div className="alert">{error}</div>}
           {message && (
@@ -153,9 +156,9 @@ export function AccountSettings() {
               {message}
             </div>
           )}
-          <button className="btn btn-primary" disabled={busy}>
+          <AppButton variant="primary"  disabled={busy}>
             {busy ? "Đang lưu…" : "Lưu thay đổi"}
-          </button>
+          </AppButton>
         </form>
       </section>
       <section
@@ -170,7 +173,7 @@ export function AccountSettings() {
         >
           <label className="form-label">
             Mật khẩu hiện tại
-            <input
+            <AppInput
               className="field"
               type="password"
               autoComplete="current-password"
@@ -180,7 +183,7 @@ export function AccountSettings() {
           </label>
           <label className="form-label">
             Mật khẩu mới
-            <input
+            <AppInput
               className="field"
               type="password"
               autoComplete="new-password"
@@ -194,7 +197,7 @@ export function AccountSettings() {
           </label>
           <label className="form-label">
             Xác nhận mật khẩu mới
-            <input
+            <AppInput
               className="field"
               type="password"
               autoComplete="new-password"
@@ -216,9 +219,9 @@ export function AccountSettings() {
               {message}
             </div>
           )}
-          <button className="btn btn-primary" disabled={busy}>
+          <AppButton variant="primary"  disabled={busy}>
             {busy ? "Đang cập nhật…" : "Đổi mật khẩu"}
-          </button>
+          </AppButton>
         </form>
       </section>
     </>

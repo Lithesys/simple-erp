@@ -346,7 +346,7 @@ textarea.field {
 }
 .search-input-field .field {
   flex: 1;
-  width: 0;
+  width: 100%;
   min-width: 0;
   margin: 0;
 }
@@ -373,15 +373,28 @@ textarea.field {
   border-color: var(--primary);
   box-shadow: var(--shadow-focus);
 }
-.search-input-field:has(> .field) {
+.search-input-field:has(> .app-input-shell) {
   min-height: 34px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   background: var(--surface);
 }
-.search-input-field:has(> .field:disabled) {
+.search-input-field:has(> .app-input-shell .field:disabled) {
   background: var(--surface-subtle);
+}
+.search-input-field > .app-input-shell {
+  flex: 1;
+  width: 0;
+}
+.search-input-field > .app-input-shell > .field {
+  height: 30px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .search-input-field .field:focus {
   outline: 0;
@@ -919,15 +932,8 @@ textarea.field {
 }
 .pos-discount-input {
   width: 130px;
-  padding: 0;
-  border: 0;
-  background: transparent;
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.pos-discount-input:focus {
-  border: 0;
-  box-shadow: none;
 }
 .pos-summary .summary-payable {
   margin-top: 1px;
@@ -1670,6 +1676,8 @@ body {
   justify-content: flex-start;
   margin-top: 18px;
   padding-inline: 0;
+  color: var(--primary);
+  font-weight: var(--weight-regular);
 }
 .product-results {
   min-width: 0;
@@ -2082,6 +2090,129 @@ body {
   justify-content: flex-start;
   white-space: nowrap;
 }
+.app-button {
+  box-sizing: border-box;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    transform 80ms ease;
+}
+.app-button--primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--surface);
+}
+.app-button--primary:hover:not(:disabled),
+.app-button--primary:active:not(:disabled) {
+  background: var(--primary-hover);
+}
+.app-button--primary:active:not(:disabled),
+.app-button--secondary:active:not(:disabled),
+.app-button--ghost:active:not(:disabled),
+.app-button--default:active:not(:disabled),
+.app-button--danger:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.app-button--secondary {
+  border-color: transparent;
+  background: var(--secondary);
+  color: var(--surface);
+}
+.app-button--secondary:hover:not(:disabled),
+.app-button--secondary:active:not(:disabled) {
+  background: var(--secondary-hover);
+}
+.app-button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-icon);
+}
+.app-button--ghost:hover:not(:disabled),
+.app-button--ghost:active:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--danger {
+  border-color: var(--danger-border);
+  background: var(--danger-subtle);
+  color: var(--danger);
+}
+.app-button--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+.app-button--default {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.app-button--default:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.app-button-icon,
+.app-input-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.app-input-shell {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+.app-input-shell > .field {
+  width: 100%;
+  min-width: 0;
+}
+.app-input-icon {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  color: var(--text-secondary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.app-input-icon--left {
+  left: 10px;
+}
+.app-input-icon--right {
+  right: 10px;
+}
+.app-input-shell--leading > .field {
+  padding-left: 34px;
+}
+.app-input-shell--trailing > .field {
+  padding-right: 34px;
+}
+.search-input-field > .app-input-shell .app-input-icon--left {
+  left: 0;
+}
+.search-input-field > .app-input-shell--leading > .field {
+  padding-left: 24px;
+}
+.app-choice-input {
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.app-table {
+  width: 100%;
+  border-collapse: collapse;
+}
 svg.lucide {
   width: 14px !important;
   height: 14px !important;
@@ -2385,3 +2516,165 @@ svg.lucide {
   }
 }
 
+/* Keep specialized controls on the shared button variants while preserving
+   their established compact layouts. */
+.app-button--ghost.table-sort {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.app-button--ghost.table-sort:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--default.orders-filter-trigger {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.app-button--default.orders-filter-trigger:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.orders-product-option,
+.app-button--ghost.purchase-search-option {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+.app-button--ghost.orders-product-option:hover:not(:disabled),
+.app-button--ghost.orders-product-option.selected,
+.app-button--ghost.purchase-search-option:hover:not(:disabled),
+.app-button--ghost.purchase-search-option.active {
+  background: var(--primary-subtle);
+  color: var(--text-primary);
+}
+.app-button--default.orders-product-chip {
+  min-height: 0;
+  border-color: var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+.app-button--default.orders-product-chip:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.stock-tab {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.app-button--ghost.stock-tab:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.stock-tab.active {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+.app-button--ghost.pos-order-tab {
+  min-height: 0;
+  background: transparent;
+  color: inherit;
+}
+.app-button--ghost.pos-order-tab:hover:not(:disabled) {
+  background: transparent;
+  color: inherit;
+}
+.app-button--ghost.pos-order-new {
+  color: var(--primary);
+}
+.app-button--ghost.pos-order-tab-close:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--surface);
+}
+.app-button--ghost.filter-reset {
+  background: transparent;
+  color: var(--primary);
+  font-weight: var(--weight-regular);
+}
+.app-button--ghost.filter-reset:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+@media (max-width: 720px) {
+  .pos-shell .app-button--ghost.pos-order-tab {
+    min-height: 40px;
+    padding-inline: 24px;
+    font-size: 12px;
+  }
+}
+.app-table-shell {
+  width: 100%;
+  min-width: 0;
+}
+.app-table-toolbar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.app-table-toolbar-start,
+.app-table-toolbar-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px 12px;
+}
+.app-table-toolbar-tools {
+  margin-left: auto;
+}
+.app-table-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--weight-medium);
+}
+.app-table-summary {
+  margin-top: 8px;
+}
+.app-table--striped tbody > tr:nth-child(odd) > td {
+  background-color: transparent;
+}
+.app-table--striped tbody > tr:nth-child(even) > td {
+  background-color: color-mix(in srgb, var(--primary-subtle) 45%, transparent);
+}
+.app-table--striped tbody > tr[data-row-tone="odd"] > td {
+  background-color: transparent;
+}
+.app-table--striped tbody > tr[data-row-tone="even"] > td {
+  background-color: color-mix(in srgb, var(--primary-subtle) 45%, transparent);
+}
+.app-table--striped tbody > tr:hover > td {
+  background-color: var(--primary-subtle);
+}
+.app-table--striped tbody > .app-table-empty-row > td {
+  background: transparent;
+  padding: 35px 12px;
+  white-space: normal;
+}
+@media (max-width: 720px) {
+  .app-table-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .app-table-toolbar-tools {
+    width: 100%;
+    margin-left: 0;
+  }
+}

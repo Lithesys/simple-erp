@@ -40,11 +40,10 @@ Panel có tìm theo tên và lọc Tất cả / Còn hàng / Hết hàng. Lọc 
 
 ## Thành phần và trạng thái
 
-- `.btn.btn-primary`: nền primary, chữ trắng.
-- `.btn.btn-secondary`: nền secondary, chữ trắng.
-- `.btn.btn-text`: trong suốt, chữ primary, độ đậm 400.
-- `.btn` trong khu vực quản trị: cao tối thiểu 36px, padding ngang 12px. Nút thêm hàng hóa là nền trắng, viền xanh; nút phân trang nền trắng, viền xám.
-- `.btn.btn-xl`, `.btn-pay`, `.btn-print`: chữ 16px/500, padding 13px 26px, bo góc 10px.
+- Dùng `AppButton` cho nút; biến thể gồm primary, secondary, ghost, danger và default. Icon dùng `iconLeft`/`iconRight`; kích thước đặc thù giữ qua class bổ sung trên component.
+- `AppButton` cung cấp hover, active, focus-visible và disabled theo token; không dựng style nút mới trong từng màn hình.
+- `AppInput` là primitive của input HTML, có `iconLeft`/`iconRight`; `SearchInputField`, `NumberInputField` và `DateRangeInput` dùng chung primitive này.
+- Dùng `AppTable` cho bảng HTML dựng trong giao diện: có slot tiêu đề, công cụ, tổng kết; `AppTable.Header` cấu hình title/sort/kéo thả/tổng cột, `AppTable.Body` cho dòng chuẩn hoặc render dòng đặc thù. Zebra dòng lẻ trong suốt và dòng chẵn xanh nhạt trong suốt bật mặc định. `DataTable` ghép các primitive này với ẩn/hiện cột và sort server.
 - `.field` quản trị: cao 34px, padding ngang 10px, bo góc 8px. `.card`, `.pos-panel`: nền surface.
 
 Hover, focus và disabled là **quy ước bổ sung của dự án**, chưa được xác minh với KiotViet: hover dùng `--primary-hover`/`--secondary-hover`; focus bàn phím có outline; disabled giảm opacity và đổi con trỏ. Focus trên thanh xanh dùng outline trắng.
@@ -62,9 +61,13 @@ Hover, focus và disabled là **quy ước bổ sung của dự án**, chưa đ�
 ```
 
 ```tsx
-<button className="btn btn-primary">Lưu</button>
-<button className="btn btn-secondary">Hủy</button>
-<button className="btn btn-text">+ Thêm tài khoản</button>
+import { ArrowRight, Save, Search } from "lucide-react";
+
+<AppButton variant="primary" iconLeft={<Save />}>Lưu</AppButton>
+<AppButton variant="secondary">Hủy</AppButton>
+<AppButton variant="ghost" iconRight={<ArrowRight />}>Tiếp</AppButton>
+<AppInput iconLeft={<Search />} placeholder="Tìm kiếm" />
+<AppTable>{/* thead/tbody */}</AppTable>
 ```
 
 Tailwind cũng có semantic utilities như `bg-primary`, `bg-surface`, `text-text-primary`, `border-border`, `font-sans` qua `@theme inline`. Không dùng màu hex/RGB hoặc palette Tailwind cố định trong component; thêm token theo vai trò nếu token hiện tại chưa đủ. `transparent`, `inherit`, `currentColor` được phép vì không tạo palette riêng.
@@ -87,7 +90,8 @@ Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Kiểm 
 
 # Components và tương tác dùng chung
 
+- Mọi nút, ô input và bảng HTML trong màn hình dùng component chung `AppButton`, `AppInput`, `AppTable`; field nghiệp vụ mở rộng từ các primitive này.
 - Input tìm kiếm đặt icon bên trong trường nhập; danh sách gợi ý hỗ trợ mũi tên lên/xuống, Enter để chọn và Escape để đóng/xóa.
-- Bảng danh sách có sort hai chiều theo header và menu `Cột` để chọn cột hiển thị. Sort client-side áp dụng cho tập dữ liệu đã tải về.
+- Bảng danh sách có sort hai chiều theo header và menu `Cột` để chọn cột hiển thị. Sort và tổng của tập dữ liệu phân trang lấy từ API.
 - Trường số tự chọn giá trị khi focus và hiển thị dấu phẩy phân nhóm hàng nghìn. Tồn kho trong form sản phẩm chấp nhận 0 và không chấp nhận số âm.
 - Topbar giữ đường dẫn nhanh `Bán hàng` và `Quản lý`; primary navigation chỉ xuất hiện trong khu vực quản lý.

@@ -1,5 +1,7 @@
 "use client";
 
+import { AppInput } from "@/components/app-input";
+
 type Props = {
   value: number | string;
   onChange: (value: string) => void;
@@ -36,7 +38,7 @@ export function NumberInputField({
         ? formatter.format(Number(value))
         : rawValue;
   return (
-    <input
+    <AppInput
       id={id}
       className={className}
       style={style}

@@ -1,5 +1,7 @@
 "use client";
 
+import { AppInput } from "@/components/app-input";
+
 import { useEffect, useRef, useState } from "react";
 import { todayLocal } from "@/lib/format";
 
@@ -200,7 +202,7 @@ export function DateRangeInput({
   }, [start, end, ready]);
 
   return (
-    <input
+    <AppInput
       ref={inputRef}
       className={className}
       type="text"

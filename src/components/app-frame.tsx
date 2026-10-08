@@ -1,5 +1,7 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -150,8 +152,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <span>{access.name}</span>
           </Link>
           <span className="user-role">{access.role}</span>
-          <button
-            className="btn btn-quiet logout-button"
+          <AppButton variant="ghost"
+            className="logout-button"
             title="Đăng xuất"
             onClick={async () => {
               await supabase.auth.signOut();
@@ -160,7 +162,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           >
             <LogOut size={17} />
             <span>Đăng xuất</span>
-          </button>
+          </AppButton>
         </div>
       </header>
       {!isPos && (

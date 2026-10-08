@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -10,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AppSelect } from "@/components/app-select";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableSort } from "@/components/data-table";
 import { SearchInputField } from "@/components/search-input-field";
 import { formatDateTime } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
@@ -47,6 +50,10 @@ type Draft = {
   role_id: string;
   is_active: boolean;
 };
+const defaultAccountSort: DataTableSort = {
+  key: "account",
+  direction: "asc",
+};
 
 export function AccountManagement() {
   const supabase = createClient();
@@ -66,6 +73,8 @@ export function AccountManagement() {
     };
   }, [supabase]);
   const [users, setUsers] = useState<Account[]>([]);
+  const [total, setTotal] = useState(0);
+  const [activeTotal, setActiveTotal] = useState(0);
   const [roles, setRoles] = useState<Role[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const { register, handleSubmit, reset, control } = useForm<Draft>({
@@ -82,6 +91,11 @@ export function AccountManagement() {
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
+  const [savedSort, setSort] = usePreference<DataTableSort | null>(
+    "table.accounts.sort",
+    defaultAccountSort,
+  );
+  const sort = savedSort ?? defaultAccountSort;
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = usePreference("accounts.search", "");
@@ -91,16 +105,26 @@ export function AccountManagement() {
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(
-    async (nextPage = page, nextSize = size) => {
+    async (nextPage = page, nextSize = size, nextSort = sort) => {
       setLoading(true);
       try {
         const params = new URLSearchParams();
         params.set("page", String(nextPage));
         params.set("size", String(nextSize));
+        if (debouncedQuery.trim()) params.set("q", debouncedQuery.trim());
+        params.set("sort", nextSort.key);
+        params.set("dir", nextSort.direction);
         const body = await fetchCachedQuery(
           queryClient,
           supabase,
-          ["accounts", nextPage, nextSize],
+          [
+            "accounts",
+            debouncedQuery,
+            nextPage,
+            nextSize,
+            nextSort.key,
+            nextSort.direction,
+          ],
           async () => {
             const response = await fetch("/api/accounts?" + params.toString());
             const result = await response.json().catch(() => ({}));
@@ -111,6 +135,8 @@ export function AccountManagement() {
         );
         setUsers(body.users || []);
         setRoles(body.roles || []);
+        setTotal(body.total || 0);
+        setActiveTotal(body.activeTotal || 0);
         setPage(nextPage);
         setSize(nextSize);
         setHasMore(body.hasMore);
@@ -125,7 +151,7 @@ export function AccountManagement() {
         setLoading(false);
       }
     },
-    [page, size, queryClient, supabase],
+    [page, size, sort, debouncedQuery, queryClient, supabase],
   );
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -139,19 +165,7 @@ export function AccountManagement() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
-  const visible = users.filter(
-    (user) =>
-      (user.email || "").toLowerCase().includes(debouncedQuery.toLowerCase()) ||
-      (user.profile?.username || "")
-        .toLowerCase()
-        .includes(debouncedQuery.toLowerCase()) ||
-      (user.profile?.display_name || "")
-        .toLowerCase()
-        .includes(debouncedQuery.toLowerCase()),
-  );
-  const activeVisibleCount = visible.filter(
-    (user) => user.profile?.is_active,
-  ).length;
+  const visible = users;
   function start(user?: Account) {
     setError("");
     const nextDraft = user
@@ -229,9 +243,9 @@ export function AccountManagement() {
           <h1>Tài khoản</h1>
           <p>Tạo người dùng và gán vai trò truy cập.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => start()}>
+        <AppButton variant="primary"  onClick={() => start()}>
           <Plus size={16} /> Tạo tài khoản
-        </button>
+        </AppButton>
       </div>
       {error && !draft && (
         <div className="alert" style={{ marginBottom: 12 }}>
@@ -254,15 +268,34 @@ export function AccountManagement() {
             <section className="card table-wrap">
               <DataTable
                 storageKey="accounts"
+                serverSort={{
+                  value: sort,
+                  onChange: (nextSort) => {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("page", "1");
+                    window.history.replaceState(null, "", url.toString());
+                    setSort(nextSort);
+                    setPage(1);
+                    void load(1, size, nextSort);
+                  },
+                }}
                 rows={visible}
                 rowKey={(user) => user.id}
+                totalRows={total}
                 empty="Không có tài khoản phù hợp trong trang này."
+                toolbarSummary={
+                  <>
+                    <span>Tổng tài khoản: <b>{total}</b></span>
+                    <span> · </span>
+                    <span>Đang hoạt động: <b>{activeTotal}</b></span>
+                  </>
+                }
                 columns={[
                   {
                     key: "account",
                     label: "Tài khoản",
                     value: (user) => user.profile?.username || user.email,
-                    summary: `Tổng trang (${visible.length})`,
+                    summary: `Tổng ${total} tài khoản`,
                     render: (user) => (
                       <>
                         <div style={{ fontWeight: 600 }}>
@@ -289,7 +322,7 @@ export function AccountManagement() {
                     key: "status",
                     label: "Trạng thái",
                     value: (user) => (user.profile?.is_active ? 1 : 0),
-                    summary: `${activeVisibleCount} hoạt động · ${visible.length - activeVisibleCount} đã khóa`,
+                    summary: `${activeTotal} hoạt động · ${total - activeTotal} đã khóa`,
                     render: (user) => (
                       <span
                         className={
@@ -318,20 +351,20 @@ export function AccountManagement() {
                     hideable: false,
                     render: (user: Account) => (
                       <>
-                        <button
-                          className="btn btn-quiet"
+                        <AppButton variant="ghost"
+
                           title="Chỉnh sửa"
                           onClick={() => start(user)}
                         >
                           <Pencil size={15} />
-                        </button>
-                        <button
-                          className="btn btn-quiet"
+                        </AppButton>
+                        <AppButton variant="ghost"
+
                           title="Xóa"
                           onClick={() => void remove(user)}
                         >
                           <Trash2 size={15} />
-                        </button>
+                        </AppButton>
                       </>
                     ),
                   },
@@ -353,22 +386,22 @@ export function AccountManagement() {
                       onChange={(value) => void load(1, Number(value))}
                     />
                   </div>
-                  <button
-                    className="btn btn-secondary"
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
                     onClick={() => void load(page - 1)}
                   >
                     <ChevronLeft size={15} />
-                  </button>
-                  <button
-                    className="btn btn-secondary"
+                  </AppButton>
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={!hasMore}
                     onClick={() => void load(page + 1)}
                   >
                     <ChevronRight size={15} />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </section>
@@ -380,19 +413,19 @@ export function AccountManagement() {
           <section className="modal card">
             <div className="modal-title">
               <h2>{draft.id ? "Cập nhật tài khoản" : "Tạo tài khoản"}</h2>
-              <button
+              <AppButton variant="ghost"
                 type="button"
-                className="btn btn-quiet"
+
                 onClick={() => setDraft(null)}
               >
                 <X size={18} />
-              </button>
+              </AppButton>
             </div>
             <form onSubmit={handleSubmit(save)}>
               <div className="modal-form">
                 <label className="form-label">
                   Tên đăng nhập
-                  <input
+                  <AppInput
                     className="field"
                     required
                     minLength={3}
@@ -408,7 +441,7 @@ export function AccountManagement() {
                 </label>
                 <label className="form-label">
                   Email đăng nhập
-                  <input
+                  <AppInput
                     className="field"
                     type="email"
                     required
@@ -417,7 +450,7 @@ export function AccountManagement() {
                 </label>
                 <label className="form-label">
                   Tên hiển thị
-                  <input className="field" {...register("display_name")} />
+                  <AppInput className="field" {...register("display_name")} />
                 </label>
                 <div className="form-label">
                   <label htmlFor="account-role">Vai trò</label>
@@ -443,7 +476,7 @@ export function AccountManagement() {
                   {draft.id
                     ? "Mật khẩu mới (để trống để giữ nguyên)"
                     : "Mật khẩu (ít nhất 8 ký tự)"}
-                  <input
+                  <AppInput
                     className="field"
                     type="password"
                     minLength={draft.id ? undefined : 8}
@@ -456,7 +489,7 @@ export function AccountManagement() {
                 </label>
                 {draft.id && (
                   <label className="permission-option span-2">
-                    <input type="checkbox" {...register("is_active")} />
+                    <AppInput type="checkbox" {...register("is_active")} />
                     Tài khoản đang hoạt động
                   </label>
                 )}
@@ -467,16 +500,16 @@ export function AccountManagement() {
                 </div>
               )}
               <div className="form-actions">
-                <button
+                <AppButton variant="secondary"
                   type="button"
-                  className="btn btn-secondary"
+
                   onClick={() => setDraft(null)}
                 >
                   Hủy
-                </button>
-                <button className="btn btn-primary" disabled={busy}>
+                </AppButton>
+                <AppButton variant="primary"  disabled={busy}>
                   {busy ? "Đang lưu…" : "Lưu tài khoản"}
-                </button>
+                </AppButton>
               </div>
             </form>
           </section>

@@ -1,5 +1,7 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+
 import { Plus, X } from "lucide-react";
 import { usePosOrderTabs } from "@/components/pos-order-tabs-context";
 
@@ -47,7 +49,7 @@ export function PosOrderTabs() {
               className={`pos-order-tab-group${active ? " active" : ""}`}
               role="presentation"
             >
-              <button
+              <AppButton variant="ghost"
                 id={tabId}
                 type="button"
                 role="tab"
@@ -59,9 +61,9 @@ export function PosOrderTabs() {
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
                 <span>{order.name}</span>
-              </button>
+              </AppButton>
               {orders.length > 1 && (
-                <button
+                <AppButton variant="ghost"
                   type="button"
                   className="pos-order-tab-close"
                   aria-label={`Đóng ${order.name}`}
@@ -70,23 +72,23 @@ export function PosOrderTabs() {
                   onClick={() => closeOrder(order.id)}
                 >
                   <X size={14} aria-hidden="true" />
-                </button>
+                </AppButton>
               )}
             </div>
           );
         })}
       </div>
-      <button
+      <AppButton variant="ghost"
         type="button"
         className="pos-order-new"
         aria-label="Tạo hóa đơn mới"
-        title="Tạo hóa đơn mới"
+        aria-keyshortcuts="F1"
+        title="Tạo hóa đơn mới (F1)"
         disabled={isBusy}
         onClick={createOrder}
       >
         <Plus size={18} aria-hidden="true" />
-      </button>
+      </AppButton>
     </div>
   );
 }
-

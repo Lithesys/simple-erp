@@ -1,30 +1,35 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+import {
+  AppTable,
+  type AppTableColumn,
+  type AppTableSort,
+} from "@/components/app-table";
+
 import {
   Children,
   Fragment,
   isValidElement,
-  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { FaSort, FaSortDown, FaSortUp, FaTable } from "react-icons/fa6";
-import { GripVertical, MoreHorizontal } from "lucide-react";
-import { useDrag, useDrop } from "react-dnd";
-import { usePreference } from "@/lib/preferences";
+import { FaTable } from "react-icons/fa6";
+import { MoreHorizontal } from "lucide-react";
 
-export type DataColumn<T> = {
-  key: string;
+export type DataColumn<T> = AppTableColumn<T> & {
   label: string;
   render: (row: T) => React.ReactNode;
-  value?: (row: T) => string | number | null;
-  summary?: React.ReactNode;
-  hideable?: boolean;
-  dragDisabled?: boolean;
-  sortable?: boolean;
+};
+
+export type DataTableSort = AppTableSort;
+
+export type DataTableServerSort = {
+  value: DataTableSort | null;
+  onChange: (sort: DataTableSort) => void;
 };
 
 function actionNodes(node: React.ReactNode): React.ReactNode[] {
@@ -70,10 +75,10 @@ function ActionCell({ children }: { children: React.ReactNode }) {
   if (items.length <= 2) return <div className="action-list">{items}</div>;
   return (
     <div className="action-menu">
-      <button
+      <AppButton variant="ghost"
         ref={triggerRef}
         type="button"
-        className="btn btn-quiet action-menu-trigger"
+        className="action-menu-trigger"
         aria-label="Thêm thao tác"
         aria-expanded={open}
         onClick={() => {
@@ -94,7 +99,7 @@ function ActionCell({ children }: { children: React.ReactNode }) {
         }}
       >
         <MoreHorizontal aria-hidden="true" />
-      </button>
+      </AppButton>
       {open &&
         menuPosition &&
         createPortal(
@@ -123,130 +128,6 @@ function ActionCell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function DraggableHeader({
-  column,
-  dragging,
-  sort,
-  setDragging,
-  setSort,
-  onMove,
-}: {
-  column: DataColumn<unknown>;
-  dragging: string | null;
-  sort: { key: string; direction: "asc" | "desc" } | null;
-  setDragging: (key: string | null) => void;
-  setSort: (column: DataColumn<unknown>) => void;
-  onMove: (source: string, target: string, edge: "before" | "after") => void;
-}) {
-  const ref = useRef<HTMLTableCellElement>(null);
-  const [{ isDragging }, drag] = useDrag(
-    () => ({
-      type: "table-column",
-      item: () => {
-        setDragging(column.key);
-        return { key: column.key };
-      },
-      canDrag: !column.dragDisabled,
-      end: () => setDragging(null),
-      collect: (monitor) => ({ isDragging: monitor.isDragging() }),
-    }),
-    [column.dragDisabled, column.key, setDragging],
-  );
-  const [{ isOver, edge }, drop] = useDrop(
-    () => ({
-      accept: "table-column",
-      canDrop: () => !column.dragDisabled,
-      hover: (_item: { key: string }, monitor) => {
-        if (!ref.current || column.dragDisabled) return;
-        const pointer = monitor.getClientOffset();
-        if (pointer)
-          ref.current.dataset.dropEdge =
-            pointer.x <
-            ref.current.getBoundingClientRect().left +
-              ref.current.clientWidth / 2
-              ? "before"
-              : "after";
-      },
-      drop: (item: { key: string }) => {
-        if (item.key !== column.key)
-          onMove(
-            item.key,
-            column.key,
-            ref.current?.dataset.dropEdge === "after" ? "after" : "before",
-          );
-      },
-      collect: (monitor) => ({
-        isOver: monitor.isOver({ shallow: true }),
-        edge: ref.current?.dataset.dropEdge,
-      }),
-    }),
-    [column.dragDisabled, column.key, onMove],
-  );
-  const sortable = column.sortable ?? Boolean(column.value);
-  const setNode = useCallback(
-    (node: HTMLTableCellElement | null) => {
-      ref.current = node;
-      if (node) {
-        if (!column.dragDisabled) {
-          drop(node);
-          drag(node);
-        }
-      }
-    },
-    [column.dragDisabled, drag, drop],
-  );
-  return (
-    <th
-      ref={setNode}
-      aria-sort={
-        sort?.key === column.key
-          ? sort.direction === "asc"
-            ? "ascending"
-            : "descending"
-          : undefined
-      }
-      className={[
-        isDragging || dragging === column.key ? "column-dragging" : "",
-        isOver ? "column-drop-target" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      data-drop-edge={isOver ? edge : undefined}
-    >
-      <span className="table-header-content">
-        {!column.dragDisabled && (
-          <GripVertical
-            size={12}
-            className="column-drag-handle"
-            aria-hidden="true"
-          />
-        )}
-        {sortable ? (
-          <button
-            type="button"
-            className="table-sort"
-            aria-label={`Sắp xếp theo ${column.label}`}
-            onClick={() => setSort(column)}
-          >
-            {column.label}
-            {sort?.key === column.key ? (
-              sort.direction === "asc" ? (
-                <FaSortUp className="sort-icon asc" aria-hidden="true" />
-              ) : (
-                <FaSortDown className="sort-icon desc" aria-hidden="true" />
-              )
-            ) : (
-              <FaSort className="sort-icon" aria-hidden="true" />
-            )}
-          </button>
-        ) : (
-          column.label
-        )}
-      </span>
-    </th>
-  );
-}
-
 export function DataTable<T>({
   rows,
   columns,
@@ -254,7 +135,12 @@ export function DataTable<T>({
   empty,
   storageKey,
   initialVisible = columns.map((column) => column.key),
+  title,
   toolbarSummary,
+  tools,
+  summary,
+  serverSort,
+  totalRows,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -262,12 +148,14 @@ export function DataTable<T>({
   empty: React.ReactNode;
   storageKey: string;
   initialVisible?: string[];
-  toolbarSummary?: React.ReactNode;
+  title?: React.ReactNode;
+  toolbarSummary: React.ReactNode;
+  tools?: React.ReactNode;
+  summary?: React.ReactNode;
+  serverSort: DataTableServerSort;
+  totalRows: number;
 }) {
-  const [sort, setSort] = usePreference<{
-    key: string;
-    direction: "asc" | "desc";
-  } | null>(`table.${storageKey}.sort`, null);
+  const sort = serverSort.value;
   const [visible, setVisible] = useState(initialVisible);
   const [columnOrder, setColumnOrder] = useState<string[]>(() => [
     ...columns
@@ -277,20 +165,9 @@ export function DataTable<T>({
       .filter((column) => column.key === "actions")
       .map((column) => column.key),
   ]);
-  const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [columnMenu, setColumnMenu] = useState(false);
   const availableColumns = columns.map((column) => column.key).join("|");
-  const defaultSortColumn =
-    columns.find((column) => column.value && column.key === "name") ??
-    columns.find(
-      (column) => column.value && /^Tên(?:\s|$)/i.test(column.label),
-    );
-  const defaultSortKey = defaultSortColumn?.key;
-  useEffect(() => {
-    if (preferencesLoaded && !sort && defaultSortKey)
-      setSort({ key: defaultSortKey, direction: "asc" });
-  }, [defaultSortKey, preferencesLoaded, setSort, sort]);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(`erp-table-columns:${storageKey}`);
@@ -343,7 +220,7 @@ export function DataTable<T>({
       Boolean(column && visible.includes(column.key)),
     )
     .map((column) =>
-      column.key === "actions" ? { ...column, dragDisabled: true } : column,
+      column.key === "actions" ? { ...column, draggable: false } : column,
     );
   function moveColumn(
     source: string,
@@ -352,8 +229,12 @@ export function DataTable<T>({
   ) {
     if (
       source === target ||
-      columns.find((column) => column.key === source)?.dragDisabled ||
-      columns.find((column) => column.key === target)?.dragDisabled
+      columns.find(
+        (column) => column.key === source && (column.dragDisabled || column.draggable === false),
+      ) ||
+      columns.find(
+        (column) => column.key === target && (column.dragDisabled || column.draggable === false),
+      )
     )
       return;
     setColumnOrder((current) => {
@@ -366,54 +247,23 @@ export function DataTable<T>({
       return order;
     });
   }
-  const onMoveColumn = (
-    source: string,
-    target: string,
-    edge: "before" | "after",
-  ) => moveColumn(source, target, edge);
-  const onSortColumn = (column: DataColumn<unknown>) =>
-    setSort((current) => ({
-      key: column.key,
-      direction:
-        current?.key === column.key && current.direction === "asc"
-          ? "desc"
-          : "asc",
-    }));
-  const ordered = useMemo(() => {
-    if (!sort) return rows;
-    const column = columns.find((item) => item.key === sort.key);
-    if (!column?.value) return rows;
-    return [...rows].sort((a, b) => {
-      const left = column.value!(a);
-      const right = column.value!(b);
-      const comparison =
-        typeof left === "number" && typeof right === "number"
-          ? left - right
-          : String(left ?? "").localeCompare(String(right ?? ""), "vi", {
-              numeric: true,
-              sensitivity: "base",
-            });
-      return sort.direction === "asc" ? comparison : -comparison;
-    });
-  }, [columns, rows, sort]);
-  const hasVisibleSummary = displayColumns.some(
-    (column) => column.summary !== undefined,
-  );
+  const onMoveColumn = moveColumn;
   return (
-    <>
-      <div className="data-table-tools">
-        {toolbarSummary !== undefined && (
-          <div className="table-tools-summary">{toolbarSummary}</div>
-        )}
+    <AppTable
+      heading={title}
+      toolbarSummary={toolbarSummary}
+      summary={summary}
+      tools={
         <div className="data-table-tools-actions">
-          <button
+          {tools}
+          <AppButton variant="default"
             type="button"
-            className="btn btn-outline"
+
             aria-expanded={columnMenu}
             onClick={() => setColumnMenu((value) => !value)}
           >
             <FaTable /> Cột
-          </button>
+          </AppButton>
           {columnMenu && (
             <div className="column-menu" role="group" aria-label="Hiện cột">
               <b>Hiện cột</b>
@@ -421,7 +271,7 @@ export function DataTable<T>({
                 .filter((column) => column.hideable !== false)
                 .map((column) => (
                   <label key={column.key}>
-                    <input
+                    <AppInput
                       type="checkbox"
                       checked={visible.includes(column.key)}
                       onChange={(event) =>
@@ -438,64 +288,28 @@ export function DataTable<T>({
             </div>
           )}
         </div>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            {displayColumns.map((column) => (
-              <DraggableHeader
-                key={column.key}
-                column={column as DataColumn<unknown>}
-                dragging={draggedColumn}
-                setDragging={setDraggedColumn}
-                sort={sort}
-                setSort={onSortColumn}
-                onMove={onMoveColumn}
-              />
-            ))}
-          </tr>
-          <tr className="table-summary-row">
-            {displayColumns.length === 0 ? (
-              <th>Tổng trang ({ordered.length})</th>
-            ) : (
-              displayColumns.map((column, index) => (
-                <th key={column.key}>
-                  {column.summary ??
-                    (!hasVisibleSummary && index === 0
-                      ? `Tổng trang (${ordered.length})`
-                      : "")}
-                </th>
-              ))
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {ordered.map((row) => (
-            <tr key={rowKey(row)}>
-              {displayColumns.map((column) => (
-                <td key={column.key}>
-                  {column.key === "actions" ? (
-                    <ActionCell>{column.render(row)}</ActionCell>
-                  ) : (
-                    column.render(row)
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-          {ordered.length === 0 && (
-            <tr>
-              <td
-                colSpan={displayColumns.length || 1}
-                className="muted"
-                style={{ textAlign: "center", padding: 35 }}
-              >
-                {empty}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </>
+      }
+    >
+      <AppTable.Header
+        columns={displayColumns}
+        sort={sort}
+        onSortChange={serverSort.onChange}
+        onColumnMove={onMoveColumn}
+        totalRows={totalRows}
+      />
+      <AppTable.Body
+        rows={rows}
+        columns={displayColumns}
+        rowKey={rowKey}
+        empty={empty}
+        renderCell={(column, row) =>
+          column.key === "actions" ? (
+            <ActionCell>{column.render?.(row)}</ActionCell>
+          ) : (
+            column.render?.(row)
+          )
+        }
+      />
+    </AppTable>
   );
 }

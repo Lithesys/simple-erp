@@ -72,41 +72,126 @@ export async function GET(request: NextRequest) {
   )
     ? Number(request.nextUrl.searchParams.get("size"))
     : 20;
+  const allowedSorts = ["account", "role", "status", "last_sign_in"] as const;
+  const requestedSort = request.nextUrl.searchParams.get("sort");
+  const sort = allowedSorts.includes(
+    requestedSort as (typeof allowedSorts)[number],
+  )
+    ? requestedSort!
+    : "account";
+  const direction =
+    request.nextUrl.searchParams.get("dir") === "desc" ? "desc" : "asc";
+  const query = (request.nextUrl.searchParams.get("q") || "")
+    .trim()
+    .toLocaleLowerCase();
   const supabase = createServiceClient();
-  const [{ data: userData, error }, { data: roles, error: roleError }] =
-    await Promise.all([
-      supabase.auth.admin.listUsers({ page, perPage }),
-      supabase.from("roles").select("id,name").order("name"),
-    ]);
-  if (error || roleError)
+  const [rolesResult, allAuthUsers] = await Promise.all([
+    supabase.from("roles").select("id,name").order("name"),
+    (async () => {
+      const users = [];
+      for (let authPage = 1; ; authPage += 1) {
+        const result = await supabase.auth.admin.listUsers({
+          page: authPage,
+          perPage: 1000,
+        });
+        if (result.error) return { users: [], error: result.error };
+        users.push(...result.data.users);
+        if (result.data.users.length < 1000) break;
+      }
+      return { users, error: null };
+    })(),
+  ]);
+  if (allAuthUsers.error || rolesResult.error)
     return NextResponse.json(
-      { error: error?.message || roleError?.message },
+      { error: allAuthUsers.error?.message || rolesResult.error?.message },
       { status: 500 },
     );
-  const userIds = userData.users.map((user) => user.id);
-  const { data: profiles, error: profileError } = userIds.length
-    ? await supabase
-        .from("profiles")
-        .select("id,username,display_name,is_active,role_id,roles(id,name)")
-        .in("id", userIds)
-    : { data: [], error: null };
-  if (profileError)
-    return NextResponse.json({ error: profileError.message }, { status: 500 });
+  const userIds = allAuthUsers.users.map((user) => user.id);
+  const profiles = [];
+  for (let start = 0; start < userIds.length; start += 500) {
+    const result = await supabase
+      .from("profiles")
+      .select("id,username,display_name,is_active,role_id,roles(id,name)")
+      .in("id", userIds.slice(start, start + 500));
+    if (result.error)
+      return NextResponse.json({ error: result.error.message }, { status: 500 });
+    profiles.push(...(result.data || []));
+  }
   const profileMap = new Map(
-    (profiles || []).map((profile) => [profile.id, profile]),
+    profiles.map((profile) => {
+      const role = Array.isArray(profile.roles)
+        ? (profile.roles[0] ?? null)
+        : profile.roles;
+      return [profile.id, { ...profile, roles: role }] as const;
+    }),
   );
-  const users = userData.users.map((user) => ({
-    id: user.id,
-    email: user.email || "",
-    last_sign_in_at: user.last_sign_in_at || null,
-    profile: profileMap.get(user.id) || null,
-  }));
+  const users = allAuthUsers.users
+    .map((user) => ({
+      id: user.id,
+      email: user.email || "",
+      last_sign_in_at: user.last_sign_in_at || null,
+      profile: profileMap.get(user.id) || null,
+    }))
+    .filter(
+      (user) =>
+        !query ||
+        user.email.toLocaleLowerCase().includes(query) ||
+        (user.profile?.username || "").toLocaleLowerCase().includes(query) ||
+        (user.profile?.display_name || "").toLocaleLowerCase().includes(query),
+    );
+  const roleName = (profile: { roles?: unknown } | null) => {
+    const relation = profile?.roles;
+    if (Array.isArray(relation)) return relation[0]?.name || "";
+    return relation && typeof relation === "object" && "name" in relation
+      ? String(relation.name || "")
+      : "";
+  };
+  users.sort((left, right) => {
+    let comparison = 0;
+    if (sort === "status") {
+      comparison =
+        Number(Boolean(left.profile?.is_active)) -
+        Number(Boolean(right.profile?.is_active));
+    } else if (sort === "last_sign_in") {
+      const leftTime = left.last_sign_in_at
+        ? Date.parse(left.last_sign_in_at)
+        : null;
+      const rightTime = right.last_sign_in_at
+        ? Date.parse(right.last_sign_in_at)
+        : null;
+      if (leftTime === null || rightTime === null) {
+        if (leftTime === null && rightTime !== null) return 1;
+        if (leftTime !== null && rightTime === null) return -1;
+      } else {
+        comparison = leftTime - rightTime;
+      }
+    } else {
+      const leftValue =
+        sort === "role"
+          ? roleName(left.profile)
+          : left.profile?.username || left.email;
+      const rightValue =
+        sort === "role"
+          ? roleName(right.profile)
+          : right.profile?.username || right.email;
+      comparison = leftValue.localeCompare(rightValue, "vi", {
+        numeric: true,
+        sensitivity: "base",
+      });
+    }
+    if (comparison !== 0 && direction === "desc") comparison *= -1;
+    return comparison || left.id.localeCompare(right.id);
+  });
+  const start = (page - 1) * perPage;
+  const activeTotal = users.filter((user) => user.profile?.is_active).length;
   return NextResponse.json({
-    users,
-    roles,
+    users: users.slice(start, start + perPage),
+    roles: rolesResult.data,
     page,
     size: perPage,
-    hasMore: userData.users.length === perPage,
+    total: users.length,
+    activeTotal,
+    hasMore: start + perPage < users.length,
   });
 }
 

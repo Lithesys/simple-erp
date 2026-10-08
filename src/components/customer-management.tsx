@@ -1,10 +1,13 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { customerValues, type Customer } from "@/lib/customers";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableSort } from "@/components/data-table";
 import { SearchInputField } from "@/components/search-input-field";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -18,6 +21,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useForm } from "react-hook-form";
 
+const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
+
 export function CustomerManagement({ canManage }: { canManage: boolean }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -29,6 +34,11 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [page, setPage] = useState(0);
+  const [savedSort, setSort] = usePreference<DataTableSort | null>(
+    "table.customers.sort",
+    defaultCustomerSort,
+  );
+  const sort = savedSort ?? defaultCustomerSort;
   const [total, setTotal] = useState(0);
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -46,12 +56,14 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
         const data = await fetchCachedQuery(
           queryClient,
           supabase,
-          ["customers", debouncedQuery, page, 20],
+          ["customers", debouncedQuery, page, 20, sort.key, sort.direction],
           async () => {
             const response = await supabase.rpc("search_customers", {
               p_query: debouncedQuery,
               p_offset: page * 20,
               p_limit: 20,
+              p_sort: sort.key,
+              p_direction: sort.direction,
             });
             if (response.error) throw response.error;
             return response.data;
@@ -78,7 +90,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [supabase, queryClient, debouncedQuery, page, revision]);
+  }, [supabase, queryClient, debouncedQuery, page, revision, sort]);
 
   async function save(values: Customer) {
     if (!editing || busy) return;
@@ -150,8 +162,8 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
           <p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p>
         </div>
         {canManage && (
-          <button
-            className="btn btn-primary"
+          <AppButton variant="primary"
+
             onClick={() => {
               setError("");
               const blank = { id: "", name: "", phone: "", address: "" };
@@ -160,7 +172,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
             }}
           >
             <Plus size={16} /> Thêm khách hàng
-          </button>
+          </AppButton>
         )}
       </div>
       <div className="customer-table-workspace">
@@ -191,9 +203,22 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
             <section className="card table-wrap">
               <DataTable
                 storageKey="customers"
+                serverSort={{
+                  value: sort,
+                  onChange: (nextSort) => {
+                    setSort(nextSort);
+                    setPage(0);
+                  },
+                }}
                 rows={rows}
                 rowKey={(row) => row.id}
+                totalRows={total}
                 empty="Không tìm thấy khách hàng."
+                toolbarSummary={
+                  <span>
+                    Tổng khách hàng: <b>{total}</b>
+                  </span>
+                }
                 columns={[
                   {
                     key: "name",
@@ -231,8 +256,8 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                           hideable: false,
                           render: (row: Customer) => (
                             <>
-                              <button
-                                className="btn btn-quiet"
+                              <AppButton variant="ghost"
+
                                 aria-label={`Sửa ${row.name}`}
                                 onClick={() => {
                                   setError("");
@@ -241,15 +266,15 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                                 }}
                               >
                                 <Pencil size={16} />
-                              </button>
-                              <button
-                                className="btn btn-quiet"
+                              </AppButton>
+                              <AppButton variant="ghost"
+
                                 disabled={busy}
                                 aria-label={`Xóa ${row.name}`}
                                 onClick={() => remove(row)}
                               >
                                 <Trash2 size={16} />
-                              </button>
+                              </AppButton>
                             </>
                           ),
                         },
@@ -262,20 +287,20 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                   Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}
                 </span>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    className="btn btn-secondary"
+                  <AppButton variant="secondary"
+
                     disabled={page === 0}
                     onClick={() => setPage(page - 1)}
                   >
                     Trước
-                  </button>
-                  <button
-                    className="btn btn-secondary"
+                  </AppButton>
+                  <AppButton variant="secondary"
+
                     disabled={(page + 1) * 20 >= total}
                     onClick={() => setPage(page + 1)}
                   >
                     Sau
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </section>
@@ -308,7 +333,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
             <div style={{ display: "grid", gap: 13 }}>
               <label className="form-label">
                 Tên khách hàng
-                <input
+                <AppInput
                   className="field"
                   autoFocus
                   required
@@ -318,7 +343,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
               </label>
               <label className="form-label">
                 Số điện thoại
-                <input
+                <AppInput
                   className="field"
                   type="tel"
                   maxLength={100}
@@ -340,17 +365,17 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
               </div>
             )}
             <div className="form-actions">
-              <button
+              <AppButton variant="secondary"
                 type="button"
-                className="btn btn-secondary"
+
                 disabled={busy}
                 onClick={() => setEditing(null)}
               >
                 Hủy
-              </button>
-              <button className="btn btn-primary" disabled={busy}>
+              </AppButton>
+              <AppButton variant="primary"  disabled={busy}>
                 {busy ? "Đang lưu…" : "Lưu khách hàng"}
-              </button>
+              </AppButton>
             </div>
           </form>
         </div>

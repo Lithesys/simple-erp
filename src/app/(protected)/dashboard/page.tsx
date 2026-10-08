@@ -1,5 +1,7 @@
 "use client";
 
+import { AppTable } from "@/components/app-table";
+
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -290,7 +292,7 @@ export default function DashboardPage() {
           </section>
           <section className="card table-wrap dashboard-products">
             <h2>Sản lượng bán theo hàng hóa</h2>
-            <table>
+            <AppTable>
               <thead>
                 <tr>
                   <th>Hàng hóa</th>
@@ -324,7 +326,7 @@ export default function DashboardPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </AppTable>
           </section>
         </>
       )}

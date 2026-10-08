@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { SearchInputField } from "@/components/search-input-field";
@@ -174,13 +177,13 @@ export function CustomerPicker({
             }}
           >
             {rows.map((customer, index) => (
-              <button
+              <AppButton variant="ghost"
                 type="button"
                 role="option"
                 aria-selected={activeIndex === index}
                 id={`customer-option-${index}`}
                 key={customer.id}
-                className="btn btn-quiet"
+
                 style={{
                   width: "100%",
                   display: "block",
@@ -198,7 +201,7 @@ export function CustomerPicker({
                   {customer.phone || "Chưa có số điện thoại"}
                   {customer.address && ` · ${customer.address}`}
                 </div>
-              </button>
+              </AppButton>
             ))}
             {status && (
               <div
@@ -219,7 +222,7 @@ export function CustomerPicker({
             <div className="pos-customer-contact-fields">
               <label className="form-label">
                 Số điện thoại
-                <input
+                <AppInput
                   className="field"
                   type="tel"
                   maxLength={100}
@@ -232,7 +235,7 @@ export function CustomerPicker({
               </label>
               <label className="form-label">
                 Địa chỉ
-                <input
+                <AppInput
                   className="field"
                   maxLength={1000}
                   disabled={disabled}
@@ -248,7 +251,7 @@ export function CustomerPicker({
           <>
             <label className="form-label">
               Số điện thoại
-              <input
+              <AppInput
                 className="field"
                 type="tel"
                 maxLength={100}
@@ -261,7 +264,7 @@ export function CustomerPicker({
             </label>
             <label className="form-label">
               Địa chỉ
-              <input
+              <AppInput
                 className="field"
                 maxLength={1000}
                 disabled={disabled}

@@ -1,5 +1,7 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+
 import { useCallback, useRef, useState } from "react";
 import { useDrag, useDrop } from "react-dnd";
 import { Minus, Plus, Trash2 } from "lucide-react";
@@ -101,15 +103,15 @@ export function PosCartLine({
           {formatVnd(line.price)}
         </span>
         <div className="qty-control">
-          <button
-            className="btn btn-secondary"
+          <AppButton variant="secondary"
+
             tabIndex={-1}
             style={{ padding: 0, width: 27, minHeight: 29 }}
             aria-label="Giảm số lượng"
             onClick={() => onQuantity(line.product.id, line.quantity - 1)}
           >
             <Minus size={16} />
-          </button>
+          </AppButton>
           <NumberInputField
             className="field"
             ariaLabel={"Số lượng " + line.product.name}
@@ -129,27 +131,27 @@ export function PosCartLine({
               }
             }}
           />
-          <button
-            className="btn btn-secondary"
+          <AppButton variant="secondary"
+
             tabIndex={-1}
             style={{ padding: 0, width: 27, minHeight: 29 }}
             aria-label="Tăng số lượng"
             onClick={() => onQuantity(line.product.id, line.quantity + 1)}
           >
             <Plus size={16} />
-          </button>
+          </AppButton>
         </div>
         <b className="line-subtotal" style={{ textAlign: "right" }}>
           {formatVnd(line.price * line.quantity)}
         </b>
-        <button
-          className="btn btn-danger pos-remove"
+        <AppButton variant="danger"
+          className="pos-remove"
           title="Xóa sản phẩm"
           aria-label={"Xóa " + line.product.name}
           onClick={() => onQuantity(line.product.id, 0)}
         >
           <Trash2 size={18} />
-        </button>
+        </AppButton>
       </div>
       {edge === "after" && preview}
     </>

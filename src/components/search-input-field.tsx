@@ -2,6 +2,8 @@
 
 import { forwardRef } from "react";
 import { Search, X } from "lucide-react";
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   value: string;
@@ -16,23 +18,24 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
   ) {
     return (
       <label className={`search-input-field ${className}`}>
-        <Search size={15} className="search-input-icon" aria-hidden="true" />
-        <input
+        <AppInput
           {...props}
           ref={ref}
           className="field"
+          iconLeft={<Search size={15} />}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
         {value && onClear && (
-          <button
+          <AppButton
+            variant="ghost"
             type="button"
-            className="btn btn-quiet"
+            className="search-clear-button"
             aria-label="Xóa nội dung tìm kiếm"
             onClick={onClear}
           >
             <X size={15} />
-          </button>
+          </AppButton>
         )}
       </label>
     );

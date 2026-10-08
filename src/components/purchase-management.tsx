@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+import { AppTable } from "@/components/app-table";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Eye,
@@ -14,7 +18,7 @@ import {
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableSort } from "@/components/data-table";
 import { SearchInputField } from "@/components/search-input-field";
 import { AppSelect } from "@/components/app-select";
 import { NumberInputField } from "@/components/number-input-field";
@@ -75,6 +79,10 @@ type PurchaseAccess = {
   canApprove: boolean;
   canViewCost: boolean;
 };
+const defaultPurchaseSort: DataTableSort = {
+  key: "purchased_at",
+  direction: "desc",
+};
 
 function localDateTimeValue() {
   const now = new Date();
@@ -102,6 +110,8 @@ export function PurchaseManagement({
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<PurchaseProduct[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [orderTotal, setOrderTotal] = useState(0);
+  const [payableTotal, setPayableTotal] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const purchaseForm = useForm<PurchaseFormValues>({
     defaultValues: { purchasedAt: localDateTimeValue(), lines: [] },
@@ -119,6 +129,11 @@ export function PurchaseManagement({
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = usePreference("purchases.search", "");
   const debouncedQuery = useDebounce(query);
+  const [savedSort, setSort] = usePreference<DataTableSort | null>(
+    "table.purchases.sort",
+    defaultPurchaseSort,
+  );
+  const sort = savedSort ?? defaultPurchaseSort;
   const [productFilterQuery, setProductFilterQuery] = usePreference(
     "purchases.productSearch",
     "",
@@ -212,7 +227,7 @@ export function PurchaseManagement({
     urlFiltersReady,
   ]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [productRows, orderRows] = await Promise.all([
@@ -245,11 +260,21 @@ export function PurchaseManagement({
                 canViewCost,
                 createdAtRange.from,
                 createdAtRange.to,
+                debouncedQuery,
+                debouncedProductFilterQuery,
+                statusFilters,
+                sort.key,
+                sort.direction,
               ],
               async () => {
                 const result = await supabase.rpc("get_purchase_orders", {
                   p_from: createdAtRange.from || null,
                   p_to: createdAtRange.to || null,
+                  p_sort: sort.key,
+                  p_direction: sort.direction,
+                  p_query: debouncedQuery,
+                  p_product_query: debouncedProductFilterQuery,
+                  p_statuses: statusFilters,
                 });
                 if (result.error) throw result.error;
                 return result.data;
@@ -258,7 +283,18 @@ export function PurchaseManagement({
           : Promise.resolve([]),
       ]);
       setProducts((productRows || []) as PurchaseProduct[]);
-      setOrders((orderRows || []) as PurchaseOrder[]);
+      const purchaseData = orderRows as {
+        rows?: PurchaseOrder[];
+        total?: number;
+        payable_total?: number | null;
+      } | null;
+      setOrders(purchaseData?.rows || []);
+      setOrderTotal(Number(purchaseData?.total || 0));
+      setPayableTotal(
+        purchaseData?.payable_total == null
+          ? null
+          : Number(purchaseData.payable_total),
+      );
       setError("");
     } catch (caught) {
       setError(
@@ -268,7 +304,19 @@ export function PurchaseManagement({
       );
     }
     setLoading(false);
-  };
+  }, [
+    canCreate,
+    canUpdate,
+    canViewCost,
+    canListOrders,
+    createdAtRange,
+    debouncedQuery,
+    debouncedProductFilterQuery,
+    statusFilters,
+    sort,
+    queryClient,
+    supabase,
+  ]);
 
   const refreshAfterWrite = async () => {
     await Promise.all([
@@ -291,7 +339,7 @@ export function PurchaseManagement({
       void load();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [createdAtRange]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [load]);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -327,11 +375,6 @@ export function PurchaseManagement({
               )),
       ),
     [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters],
-  );
-  const visibleSupplierPayable = useMemo(
-    () =>
-      visibleOrders.reduce((sum, order) => sum + Number(order.total || 0), 0),
-    [visibleOrders],
   );
   const availableProducts = useMemo(() => {
     const queryText = debouncedProductQuery.trim().toLocaleLowerCase();
@@ -678,9 +721,9 @@ export function PurchaseManagement({
           <p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p>
         </div>
         {canCreate && (
-          <button className="btn btn-primary" onClick={startCreate}>
+          <AppButton variant="primary"  onClick={startCreate}>
             <Plus size={16} /> Tạo đơn nhập
-          </button>
+          </AppButton>
         )}
       </div>
       {error && !createOpen && !selectedOrder && (
@@ -704,7 +747,7 @@ export function PurchaseManagement({
                 onChange={(from, to) => setCreatedAtRange({ from, to })}
               />
             </div>
-            <button
+            <AppButton variant="default"
               type="button"
               className="orders-filter-trigger"
               aria-expanded={filtersOpen}
@@ -723,7 +766,7 @@ export function PurchaseManagement({
                 )}
               </span>
               <SlidersHorizontal size={18} aria-hidden="true" />
-            </button>
+            </AppButton>
             {filtersOpen && (
               <div
                 id="purchase-filter-panel"
@@ -777,23 +820,36 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               <DataTable
                 storageKey="purchases"
+                serverSort={{
+                  value: sort,
+                  onChange: setSort,
+                }}
                 rows={visibleOrders}
                 rowKey={(order) => order.id}
+                totalRows={orderTotal}
                 empty="Chưa có đơn nhập hàng phù hợp."
                 toolbarSummary={
-                  canViewCost ? (
+                  <>
                     <span>
-                      Tổng số tiền phải trả cho NCC:{" "}
-                      <b>{formatVnd(visibleSupplierPayable)}</b>
+                      Tổng phiếu: <b>{orderTotal}</b>
                     </span>
-                  ) : undefined
+                    {canViewCost && (
+                      <>
+                        <span> · </span>
+                        <span>
+                          Tổng số tiền phải trả cho NCC:{" "}
+                          <b>{formatVnd(payableTotal || 0)}</b>
+                        </span>
+                      </>
+                    )}
+                  </>
                 }
                 columns={[
                   {
                     key: "purchase_no",
                     label: "Mã đơn nhập",
                     value: (order) => order.purchase_no,
-                    summary: `${visibleOrders.length} phiếu`,
+                    summary: `${orderTotal} phiếu`,
                     render: (order) => <strong>{order.purchase_no}</strong>,
                   },
                   {
@@ -808,7 +864,7 @@ export function PurchaseManagement({
                           key: "total",
                           label: "Số tiền phải trả cho NCC",
                           value: (order: PurchaseOrder) => Number(order.total),
-                          summary: formatVnd(visibleSupplierPayable),
+                          summary: formatVnd(payableTotal || 0),
                           render: (order: PurchaseOrder) =>
                             formatVnd(Number(order.total)),
                         },
@@ -844,21 +900,21 @@ export function PurchaseManagement({
                     render: (order: PurchaseOrder) => (
                       <>
                         {canRead && (
-                          <button
-                            className="btn btn-quiet"
+                          <AppButton variant="ghost"
+
                             title="Xem hàng hóa"
                             aria-label="Xem hàng hóa"
                             onClick={() => void openOrder(order)}
                           >
                             <Eye size={16} />
                             <span>Xem chi tiết</span>
-                          </button>
+                          </AppButton>
                         )}
                         {order.status !== "cancelled" && (
                           <>
                             {canEditOrder && (
-                              <button
-                                className="btn btn-quiet"
+                              <AppButton variant="ghost"
+
                                 title="Chỉnh sửa đơn nhập"
                                 aria-label="Chỉnh sửa đơn nhập"
                                 disabled={busy}
@@ -866,11 +922,11 @@ export function PurchaseManagement({
                               >
                                 <Pencil size={16} />
                                 <span>Chỉnh sửa</span>
-                              </button>
+                              </AppButton>
                             )}
                             {canApprove && order.status === "pending" && (
-                              <button
-                                className="btn btn-quiet"
+                              <AppButton variant="ghost"
+
                                 title="Duyệt và nhập kho"
                                 aria-label="Duyệt và nhập kho"
                                 disabled={busy}
@@ -878,11 +934,11 @@ export function PurchaseManagement({
                               >
                                 <Check size={16} />
                                 <span>Duyệt và nhập kho</span>
-                              </button>
+                              </AppButton>
                             )}
                             {canDelete && (
-                              <button
-                                className="btn btn-danger"
+                              <AppButton variant="danger"
+
                                 title="Xóa đơn nhập"
                                 aria-label="Xóa đơn nhập"
                                 disabled={busy}
@@ -890,7 +946,7 @@ export function PurchaseManagement({
                               >
                                 <Trash2 size={16} />
                                 <span>Xóa đơn nhập</span>
-                              </button>
+                              </AppButton>
                             )}
                           </>
                         )}
@@ -927,9 +983,9 @@ export function PurchaseManagement({
                   ? `Sửa ${selectedOrder?.purchase_no || "đơn nhập"}`
                   : "Tạo đơn nhập hàng"}
               </h2>
-              <button
+              <AppButton variant="ghost"
                 type="button"
-                className="btn btn-quiet"
+
                 onClick={() => {
                   setCreateOpen(false);
                   setEditingOrderId(null);
@@ -942,7 +998,7 @@ export function PurchaseManagement({
                 }}
               >
                 <X size={18} />
-              </button>
+              </AppButton>
             </div>
             <label className="form-label">
               Thời gian nhập
@@ -951,7 +1007,7 @@ export function PurchaseManagement({
                 name="purchasedAt"
                 rules={{ required: true }}
                 render={({ field }) => (
-                  <input
+                  <AppInput
                     className="field"
                     type="datetime-local"
                     {...field}
@@ -1016,8 +1072,9 @@ export function PurchaseManagement({
               >
                 {availableProducts.length ? (
                   availableProducts.map((product, index) => (
-                    <button
+                    <AppButton
                       key={product.id}
+                      variant="ghost"
                       type="button"
                       role="option"
                       aria-selected={index === activeProductIndex}
@@ -1039,7 +1096,7 @@ export function PurchaseManagement({
                           Vốn {formatVnd(product.product_costs?.cost ?? 0)}
                         </span>
                       )}
-                    </button>
+                    </AppButton>
                   ))
                 ) : (
                   <div className="muted purchase-search-empty">
@@ -1124,14 +1181,14 @@ export function PurchaseManagement({
                         </div>
                       </>
                     )}
-                    <button
+                    <AppButton variant="danger"
                       type="button"
-                      className="btn btn-danger purchase-remove"
+                      className="purchase-remove"
                       aria-label="Xóa hàng hóa khỏi đơn nhập"
                       onClick={() => removePurchaseLine(line.id)}
                     >
                       <Trash2 size={19} />
-                    </button>
+                    </AppButton>
                   </div>
                 );
               })}
@@ -1173,9 +1230,9 @@ export function PurchaseManagement({
               </div>
             )}
             <div className="form-actions">
-              <button
+              <AppButton variant="secondary"
                 type="button"
-                className="btn btn-secondary"
+
                 onClick={() => {
                   setCreateOpen(false);
                   setEditingOrderId(null);
@@ -1186,9 +1243,9 @@ export function PurchaseManagement({
                 }}
               >
                 Hủy
-              </button>
-              <button
-                className="btn btn-primary"
+              </AppButton>
+              <AppButton variant="primary"
+
                 disabled={
                   busy || !(editingOrderId ? editLines.length : lines.length)
                 }
@@ -1198,7 +1255,7 @@ export function PurchaseManagement({
                   : editingOrderId
                     ? "Lưu thay đổi"
                     : "Tạo đơn nhập"}
-              </button>
+              </AppButton>
             </div>
           </form>
         </div>
@@ -1224,18 +1281,18 @@ export function PurchaseManagement({
                       : "Đợi duyệt"}
                 </div>
               </div>
-              <button
-                className="btn btn-quiet"
+              <AppButton variant="ghost"
+
                 onClick={() => {
                   setSelectedOrder(null);
                   setError("");
                 }}
               >
                 <X size={18} />
-              </button>
+              </AppButton>
             </div>
             <div className="table-wrap">
-              <table style={{ minWidth: canViewCost ? 480 : 280 }}>
+              <AppTable style={{ minWidth: canViewCost ? 480 : 280 }}>
                 <thead>
                   <tr>
                     <th>Hàng hóa</th>
@@ -1304,7 +1361,7 @@ export function PurchaseManagement({
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </AppTable>
             </div>
             {error && (
               <div className="alert" style={{ marginTop: 12 }} role="alert">
@@ -1312,20 +1369,20 @@ export function PurchaseManagement({
               </div>
             )}
             <div className="form-actions">
-              <button
-                className="btn btn-secondary"
+              <AppButton variant="secondary"
+
                 onClick={() => setSelectedOrder(null)}
               >
                 Đóng
-              </button>
+              </AppButton>
               {canApprove && selectedOrder.status === "pending" && (
-                <button
-                  className="btn btn-primary"
+                <AppButton variant="primary"
+
                   disabled={busy}
                   onClick={() => void receive(selectedOrder)}
                 >
                   {busy ? "Đang duyệt…" : "Duyệt và nhập kho"}
-                </button>
+                </AppButton>
               )}
             </div>
           </section>

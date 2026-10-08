@@ -1,5 +1,9 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+import { AppTable } from "@/components/app-table";
+
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -31,7 +35,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { Controller, useForm } from "react-hook-form";
-import { DraggableHeader, type DataColumn } from "@/components/data-table";
+import type { DataColumn } from "@/components/data-table";
 
 type Draft = {
   id?: string;
@@ -104,6 +108,10 @@ export function ProductManagement({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
+  const [apiTotals, setApiTotals] = useState({
+    stockTotal: 0,
+    inventoryCapital: 0,
+  });
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search);
   const [stockFilter, setStockFilter] = useState<
@@ -116,6 +124,10 @@ export function ProductManagement({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"history" | "stats">("history");
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [movementSummary, setMovementSummary] = useState({
+    count: 0,
+    quantityChange: 0,
+  });
   const [historyBusy, setHistoryBusy] = useState(false);
   const [statsBusy, setStatsBusy] = useState(false);
   const [salesStats, setSalesStats] = useState<{
@@ -151,7 +163,6 @@ export function ProductManagement({
   );
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
   const [columnOrderLoaded, setColumnOrderLoaded] = useState(false);
-  const [draggedColumn, setDraggedColumn] = useState<string | null>(null);
   const [columnMenuOpen, setColumnMenuOpen] = useState(false);
   const [sort, setSort] = usePreference<{
     key: string;
@@ -167,6 +178,9 @@ export function ProductManagement({
   const invalidateProductCaches = async () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["products"] }),
+      queryClient.invalidateQueries({ queryKey: ["products-summary"] }),
+      queryClient.invalidateQueries({ queryKey: ["product-inventory-history"] }),
+      queryClient.invalidateQueries({ queryKey: ["product-inventory-history-summary"] }),
       queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),
       queryClient.invalidateQueries({ queryKey: ["product-prices"] }),
@@ -226,7 +240,7 @@ export function ProductManagement({
     if (initialStockFilter === "out-of-stock")
       productsQuery = productsQuery.lte("stock", 0);
     try {
-      const [productsResult, listsResult] = await Promise.all([
+      const [productsResult, listsResult, summaryResult] = await Promise.all([
         fetchCachedQuery(
           queryClient,
           supabase,
@@ -260,9 +274,35 @@ export function ProductManagement({
             return result.data;
           },
         ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          [
+            "products-summary",
+            initialSearch,
+            initialStockFilter,
+            canViewCost,
+          ],
+          async () => {
+            const result = await supabase.rpc("get_products_page_summary", {
+              p_query: initialSearch,
+              p_stock_filter: initialStockFilter,
+            });
+            if (result.error) throw result.error;
+            return result.data as {
+              count: number;
+              stock_total: number;
+              inventory_capital: number | null;
+            };
+          },
+        ),
       ]);
       setRows((productsResult.data ?? []) as unknown as Product[]);
-      setTotal(productsResult.count || 0);
+      setTotal(Number(summaryResult.count ?? productsResult.count ?? 0));
+      setApiTotals({
+        stockTotal: Number(summaryResult.stock_total || 0),
+        inventoryCapital: Number(summaryResult.inventory_capital || 0),
+      });
       setLists((listsResult ?? []) as PriceList[]);
     } catch (caught) {
       setError(
@@ -328,13 +368,6 @@ export function ProductManagement({
     }, 0);
   }
 
-  function changeSort(key: string) {
-    const direction: "asc" | "desc" =
-      sort?.key === key && sort.direction === "asc" ? "desc" : "asc";
-    const nextSort = { key, direction };
-    setSort(nextSort);
-    updateUrl(page, size, search, stockFilter, nextSort);
-  }
   function startEdit(product?: Product) {
     if (!product) {
       const nextDraft = emptyDraft(lists);
@@ -537,7 +570,7 @@ export function ProductManagement({
   ) {
     const key = `${product.id}:${listId || "cost"}`;
     return (
-      <input
+      <AppInput
         className="field inline-money-cell"
         aria-label={
           listId
@@ -596,27 +629,50 @@ export function ProductManagement({
     setExpandedId(product.id);
     setActiveTab("history");
     setMovements([]);
+    setMovementSummary({ count: 0, quantityChange: 0 });
     setSalesStats(null);
     setError("");
     setStatsFrom(todayLocal());
     setStatsTo(todayLocal());
     setHistoryBusy(true);
     setStatsBusy(false);
-    let data: unknown[] | null = null;
+    let historyRows: unknown[] | null = null;
+    let historySummary: {
+      count: number;
+      quantity_change_total: number;
+    } | null = null;
     let historyError: Error | null = null;
     try {
-      data = await fetchCachedQuery(
-        queryClient,
-        supabase,
-        ["product-inventory-history", product.id],
-        async () => {
-          const result = await supabase.rpc("get_product_inventory_history", {
-            p_product_id: product.id,
-          });
-          if (result.error) throw result.error;
-          return result.data as unknown as unknown[];
-        },
-      );
+      [historyRows, historySummary] = await Promise.all([
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["product-inventory-history", product.id],
+          async () => {
+            const result = await supabase.rpc("get_product_inventory_history", {
+              p_product_id: product.id,
+            });
+            if (result.error) throw result.error;
+            return result.data as unknown as unknown[];
+          },
+        ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["product-inventory-history-summary", product.id],
+          async () => {
+            const result = await supabase.rpc(
+              "get_product_inventory_history_summary",
+              { p_product_id: product.id },
+            );
+            if (result.error) throw result.error;
+            return result.data as {
+              count: number;
+              quantity_change_total: number;
+            };
+          },
+        ),
+      ]);
     } catch (caught) {
       historyError =
         caught instanceof Error
@@ -630,7 +686,13 @@ export function ProductManagement({
       return;
     setHistoryBusy(false);
     if (historyError) setError(historyError.message);
-    else setMovements((data || []) as Movement[]);
+    else {
+      setMovements((historyRows || []) as Movement[]);
+      setMovementSummary({
+        count: Number(historySummary?.count || 0),
+        quantityChange: Number(historySummary?.quantity_change_total || 0),
+      });
+    }
   }
 
   async function loadSalesStats(productId: string, from: string, to: string) {
@@ -808,14 +870,8 @@ export function ProductManagement({
     (column) => !hiddenColumns.includes(column.key),
   );
   const visibleProducts = rows;
-  const visibleStockTotal = visibleProducts.reduce(
-    (sum, product) => sum + Number(product.stock || 0),
-    0,
-  );
-  const visibleInventoryCapital = visibleProducts.reduce(
-    (sum, product) => sum + inventoryCapital(product),
-    0,
-  );
+  const visibleStockTotal = apiTotals.stockTotal;
+  const visibleInventoryCapital = apiTotals.inventoryCapital;
   function moveProductColumn(
     source: string,
     target: string,
@@ -832,8 +888,10 @@ export function ProductManagement({
       return order;
     });
   }
-  const setProductSort = (column: DataColumn<unknown>) =>
-    changeSort(column.key);
+  const setProductSort = (nextSort: { key: string; direction: "asc" | "desc" }) => {
+    setSort(nextSort);
+    updateUrl(page, size, search, stockFilter, nextSort);
+  };
 
   async function exportProducts(values: ExportFormValues) {
     if (exportBusy || values.fields.length === 0) return;
@@ -907,8 +965,8 @@ export function ProductManagement({
           <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button
-            className="btn btn-outline"
+          <AppButton variant="default"
+
             onClick={() => {
               setError("");
               exportForm.reset({
@@ -921,11 +979,11 @@ export function ProductManagement({
             }}
           >
             <Download size={15} /> Xuất dữ liệu
-          </button>
+          </AppButton>
           {canCreate && (
-            <button className="btn btn-outline" onClick={() => startEdit()}>
+            <AppButton variant="default"  onClick={() => startEdit()}>
               <Plus size={16} /> Thêm hàng hóa
-            </button>
+            </AppButton>
           )}
         </div>
       </div>
@@ -956,7 +1014,7 @@ export function ProductManagement({
           <fieldset className="filter-group">
             <legend>Tình trạng tồn kho</legend>
             <label className="filter-option">
-              <input
+              <AppInput
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "all"}
@@ -965,7 +1023,7 @@ export function ProductManagement({
               Tất cả hàng hóa
             </label>
             <label className="filter-option">
-              <input
+              <AppInput
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "in-stock"}
@@ -974,7 +1032,7 @@ export function ProductManagement({
               Còn hàng
             </label>
             <label className="filter-option">
-              <input
+              <AppInput
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "out-of-stock"}
@@ -983,22 +1041,26 @@ export function ProductManagement({
               Hết hàng
             </label>
           </fieldset>
-          <button
-            className="btn btn-text filter-reset"
+          <AppButton variant="ghost"
+            className="filter-reset"
             onClick={() => updateUrl(1, size, "", "all")}
           >
             Xóa bộ lọc
-          </button>
+          </AppButton>
         </aside>
         <div className="product-results">
           {loading ? (
             <LoadingSkeleton rows={8} />
           ) : (
             <section className="card table-wrap">
-              <div className="data-table-tools">
-                <div className="table-tools-summary product-table-tools-summary">
+              <AppTable
+                toolbarSummary={
+                  <div className="product-table-tools-summary">
                   <span>
                     <b>{total}</b> mặt hàng
+                  </span>
+                  <span>
+                    Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
                   </span>
                   {canViewCost && (
                     <span>
@@ -1006,16 +1068,18 @@ export function ProductManagement({
                       <b>{formatVnd(visibleInventoryCapital)}</b>
                     </span>
                   )}
-                </div>
-                <div className="data-table-tools-actions">
-                  <button
+                  </div>
+                }
+                tools={
+                  <div className="data-table-tools-actions">
+                  <AppButton variant="default"
                     type="button"
-                    className="btn btn-outline"
+
                     aria-expanded={columnMenuOpen}
                     onClick={() => setColumnMenuOpen((value) => !value)}
                   >
                     <FaTable /> Cột
-                  </button>
+                  </AppButton>
                   {columnMenuOpen && (
                     <div
                       className="column-menu"
@@ -1024,7 +1088,7 @@ export function ProductManagement({
                     >
                       {tableColumns.map((column) => (
                         <label key={column.key}>
-                          <input
+                          <AppInput
                             type="checkbox"
                             checked={!hiddenColumns.includes(column.key)}
                             onChange={(event) =>
@@ -1042,47 +1106,25 @@ export function ProductManagement({
                       ))}
                     </div>
                   )}
-                </div>
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    {visibleColumns.map((column) => (
-                      <DraggableHeader
-                        key={column.key}
-                        column={column as DataColumn<unknown>}
-                        dragging={draggedColumn}
-                        setDragging={setDraggedColumn}
-                        sort={sort}
-                        setSort={setProductSort}
-                        onMove={moveProductColumn}
-                      />
-                    ))}
-                    <th></th>
-                  </tr>
-                  <tr className="table-summary-row">
-                    {visibleColumns.map((column, index) => (
-                      <th key={column.key}>
-                        {column.key === "stock"
-                          ? index === 0
-                            ? `Tổng trang (${visibleProducts.length}) · ${formatQuantity(visibleStockTotal)}`
-                            : formatQuantity(visibleStockTotal)
-                          : column.key === "inventoryCapital"
-                            ? index === 0
-                              ? `Tổng trang (${visibleProducts.length}) · ${formatVnd(visibleInventoryCapital)}`
-                              : formatVnd(visibleInventoryCapital)
-                            : index === 0
-                              ? `Tổng trang (${visibleProducts.length})`
-                              : ""}
-                      </th>
-                    ))}
-                    <th>
-                      {visibleColumns.length === 0
-                        ? `Tổng trang (${visibleProducts.length})`
-                        : ""}
-                    </th>
-                  </tr>
-                </thead>
+                  </div>
+                }
+              >
+                <AppTable.Header
+                  columns={visibleColumns.map((column) => ({
+                    ...column,
+                    total:
+                      column.key === "stock"
+                        ? formatQuantity(visibleStockTotal)
+                        : column.key === "inventoryCapital"
+                          ? formatVnd(visibleInventoryCapital)
+                          : undefined,
+                  }))}
+                  sort={sort}
+                  onSortChange={setProductSort}
+                  onColumnMove={moveProductColumn}
+                  totalRows={total}
+                  trailingHeaderCell={<th />}
+                />
                 <tbody>
                   {visibleProducts.map((product) => (
                     <Fragment key={product.id}>
@@ -1148,8 +1190,8 @@ export function ProductManagement({
                         <td>
                           <div className="action-list">
                             {canUpdate && (
-                              <button
-                                className="btn btn-quiet"
+                              <AppButton variant="ghost"
+
                                 title="Chỉnh sửa"
                                 aria-label={"Chỉnh sửa " + product.name}
                                 onClick={(event) => {
@@ -1158,11 +1200,11 @@ export function ProductManagement({
                                 }}
                               >
                                 <Pencil size={15} />
-                              </button>
+                              </AppButton>
                             )}
                             {canArchive && (
-                              <button
-                                className="btn btn-danger"
+                              <AppButton variant="danger"
+
                                 title="Ngừng kinh doanh"
                                 aria-label={"Ngừng kinh doanh " + product.name}
                                 onClick={(event) => {
@@ -1171,7 +1213,7 @@ export function ProductManagement({
                                 }}
                               >
                                 <X size={16} />
-                              </button>
+                              </AppButton>
                             )}
                           </div>
                         </td>
@@ -1188,7 +1230,8 @@ export function ProductManagement({
                                 role="tablist"
                                 aria-label="Thông tin hàng hóa"
                               >
-                                <button
+                                <AppButton
+                                  variant="ghost"
                                   type="button"
                                   className={
                                     "stock-tab" +
@@ -1199,8 +1242,9 @@ export function ProductManagement({
                                   onClick={() => setActiveTab("history")}
                                 >
                                   Nhật ký tồn kho
-                                </button>
-                                <button
+                                </AppButton>
+                                <AppButton
+                                  variant="ghost"
                                   type="button"
                                   className={
                                     "stock-tab" +
@@ -1218,11 +1262,11 @@ export function ProductManagement({
                                   }}
                                 >
                                   Thống kê bán
-                                </button>
+                                </AppButton>
                               </div>
                               {activeTab === "history" ? (
                                 <div className="table-wrap">
-                                  <table style={{ minWidth: 600 }}>
+                                  <AppTable style={{ minWidth: 600 }}>
                                     <thead>
                                       <tr>
                                         <th>Thời gian</th>
@@ -1233,19 +1277,12 @@ export function ProductManagement({
                                       </tr>
                                       <tr className="table-summary-row">
                                         <th>
-                                          Tổng ({movements.length} giao dịch)
+                                          Tổng ({movementSummary.count} giao dịch)
                                         </th>
                                         <th></th>
                                         <th>
                                           {formatQuantity(
-                                            movements.reduce(
-                                              (sum, movement) =>
-                                                sum +
-                                                Number(
-                                                  movement.quantity_change || 0,
-                                                ),
-                                              0,
-                                            ),
+                                            movementSummary.quantityChange,
                                           )}
                                         </th>
                                         <th></th>
@@ -1291,7 +1328,7 @@ export function ProductManagement({
                                         </tr>
                                       )}
                                     </tbody>
-                                  </table>
+                                  </AppTable>
                                 </div>
                               ) : (
                                 <div style={{ display: "grid", gap: 12 }}>
@@ -1368,7 +1405,7 @@ export function ProductManagement({
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </AppTable>
               <div className="pagination">
                 <div>
                   Trang {page} · {total} kết quả
@@ -1385,22 +1422,22 @@ export function ProductManagement({
                       onChange={(value) => updateUrl(1, Number(value))}
                     />
                   </div>
-                  <button
-                    className="btn btn-secondary"
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
                     onClick={() => updateUrl(page - 1)}
                   >
                     <ChevronLeft size={15} />
-                  </button>
-                  <button
-                    className="btn btn-secondary"
+                  </AppButton>
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page * size >= total}
                     onClick={() => updateUrl(page + 1)}
                   >
                     <ChevronRight size={15} />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </section>
@@ -1429,38 +1466,30 @@ export function ProductManagement({
               >
                 <div className="modal-title">
                   <h2>Xuất hàng hóa</h2>
-                  <button
+                  <AppButton variant="ghost"
                     type="button"
-                    className="btn btn-quiet"
+
                     onClick={() => setExportOpen(false)}
                   >
                     <X size={18} />
-                  </button>
+                  </AppButton>
                 </div>
                 <div className="form-label">Loại dữ liệu</div>
                 <div style={{ display: "flex", gap: 8, margin: "7px 0 14px" }}>
-                  <button
+                  <AppButton
+                    variant={exportKind === "inventory" ? "primary" : "secondary"}
                     type="button"
-                    className={
-                      "btn " +
-                      (exportKind === "inventory"
-                        ? "btn-primary"
-                        : "btn-secondary")
-                    }
                     onClick={() => exportForm.setValue("kind", "inventory")}
                   >
                     Tồn kho hiện tại
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
+                    variant={exportKind === "sales" ? "primary" : "secondary"}
                     type="button"
-                    className={
-                      "btn " +
-                      (exportKind === "sales" ? "btn-primary" : "btn-secondary")
-                    }
                     onClick={() => exportForm.setValue("kind", "sales")}
                   >
                     Số lượng đã bán
-                  </button>
+                  </AppButton>
                 </div>
                 {exportKind === "sales" && (
                   <div style={{ marginBottom: 14 }}>
@@ -1481,7 +1510,7 @@ export function ProductManagement({
                 <div className="permission-grid">
                   {exportFields.map((field) => (
                     <label key={field.value} className="permission-option">
-                      <input
+                      <AppInput
                         type="checkbox"
                         checked={selectedExportFields.includes(field.value)}
                         onChange={(event) =>
@@ -1505,16 +1534,16 @@ export function ProductManagement({
                   </div>
                 )}
                 <div className="form-actions">
-                  <button
+                  <AppButton variant="secondary"
                     type="button"
-                    className="btn btn-secondary"
+
                     onClick={() => setExportOpen(false)}
                   >
                     Hủy
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton variant="primary"
                     type="submit"
-                    className="btn btn-primary"
+
                     disabled={
                       exportBusy ||
                       selectedExportFields.length === 0 ||
@@ -1522,7 +1551,7 @@ export function ProductManagement({
                     }
                   >
                     {exportBusy ? "Đang xuất…" : "Tải CSV"}
-                  </button>
+                  </AppButton>
                 </div>
               </form>
             </div>
@@ -1534,21 +1563,21 @@ export function ProductManagement({
           <section className="modal card">
             <div className="modal-title">
               <h2>{draft.id ? "Chỉnh sửa hàng hóa" : "Thêm hàng hóa"}</h2>
-              <button
-                className="btn btn-quiet"
+              <AppButton variant="ghost"
+
                 onClick={() => {
                   setDraft(null);
                   setError("");
                 }}
               >
                 <X size={18} />
-              </button>
+              </AppButton>
             </div>
             <form onSubmit={productForm.handleSubmit(save)}>
               <div className="modal-form">
                 <label className="form-label span-2">
                   Tên hàng hóa
-                  <input
+                  <AppInput
                     className="field"
                     required
                     autoFocus
@@ -1557,7 +1586,7 @@ export function ProductManagement({
                 </label>
                 <label className="form-label">
                   Đơn vị tính
-                  <input
+                  <AppInput
                     className="field"
                     {...productForm.register("unit")}
                     placeholder="cái, kg, lít…"
@@ -1638,16 +1667,16 @@ export function ProductManagement({
                 </div>
               )}
               <div className="form-actions">
-                <button
+                <AppButton variant="secondary"
                   type="button"
-                  className="btn btn-secondary"
+
                   onClick={() => setDraft(null)}
                 >
                   Hủy
-                </button>
-                <button className="btn btn-primary" disabled={busy}>
+                </AppButton>
+                <AppButton variant="primary"  disabled={busy}>
                   {busy ? "Đang lưu…" : "Lưu hàng hóa"}
-                </button>
+                </AppButton>
               </div>
             </form>
           </section>

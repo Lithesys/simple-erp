@@ -1,5 +1,7 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+
 export type ConfirmRequest = {
   title: string;
   message: string;
@@ -37,12 +39,12 @@ export function ConfirmDialog({
           {request.message}
         </p>
         <div className="form-actions">
-          <button className="btn btn-secondary" onClick={onCancel}>
+          <AppButton variant="secondary"  onClick={onCancel}>
             Hủy
-          </button>
-          <button className="btn btn-danger" onClick={onConfirm}>
+          </AppButton>
+          <AppButton variant="danger"  onClick={onConfirm}>
             {request.confirmLabel || "Xác nhận"}
-          </button>
+          </AppButton>
         </div>
       </section>
     </div>

@@ -4,9 +4,9 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Input và field
 
-- **Input cơ bản (`.field`)** — lớp CSS dùng cho `<input>`, `<textarea>` và một số control khác. Kết hợp với `<label className="form-label">` để giữ nhãn và khoảng cách nhất quán. Đây là quy ước styling; hiện không có component React tên `InputField`.
+- **`AppInput`** ([source](../../src/components/app-input.tsx)) — input dùng chung cho ứng dụng, tự áp dụng kiểu `.field` và nhận `iconLeft` hoặc `iconRight` để đặt icon bên trong ô nhập. Dùng `wrapperClassName` khi cần điều chỉnh shell có icon; giữ `className` cho input.
 - **`SearchInputField`** ([source](../../src/components/search-input-field.tsx)) — input có kính lúp bên trong, nhận `value` và `onChange(value)`, tùy chọn `onClear`, props HTML input và `ref`. Dùng cho tìm kiếm có nút xóa nội dung.
-- **`NumberInputField`** ([source](../../src/components/number-input-field.tsx)) — hiển thị dấu phân nhóm hàng nghìn, hỗ trợ số thập phân tối đa 3 chữ số, `min`, `step`, nhấn focus để chọn toàn bộ giá trị và chuẩn hóa giá trị rỗng khi blur. Kiểm tra nghiệp vụ trước khi lưu vẫn thuộc về form gọi component.
+- **`NumberInputField`** ([source](../../src/components/number-input-field.tsx)) — xây trên `AppInput`, hiển thị dấu phân nhóm hàng nghìn, hỗ trợ số thập phân tối đa 3 chữ số, `min`, `step`, nhấn focus để chọn toàn bộ giá trị và chuẩn hóa giá trị rỗng khi blur. Kiểm tra nghiệp vụ trước khi lưu vẫn thuộc về form gọi component.
 - **React Hook Form** — dùng `useForm` cho dữ liệu và submit của mọi form; `register` cho input native, `Controller` cho `AppSelect`, `NumberInputField` và component có state điều khiển. Kiểm tra nghiệp vụ và quyền lưu vẫn thuộc về màn hình hoặc module nghiệp vụ.
 - **`AppSelect`** ([source](../../src/components/app-select.tsx)) — wrapper `react-select` theo design token của ứng dụng. Hỗ trợ đơn lựa chọn, multi-select, tìm kiếm, xóa lựa chọn và disabled. Menu render qua portal để tránh bị cắt bởi modal hoặc vùng cuộn; truyền `ariaLabel` và `options` rõ ràng.
 - **`DateRangeInput`** ([source](../../src/components/date-range-input.tsx)) — chọn khoảng ngày theo locale tiếng Việt; trả ngày theo `YYYY-MM-DD` qua `onChange(start, end)`. Mũi tên popover căn theo trường chọn; nút **Áp dụng** trả lựa chọn ngay cho màn hình gọi component. Đơn hàng tải lại danh sách và cập nhật URL ngay, còn Dashboard và Nhập hàng tải lại số liệu theo khoảng ngày mới.
@@ -21,9 +21,63 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Bảng và dữ liệu
 
-- **`DataTable`** ([source](../../src/components/data-table.tsx)) — bảng dữ liệu có sort phía client, ẩn/hiện cột, kéo thả thứ tự cột, dòng tổng kết ngay dưới tiêu đề cột, trạng thái rỗng và menu gom thao tác trong ô khi có nhiều hơn hai nút. Cấu hình cột qua `DataColumn<T>`; `value` bật sort, `sortable: false` tắt sort cho cột nhưng vẫn cho phép kéo, `render` định dạng ô, `summary` hiển thị tổng. Dòng tổng kết phải nêu đúng phạm vi dữ liệu đang được cộng (toàn bộ bộ lọc hoặc trang đang hiển thị); chỉ cộng các đại lượng có ý nghĩa như số lượng, tồn kho hoặc thành tiền, không cộng đơn giá. Khi người dùng ẩn mọi cột có số tổng, dòng vẫn hiển thị số dòng đang xem. Bảng có cột tên mặc định sắp xếp A–Z. Sort chỉ áp dụng trên các dòng được truyền vào, không tự sắp xếp toàn bộ kết quả server-side.
-- **`DraggableHeader`** trong cùng module dùng lại phần header kéo thả và sort khi một màn hình cần cách render dòng riêng như bảng hàng hóa có dòng chi tiết mở rộng.
-- Bảng tự dựng bằng `<table>` cũng đặt dòng tổng kết ngay sau hàng tiêu đề trong `<thead>`. Dòng này cộng số lượng, tồn kho hoặc thành tiền đang hiển thị; cột đơn giá và tồn sau giao dịch để trống vì cộng các giá trị đó không có ý nghĩa. Nếu bảng chỉ tải một trang hoặc chỉ hiển thị nhóm dẫn đầu, ghi rõ phạm vi trong nhãn tổng kết.
+- **`AppTable`** ([source](../../src/components/app-table.tsx)) — bảng dùng chung có các slot `heading`, `toolbarSummary`, `tools` và `summary`. `AppTable.Header` nhận cột với `title`, `sortable`, `draggable`, `align`, và `total`; truyền `sort`, `onSortChange`, `onColumnMove` để bật sort API và kéo thả cột. `AppTable.Body` nhận `rows`, `columns`, `rowKey`, trạng thái `empty`, và tùy chọn `renderRow`/`renderCell` cho dòng đặc thù. Dùng `AppTable.Row`/`AppTable.Cell` khi tự dựng markup; zebra mặc định dùng dòng lẻ trong suốt và dòng chẵn xanh nhạt trong suốt, có thể tắt bằng `striped={false}`.
+- **`DataTable`** ([source](../../src/components/data-table.tsx)) — tiện ích nghiệp vụ xây trên `AppTable`, giữ menu ẩn/hiện cột, thứ tự cột lưu theo từng bảng, menu gom thao tác và sort API. Cấu hình qua `DataColumn<T>`; `value` bật sort mặc định, `sortable: false` tắt sort, `draggable: false` giữ cố định cột. Dùng `total` cho tổng API từng cột (`summary` vẫn được hỗ trợ tương thích), `totalRows` cho số kết quả API, `toolbarSummary` cho số liệu trên thanh công cụ, và `summary` cho nội dung tổng kết phía dưới bảng.
+- Bảng tự dựng bằng `AppTable` có thể truyền `<thead>`/`<tbody>` riêng hoặc dùng `AppTable.Header`/`AppTable.Body`. Tổng của tập dữ liệu có phân trang hoặc giới hạn phải đến từ API; chỉ giữ phép cộng phía trình duyệt cho dữ liệu chi tiết đã tải đầy đủ hoặc giá trị đang thay đổi trong form.
+
+```tsx
+import { AppButton } from "@/components/app-button";
+import { AppTable, type AppTableColumn } from "@/components/app-table";
+
+type InventoryRow = { id: string; sku: string; stock: number };
+const columns: AppTableColumn<InventoryRow>[] = [
+  {
+    key: "sku",
+    title: "Mã hàng",
+    sortable: true,
+    draggable: true,
+    render: (row) => row.sku,
+  },
+  {
+    key: "stock",
+    title: "Tồn kho",
+    sortable: true,
+    align: "right",
+    total: stockTotal,
+    render: (row) => row.stock.toLocaleString("vi-VN"),
+  },
+];
+
+<AppTable
+  heading="Hàng hóa"
+  toolbarSummary={<span>{totalRows} mặt hàng</span>}
+  tools={<AppButton variant="default">Cột</AppButton>}
+  summary={<strong>Tồn kho: {stockTotal}</strong>}
+>
+  <AppTable.Header
+    columns={columns}
+    sort={sort}
+    onSortChange={setSort}
+    onColumnMove={moveColumn}
+    totalRows={totalRows}
+  />
+  <AppTable.Body
+    rows={rows}
+    columns={columns}
+    rowKey={(row) => row.id}
+    empty="Không có dữ liệu"
+    renderRow={(row, index, columns) => (
+      <AppTable.Row index={index}>
+        {columns.map((column) => (
+          <AppTable.Cell key={column.key} align={column.align}>
+            {column.render?.(row)}
+          </AppTable.Cell>
+        ))}
+      </AppTable.Row>
+    )}
+  />
+</AppTable>
+```
 - `storageKey` tạo vùng lưu cài đặt cột theo bảng trong `localStorage`. Dùng key ổn định và riêng cho mỗi bảng.
 - **`LoadingSkeleton`** ([source](../../src/components/loading-skeleton.tsx)) — trạng thái tải có số dòng tùy chọn; dùng thay cho nội dung bảng khi dữ liệu đang tải.
 - **`usePreference`** ([source](../../src/lib/preferences.ts)) — lưu tùy chọn giao diện của trình duyệt, đang được dùng cho filter và trạng thái sắp xếp bảng. Không dùng thay cho dữ liệu nghiệp vụ trên máy chủ.
@@ -31,7 +85,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Buttons, menus và dialogs
 
-- **Buttons** — dùng `<button className="btn ...">` với biến thể CSS hiện có: `btn-primary` cho hành động chính, `btn-secondary` cho hành động phụ, `btn-outline` cho thao tác viền, `btn-quiet` cho thao tác nhẹ, và `btn-danger` cho hành động hủy/xóa. Đây là class styling, chưa phải component Button riêng. Dùng `type="button"` cho nút không gửi form; icon trang trí đặt `aria-hidden="true"` và nút icon-only cần nhãn truy cập được.
+- **`AppButton`** ([source](../../src/components/app-button.tsx)) — dùng cho mọi nút trong giao diện. `variant` nhận `primary`, `secondary`, `ghost`, `danger`, `default`; `iconLeft` và `iconRight` đặt icon hai bên nội dung. Component có trạng thái hover, active, focus-visible và disabled. Dùng `type="button"` cho nút không gửi form; nút chỉ có icon cần `aria-label`. Không tạo nút HTML hoặc kiểu nút riêng trong màn hình.
 - **`ConfirmDialog`** ([source](../../src/components/confirm-dialog.tsx)) — hộp xác nhận truy cập được với `role="alertdialog"`, nhãn và mô tả liên kết; nhận request và callback hủy/xác nhận.
 - **Modal nghiệp vụ** — các màn hình hiện tự ghép `.modal-backdrop`, `.modal` và `.modal-title` cho form/chi tiết đặc thù. Giữ xử lý đóng, focus và nội dung trong component sở hữu nghiệp vụ; chuyển sang component dùng chung khi có ít nhất hai luồng chung ổn định.
 - **Action menu** — `DataTable` hiển thị tối đa hai thao tác trực tiếp; nhiều thao tác hơn sẽ được gom vào menu, có đóng bằng Escape hoặc bấm ngoài.
@@ -45,6 +99,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Quy ước mở rộng
 
+- Tất cả nút, ô nhập HTML và bảng trong ứng dụng dùng `AppButton`, `AppInput` và `AppTable`. Các field nghiệp vụ như tìm kiếm, số và ngày phải ghép từ primitive chung; không tạo markup điều khiển mới trong màn hình.
 - Ưu tiên tái sử dụng component hoặc token hiện có trước khi thêm biến thể mới.
 - Màu sắc, typography, bo góc và trạng thái focus lấy từ [design system](../design-system.md); không thêm màu tùy ý trong trang nếu đã có token tương ứng.
 - Giữ nhãn và trạng thái tương tác truy cập được (`aria-label`, `aria-expanded`, `aria-controls`, focus rõ ràng); icon chỉ trang trí cần ẩn khỏi cây trợ năng.

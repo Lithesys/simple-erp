@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Shield, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -196,8 +199,8 @@ export function RoleManagement() {
           <h1>Vai trò & quyền</h1>
           <p>Gán quyền theo nhóm chức năng cho tài khoản.</p>
         </div>
-        <button
-          className="btn btn-primary"
+        <AppButton variant="primary"
+
           onClick={() => {
             const blank = {
               id: "",
@@ -211,7 +214,7 @@ export function RoleManagement() {
           }}
         >
           <Plus size={16} /> Tạo vai trò
-        </button>
+        </AppButton>
       </div>
       {error && (
         <div className="alert" style={{ marginBottom: 13 }}>
@@ -266,8 +269,8 @@ export function RoleManagement() {
                         .join(" · ") || "Chưa được cấp quyền"}
                 </div>
               </div>
-              <button
-                className="btn btn-quiet"
+              <AppButton variant="ghost"
+
                 title="Chỉnh sửa quyền"
                 disabled={role.is_system}
                 onClick={() => {
@@ -276,15 +279,15 @@ export function RoleManagement() {
                 }}
               >
                 <Pencil size={16} />
-              </button>
-              <button
-                className="btn btn-quiet"
+              </AppButton>
+              <AppButton variant="ghost"
+
                 title="Xóa vai trò"
                 disabled={role.is_system}
                 onClick={() => remove(role)}
               >
                 <Trash2 size={16} />
-              </button>
+              </AppButton>
             </section>
           ))}
         </div>
@@ -307,18 +310,18 @@ export function RoleManagement() {
           <form className="modal card" onSubmit={handleSubmit(save)}>
             <div className="modal-title">
               <h2>{editing.id ? "Sửa vai trò" : "Tạo vai trò"}</h2>
-              <button
+              <AppButton variant="ghost"
                 type="button"
-                className="btn btn-quiet"
+
                 onClick={() => setEditing(null)}
               >
                 <X size={18} />
-              </button>
+              </AppButton>
             </div>
             <div className="modal-form">
               <label className="form-label">
                 Tên vai trò
-                <input
+                <AppInput
                   className="field"
                   required
                   {...register("name", { required: true })}
@@ -326,7 +329,7 @@ export function RoleManagement() {
               </label>
               <label className="form-label">
                 Mô tả
-                <input className="field" {...register("description")} />
+                <AppInput className="field" {...register("description")} />
               </label>
               <div className="span-2">
                 <div className="form-label" style={{ marginBottom: 9 }}>
@@ -344,7 +347,7 @@ export function RoleManagement() {
                           className="permission-option"
                           key={item.permission}
                         >
-                          <input
+                          <AppInput
                             type="checkbox"
                             checked={
                               selectedPermissions?.includes(item.permission) ??
@@ -378,16 +381,16 @@ export function RoleManagement() {
               </div>
             )}
             <div className="form-actions">
-              <button
+              <AppButton variant="secondary"
                 type="button"
-                className="btn btn-secondary"
+
                 onClick={() => setEditing(null)}
               >
                 Hủy
-              </button>
-              <button className="btn btn-primary" disabled={busy}>
+              </AppButton>
+              <AppButton variant="primary"  disabled={busy}>
                 {busy ? "Đang lưu…" : "Lưu vai trò"}
-              </button>
+              </AppButton>
             </div>
           </form>
         </div>

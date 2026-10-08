@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Boxes } from "lucide-react";
@@ -71,7 +74,7 @@ export default function LoginPage() {
         <form className="auth-form" onSubmit={handleSubmit(submit)}>
           <label className="form-label">
             Tên đăng nhập
-            <input
+            <AppInput
               className="field"
               autoComplete="username"
               required
@@ -80,7 +83,7 @@ export default function LoginPage() {
           </label>
           <label className="form-label">
             Mật khẩu
-            <input
+            <AppInput
               className="field"
               type="password"
               autoComplete="current-password"
@@ -89,13 +92,13 @@ export default function LoginPage() {
             />
           </label>
           {error && <div className="alert">{error}</div>}
-          <button
-            className="btn btn-primary"
+          <AppButton variant="primary"
+
             style={{ height: 44, marginTop: 4 }}
             disabled={isSubmitting}
           >
             {isSubmitting ? "Đang đăng nhập…" : "Đăng nhập"}
-          </button>
+          </AppButton>
         </form>
         <p className="muted" style={{ fontSize: 11, margin: "20px 0 0" }}>
           Tài khoản được quản lý bởi quản trị viên.

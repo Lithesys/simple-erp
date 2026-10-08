@@ -1,5 +1,9 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+import { AppTable } from "@/components/app-table";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -17,7 +21,7 @@ import { formatQuantity, formatVnd } from "@/lib/format";
 import { AppSelect } from "@/components/app-select";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateRangeInput } from "@/components/date-range-input";
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableSort } from "@/components/data-table";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +32,7 @@ import {
 } from "@/components/confirm-dialog";
 import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { usePreference } from "@/lib/preferences";
 import { Controller, useForm } from "react-hook-form";
 
 type OrderStatus = "completed" | "cancelled";
@@ -94,6 +99,10 @@ const defaultOrderFilters = (): OrderFilters => ({
   from: todayBangkok(),
   to: todayBangkok(),
 });
+const defaultOrdersSort: DataTableSort = {
+  key: "created_at",
+  direction: "desc",
+};
 const safeFilterText = (value: string) =>
   value.trim().replace(/[%_,()."\\]/g, "");
 
@@ -118,6 +127,11 @@ export function OrdersManagement({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
+  const [savedSort, setSort] = usePreference<DataTableSort | null>(
+    "table.orders.sort",
+    defaultOrdersSort,
+  );
+  const sort = savedSort ?? defaultOrdersSort;
   const [filters, setFilters] = useState<OrderFilters>(() =>
     defaultOrderFilters(),
   );
@@ -176,6 +190,7 @@ export function OrdersManagement({
       nextPage = page,
       nextSize = size,
       nextFilters: OrderFilters = filters,
+      nextSort: DataTableSort = sort,
     ) => {
       setLoading(true);
       const urlPage = Math.max(1, nextPage);
@@ -184,19 +199,41 @@ export function OrdersManagement({
         ...nextFilters,
         productSkus: [...nextFilters.productSkus].sort(),
       };
+      const activeSort =
+        !canViewProfit && nextSort.key === "profit"
+          ? { key: "created_at", direction: "desc" as const }
+          : nextSort;
       const lower = (urlPage - 1) * urlSize;
       const itemJoin = urlFilters.productSkus.length
         ? ",order_items!inner(sku)"
         : "";
+      const profitJoin = canViewProfit
+        ? ",order_profit_snapshots" +
+          (activeSort.key === "profit" ? "!inner" : "") +
+          "(profit)"
+        : "";
+      const orderColumn: Record<string, string> = {
+        order_no: "order_no",
+        created_at: "created_at",
+        customer: "customer_name",
+        status: "status",
+        price_list: "price_list_name",
+        discount: "discount",
+        total: "total",
+        profit: "order_profit_snapshots(profit)",
+      };
       let request = supabase
         .from("orders")
         .select(
           "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
-            (canViewProfit ? ",order_profit_snapshots(profit)" : "") +
+            profitJoin +
             itemJoin,
           { count: "exact" },
         )
-        .order("created_at", { ascending: false })
+        .order(orderColumn[activeSort.key] || "created_at", {
+          ascending: activeSort.direction === "asc",
+        })
+        .order("id", { ascending: true })
         .range(lower, lower + urlSize - 1);
       if (!canReadAll) request = request.eq("cashier_id", userId);
       const invoice = safeFilterText(urlFilters.invoice);
@@ -236,6 +273,8 @@ export function OrdersManagement({
         urlFilters.statuses,
         urlFilters.from,
         urlFilters.to,
+        activeSort.key,
+        activeSort.direction,
       ];
       try {
         const result = await queryClient.fetchQuery({
@@ -283,101 +322,14 @@ export function OrdersManagement({
               subtotal: number;
               discount: number;
               total: number;
+              profit: number | null;
             };
           },
         });
-        const profitTotal = canViewProfit
-          ? await queryClient.fetchQuery({
-              queryKey: [
-                "orders-profit-summary",
-                userId,
-                canReadAll,
-                invoice,
-                customer,
-                urlFilters.productSkus,
-                urlFilters.statuses,
-                urlFilters.from,
-                urlFilters.to,
-              ],
-              staleTime: 30_000,
-              queryFn: async () => {
-                const orderIds = new Set<string>();
-                const pageSize = 1000;
-                let offset = 0;
-
-                while (true) {
-                  let matchingOrders = supabase
-                    .from("orders")
-                    .select("id" + itemJoin)
-                    .order("created_at", { ascending: false })
-                    .range(offset, offset + pageSize - 1);
-                  if (!canReadAll)
-                    matchingOrders = matchingOrders.eq("cashier_id", userId);
-                  if (invoice)
-                    matchingOrders = matchingOrders.ilike(
-                      "order_no",
-                      "%" + invoice + "%",
-                    );
-                  if (customer)
-                    matchingOrders = matchingOrders.or(
-                      "customer_name.ilike.%" +
-                        customer +
-                        "%,customer_phone.ilike.%" +
-                        customer +
-                        "%",
-                    );
-                  if (urlFilters.productSkus.length)
-                    matchingOrders = matchingOrders.in(
-                      "order_items.sku",
-                      urlFilters.productSkus,
-                    );
-                  if (urlFilters.statuses.length)
-                    matchingOrders = matchingOrders.in(
-                      "status",
-                      urlFilters.statuses,
-                    );
-                  if (urlFilters.from)
-                    matchingOrders = matchingOrders.gte(
-                      "created_at",
-                      urlFilters.from + "T00:00:00+07:00",
-                    );
-                  if (urlFilters.to)
-                    matchingOrders = matchingOrders.lte(
-                      "created_at",
-                      urlFilters.to + "T23:59:59.999+07:00",
-                    );
-
-                  const result = await matchingOrders;
-                  if (result.error) throw result.error;
-                  const matchingRows = (result.data ?? []) as unknown as {
-                    id: string;
-                  }[];
-                  for (const row of matchingRows) orderIds.add(row.id);
-                  if (matchingRows.length < pageSize) break;
-                  offset += pageSize;
-                }
-
-                const ids = [...orderIds];
-                let profit = 0;
-                for (let index = 0; index < ids.length; index += 250) {
-                  const result = await supabase
-                    .from("order_profit_snapshots")
-                    .select("profit")
-                    .in("order_id", ids.slice(index, index + 250));
-                  if (result.error) throw result.error;
-                  const snapshots = (result.data ?? []) as {
-                    profit: number | null;
-                  }[];
-                  profit += snapshots.reduce(
-                    (sum, row) => sum + Number(row.profit || 0),
-                    0,
-                  );
-                }
-                return profit;
-              },
-            })
-          : 0;
-        setSummary({ ...summaryData, profit: profitTotal });
+        setSummary({
+          ...summaryData,
+          profit: Number(summaryData.profit || 0),
+        });
       } catch (caught) {
         setError(
           caught instanceof Error ? caught.message : "Không tải được đơn hàng.",
@@ -400,6 +352,8 @@ export function OrdersManagement({
       else next.set("status", "all");
       if (urlFilters.from) next.set("from", urlFilters.from);
       if (urlFilters.to) next.set("to", urlFilters.to);
+      next.set("sort", activeSort.key);
+      next.set("dir", activeSort.direction);
       window.history.replaceState(
         null,
         "",
@@ -411,6 +365,7 @@ export function OrdersManagement({
       canViewProfit,
       filters,
       page,
+      sort,
       queryClient,
       size,
       supabase,
@@ -438,10 +393,34 @@ export function OrdersManagement({
         from: params.get("from") || defaults.from,
         to: params.get("to") || defaults.to,
       };
+      const sortableFields = [
+        "order_no",
+        "created_at",
+        "customer",
+        "status",
+        "price_list",
+        "discount",
+        "total",
+        ...(canViewProfit ? ["profit"] : []),
+      ];
+      const requestedSort = params.get("sort");
+      const nextSort =
+        requestedSort && sortableFields.includes(requestedSort)
+          ? {
+              key: requestedSort,
+              direction: params.get("dir") === "asc" ? ("asc" as const) : ("desc" as const),
+            }
+          : sort;
+      if (
+        sort.key !== nextSort.key ||
+        sort.direction !== nextSort.direction
+      )
+        setSort(nextSort);
       void load(
         Math.max(1, Number(params.get("page")) || 1),
         [20, 50, 100].includes(parsedSize) ? parsedSize : 20,
         urlFilters,
+        nextSort,
       );
     }
     if (!initialLoad.current) {
@@ -457,7 +436,7 @@ export function OrdersManagement({
     }
     window.addEventListener("popstate", readUrlState);
     return () => window.removeEventListener("popstate", readUrlState);
-  }, [load]);
+  }, [canViewProfit, load, setSort, sort]);
   useEffect(() => {
     if (!filtersOpen) return;
     let active = true;
@@ -757,7 +736,7 @@ export function OrdersManagement({
               onChange={changeDraftDates}
             />
           </div>
-          <button
+          <AppButton variant="default"
             type="button"
             className="orders-filter-trigger"
             aria-expanded={filtersOpen}
@@ -796,13 +775,13 @@ export function OrdersManagement({
               )}
             </span>
             <SlidersHorizontal size={18} aria-hidden="true" />
-          </button>
+          </AppButton>
           {filtersOpen && (
             <div id="orders-filter-panel" className="orders-filter-panel">
               <div className="orders-filter-grid">
                 <label className="form-label">
                   Theo mã hóa đơn
-                  <input
+                  <AppInput
                     className="field"
                     placeholder="Theo mã hóa đơn"
                     value={draftFilters.invoice}
@@ -822,7 +801,7 @@ export function OrdersManagement({
                   }}
                 >
                   Theo mã, tên hàng
-                  <input
+                  <AppInput
                     className="field"
                     role="combobox"
                     aria-label="Tìm sản phẩm theo mã hoặc tên"
@@ -853,7 +832,8 @@ export function OrdersManagement({
                             product.sku,
                           );
                           return (
-                            <button
+                            <AppButton
+                              variant="ghost"
                               type="button"
                               role="option"
                               aria-selected={checked}
@@ -872,7 +852,7 @@ export function OrdersManagement({
                               {checked && (
                                 <Check size={16} aria-hidden="true" />
                               )}
-                            </button>
+                            </AppButton>
                           );
                         })
                       ) : (
@@ -886,7 +866,7 @@ export function OrdersManagement({
                   {draftFilters.productSkus.length > 0 && (
                     <div className="orders-product-chips">
                       {draftFilters.productSkus.map((sku) => (
-                        <button
+                        <AppButton variant="default"
                           type="button"
                           className="orders-product-chip"
                           key={sku}
@@ -896,7 +876,7 @@ export function OrdersManagement({
                           {productOptions.find((product) => product.sku === sku)
                             ?.product_name || sku}
                           <X size={13} aria-hidden="true" />
-                        </button>
+                        </AppButton>
                       ))}
                     </div>
                   )}
@@ -919,7 +899,7 @@ export function OrdersManagement({
               <fieldset className="orders-filter-statuses">
                 <legend>Trạng thái đơn hàng</legend>
                 <label>
-                  <input
+                  <AppInput
                     type="checkbox"
                     checked={draftFilters.statuses.includes("completed")}
                     onChange={() => toggleStatus("completed")}
@@ -927,7 +907,7 @@ export function OrdersManagement({
                   Hoàn thành
                 </label>
                 <label>
-                  <input
+                  <AppInput
                     type="checkbox"
                     checked={draftFilters.statuses.includes("cancelled")}
                     onChange={() => toggleStatus("cancelled")}
@@ -936,21 +916,21 @@ export function OrdersManagement({
                 </label>
               </fieldset>
               <div className="orders-filter-actions">
-                <button
+                <AppButton variant="ghost"
                   type="button"
-                  className="btn btn-quiet"
+
                   onClick={clearFilters}
                 >
                   Xóa bộ lọc
-                </button>
-                <button
+                </AppButton>
+                <AppButton variant="primary"
                   type="button"
-                  className="btn btn-primary"
+
                   onClick={applyFilters}
                 >
                   <Search size={15} />
                   Tìm kiếm
-                </button>
+                </AppButton>
               </div>
             </div>
           )}
@@ -967,8 +947,19 @@ export function OrdersManagement({
             <section className="card table-wrap">
               <DataTable
                 storageKey="orders"
+                serverSort={{
+                  value:
+                    !canViewProfit && sort.key === "profit"
+                      ? { key: "created_at", direction: "desc" }
+                      : sort,
+                  onChange: (nextSort) => {
+                    setSort(nextSort);
+                    void load(1, size, filters, nextSort);
+                  },
+                }}
                 rows={rows}
                 rowKey={(order) => order.id}
+                totalRows={total}
                 empty="Chưa có đơn hàng phù hợp."
                 toolbarSummary={
                   <>
@@ -991,7 +982,7 @@ export function OrdersManagement({
                     key: "order_no",
                     label: "Mã đơn",
                     value: (order) => order.order_no,
-                    summary: "Tổng",
+                    summary: `Tổng ${total} đơn`,
                     render: (order) => <strong>{order.order_no}</strong>,
                   },
                   {
@@ -1052,13 +1043,13 @@ export function OrdersManagement({
                     label: "",
                     hideable: false,
                     render: (order: Order) => (
-                      <button
-                        className="btn btn-quiet"
+                      <AppButton variant="ghost"
+
                         title="Xem chi tiết"
                         onClick={() => void open(order)}
                       >
                         <Eye size={16} />
-                      </button>
+                      </AppButton>
                     ),
                   },
                 ]}
@@ -1079,22 +1070,22 @@ export function OrdersManagement({
                       onChange={(value) => change({ size: Number(value) })}
                     />
                   </div>
-                  <button
-                    className="btn btn-secondary"
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
                     onClick={() => change({ page: page - 1 })}
                   >
                     <ChevronLeft size={15} />
-                  </button>
-                  <button
-                    className="btn btn-secondary"
+                  </AppButton>
+                  <AppButton variant="secondary"
+
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page * size >= total}
                     onClick={() => change({ page: page + 1 })}
                   >
                     <ChevronRight size={15} />
-                  </button>
+                  </AppButton>
                 </div>
               </div>
             </section>
@@ -1146,18 +1137,18 @@ export function OrdersManagement({
               </div>
               <div style={{ display: "flex", alignItems: "center" }}>
                 {canEdit && !editing && (
-                  <button
+                  <AppButton variant="ghost"
                     type="button"
-                    className="btn btn-quiet"
+
                     title="Sửa đơn hàng"
                     onClick={() => setEditing(true)}
                   >
                     <Pencil size={16} />
-                  </button>
+                  </AppButton>
                 )}
-                <button
+                <AppButton variant="ghost"
                   type="button"
-                  className="btn btn-quiet"
+
                   aria-label="Đóng chi tiết"
                   onClick={() => {
                     setSelected(null);
@@ -1165,28 +1156,28 @@ export function OrdersManagement({
                   }}
                 >
                   <X size={18} />
-                </button>
+                </AppButton>
               </div>
             </div>
             {editing ? (
               <div className="order-edit-fields">
                 <label className="form-label">
                   Tên khách hàng
-                  <input
+                  <AppInput
                     className="field"
                     {...orderEditForm.register("customerName")}
                   />
                 </label>
                 <label className="form-label">
                   Số điện thoại
-                  <input
+                  <AppInput
                     className="field"
                     {...orderEditForm.register("customerPhone")}
                   />
                 </label>
                 <label className="form-label">
                   Địa chỉ
-                  <input
+                  <AppInput
                     className="field"
                     {...orderEditForm.register("customerAddress")}
                   />
@@ -1199,7 +1190,7 @@ export function OrdersManagement({
                 Địa chỉ: {selected.customer_address || "—"}
               </p>
             )}
-            <table style={{ minWidth: 0 }}>
+            <AppTable style={{ minWidth: 0 }}>
               <thead>
                 <tr>
                   <th>Sản phẩm</th>
@@ -1277,7 +1268,7 @@ export function OrdersManagement({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </AppTable>
             <div style={{ display: "grid", gap: 8, marginTop: 15 }}>
               <div className="summary-row">
                 <span>Tổng tiền hàng</span>
@@ -1342,9 +1333,9 @@ export function OrdersManagement({
             <div className="form-actions">
               {editing ? (
                 <>
-                  <button
+                  <AppButton variant="secondary"
                     type="button"
-                    className="btn btn-secondary"
+
                     onClick={() => {
                       setEditing(false);
                       orderEditForm.reset({
@@ -1357,34 +1348,34 @@ export function OrdersManagement({
                     }}
                   >
                     Hủy sửa
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton variant="primary"
                     type="submit"
-                    className="btn btn-primary"
+
                     disabled={savingEdit}
                   >
                     {savingEdit ? "Đang lưu…" : "Lưu đơn hàng"}
-                  </button>
+                  </AppButton>
                 </>
               ) : (
                 <>
                   {canDelete && (
-                    <button
+                    <AppButton variant="danger"
                       type="button"
-                      className="btn btn-danger"
+
                       disabled={deleting}
                       onClick={() => void deleteOrder()}
                     >
                       {deleting ? "Đang xóa…" : "Xóa đơn hàng"}
-                    </button>
+                    </AppButton>
                   )}
-                  <button
+                  <AppButton variant="primary"
                     type="button"
-                    className="btn btn-primary"
+
                     onClick={() => window.print()}
                   >
                     In
-                  </button>
+                  </AppButton>
                 </>
               )}
             </div>
@@ -1432,7 +1423,7 @@ export function OrdersManagement({
             Địa chỉ: {selected.customer_address || "—"}
           </div>
           <div>Bảng giá: {selected.price_list_name}</div>
-          <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
+          <AppTable style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
             <thead>
               <tr>
                 <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
@@ -1472,7 +1463,7 @@ export function OrdersManagement({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AppTable>
           <div
             style={{
               borderTop: "1px dashed var(--print-border)",

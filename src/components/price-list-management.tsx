@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppInput } from "@/components/app-input";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -215,16 +218,16 @@ export function PriceListManagement() {
         }}
       >
         <CircleDollarSign size={19} className="muted" />
-        <input
+        <AppInput
           className="field"
           style={{ flex: 1 }}
           required
           placeholder="Tên bảng giá mới"
           {...createForm.register("name", { required: true })}
         />
-        <button className="btn btn-primary" disabled={busy}>
+        <AppButton variant="primary"  disabled={busy}>
           <Plus size={15} /> Tạo bảng giá
-        </button>
+        </AppButton>
       </form>
       {loading ? (
         <LoadingSkeleton rows={5} />
@@ -270,31 +273,31 @@ export function PriceListManagement() {
                 </div>
               </div>
               {!list.is_default && list.is_active && (
-                <button
-                  className="btn btn-secondary"
+                <AppButton variant="secondary"
+
                   onClick={() => setDefault(list)}
                 >
                   Chọn mặc định
-                </button>
+                </AppButton>
               )}
-              <button
-                className="btn btn-secondary"
+              <AppButton variant="secondary"
+
                 onClick={() => {
                   renameForm.reset({ name: list.name });
                   setRenaming(list);
                 }}
               >
                 Đổi tên
-              </button>
-              <button
-                className="btn btn-quiet"
+              </AppButton>
+              <AppButton variant="ghost"
+
                 title={list.is_active ? "Ngừng sử dụng" : "Kích hoạt"}
                 onClick={() => toggle(list)}
               >
                 {list.is_active ? <Power size={16} /> : <Check size={16} />}
-              </button>
-              <button
-                className="btn btn-quiet"
+              </AppButton>
+              <AppButton variant="ghost"
+
                 title={
                   list.is_default
                     ? "Không thể xóa bảng giá mặc định"
@@ -305,7 +308,7 @@ export function PriceListManagement() {
                 onClick={() => void remove(list)}
               >
                 <Trash2 size={16} />
-              </button>
+              </AppButton>
             </section>
           ))}
         </div>
@@ -338,7 +341,7 @@ export function PriceListManagement() {
             </div>
             <label className="form-label">
               Tên bảng giá
-              <input
+              <AppInput
                 className="field"
                 required
                 autoFocus
@@ -346,16 +349,16 @@ export function PriceListManagement() {
               />
             </label>
             <div className="form-actions">
-              <button
+              <AppButton variant="secondary"
                 type="button"
-                className="btn btn-secondary"
+
                 onClick={() => setRenaming(null)}
               >
                 Hủy
-              </button>
-              <button className="btn btn-primary" disabled={busy}>
+              </AppButton>
+              <AppButton variant="primary"  disabled={busy}>
                 Lưu
-              </button>
+              </AppButton>
             </div>
           </form>
         </div>

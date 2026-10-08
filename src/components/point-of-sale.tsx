@@ -1,5 +1,8 @@
 "use client";
 
+import { AppButton } from "@/components/app-button";
+import { AppTable } from "@/components/app-table";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
@@ -48,6 +51,7 @@ export function PointOfSale() {
     transitionDirection,
     isReady: orderTabsReady,
     setTabActivityBusy,
+    createOrder,
     updateOrder,
   } = usePosOrderTabs();
   const supabase = createClient();
@@ -487,7 +491,18 @@ export function PointOfSale() {
   }, [submitPayment]);
   useEffect(() => {
     function onShortcut(event: KeyboardEvent) {
-      if (event.key === "F3") {
+      if (event.key === "F1") {
+        if (
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey
+        )
+          return;
+        event.preventDefault();
+        if (event.repeat || !orderTabsReady) return;
+        createOrder();
+      } else if (event.key === "F3") {
         event.preventDefault();
         productSearchRef.current?.focus();
       } else if (event.key === "F4") {
@@ -500,7 +515,7 @@ export function PointOfSale() {
     }
     window.addEventListener("keydown", onShortcut, true);
     return () => window.removeEventListener("keydown", onShortcut, true);
-  }, []);
+  }, [createOrder, orderTabsReady]);
 
   if (!orderTabsReady) {
     return (
@@ -573,15 +588,15 @@ export function PointOfSale() {
                     (item) => item.price_list_id === listId,
                   )?.price;
                   return (
-                    <button
+                    <AppButton
                       key={product.id}
+                      variant="ghost"
                       type="button"
                       role="option"
                       className={
-                        "btn btn-quiet" +
-                        (index === activeProductIndex
+                        index === activeProductIndex
                           ? " search-option-active"
-                          : "")
+                          : ""
                       }
                       aria-selected={index === activeProductIndex}
                       style={{
@@ -610,7 +625,7 @@ export function PointOfSale() {
                       <span>
                         {price === undefined ? "Chưa có giá" : formatVnd(price)}
                       </span>
-                    </button>
+                    </AppButton>
                   );
                 })
               )}
@@ -717,7 +732,7 @@ export function PointOfSale() {
                 render={({ field }) => (
                   <NumberInputField
                     id="discount"
-                    className="pos-discount-input"
+                    className="field pos-discount-input"
                     min={0}
                     step={1000}
                     value={field.value}
@@ -745,7 +760,7 @@ export function PointOfSale() {
             </div>
           )}
           <div className="pos-actions">
-            <button
+            <AppButton variant="primary"
               type="submit"
               className="btn-pay"
               aria-keyshortcuts="F9"
@@ -753,7 +768,7 @@ export function PointOfSale() {
               disabled={!cart.length || busy || !listId}
             >
               {busy ? "ĐANG LƯU…" : "THANH TOÁN"}
-            </button>
+            </AppButton>
           </div>
         </form>
       </div>
@@ -776,19 +791,19 @@ export function PointOfSale() {
               Tổng tiền {formatVnd(receipt.total)}
             </p>
             <div className="form-actions" style={{ justifyContent: "center" }}>
-              <button
-                className="btn btn-secondary"
+              <AppButton variant="secondary"
+
                 onClick={() => setReceipt(null)}
               >
                 Đóng
-              </button>
-              <button
-                className="btn btn-primary btn-print"
+              </AppButton>
+              <AppButton variant="primary"
+                className="btn-print"
                 aria-label="In hóa đơn"
                 onClick={() => window.print()}
               >
                 In hóa đơn
-              </button>
+              </AppButton>
             </div>
           </div>
         </div>
@@ -824,7 +839,7 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
       <div>Số điện thoại: {receipt.customer_phone || "—"}</div>
       <div>Địa chỉ: {receipt.customer_address || "—"}</div>
       <div>Bảng giá: {receipt.price_list_name}</div>
-      <table style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
+      <AppTable style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
         <thead>
           <tr>
             <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
@@ -861,7 +876,7 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </AppTable>
       <div
         style={{
           borderTop: "1px dashed var(--print-border)",
