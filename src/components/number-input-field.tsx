@@ -14,6 +14,7 @@ type Props = {
   ariaLabel?: string;
   id?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+  selectOnClick?: boolean;
 };
 
 const formatter = new Intl.NumberFormat("en-US", {
@@ -55,6 +56,7 @@ export function NumberInputField({
   ariaLabel,
   id,
   onKeyDown,
+  selectOnClick = false,
 }: Props) {
   const [isFocused, setIsFocused] = useState(false);
   const [draft, setDraft] = useState(() => String(value));
@@ -84,6 +86,9 @@ export function NumberInputField({
         const next = Math.max(min, parsed);
         if (next !== parsed) setDraft(String(next));
         onChange(String(next));
+      }}
+      onClick={(event) => {
+        if (selectOnClick) event.currentTarget.select();
       }}
       onKeyDown={onKeyDown}
       onBlur={() => {

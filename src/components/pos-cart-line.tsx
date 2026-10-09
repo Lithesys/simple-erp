@@ -172,6 +172,7 @@ export function PosCartLine({
               ariaLabel={"Đơn giá " + line.product.name}
               min={0}
               step={1000}
+              selectOnClick
               value={line.price}
               onChange={(value) => onPrice(line.product.id, Number(value))}
             />
