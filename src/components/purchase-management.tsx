@@ -23,7 +23,11 @@ import { DataTable, type DataTableSort } from "@/components/data-table";
 import { SearchInputField } from "@/components/search-input-field";
 import { AppSelect } from "@/components/app-select";
 import { NumberInputField } from "@/components/number-input-field";
-import { formatDateTime } from "@/lib/date";
+import {
+  dateTimeLocalToIso,
+  formatDateTime,
+  formatDateTimeLocal,
+} from "@/lib/date";
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -87,10 +91,7 @@ const defaultPurchaseSort: DataTableSort = {
 };
 
 function localDateTimeValue() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 16);
+  return formatDateTimeLocal(new Date());
 }
 
 export function PurchaseManagement({
@@ -464,7 +465,7 @@ export function PurchaseManagement({
       "create_purchase_order",
       {
         p_idempotency_key: retryKey || crypto.randomUUID(),
-        p_purchased_at: new Date(values.purchasedAt).toISOString(),
+        p_purchased_at: dateTimeLocalToIso(values.purchasedAt),
         p_lines: values.lines.map((line) => ({
           product_id: line.product_id,
           quantity: Number(line.quantity),
@@ -568,7 +569,7 @@ export function PurchaseManagement({
       line_total: number;
     }[];
     purchaseForm.reset({
-      purchasedAt: new Date(order.purchased_at).toISOString().slice(0, 16),
+      purchasedAt: formatDateTimeLocal(order.purchased_at),
       lines: data.map((item) => ({
         id: item.id,
         product_id: item.product_id || "",
@@ -602,7 +603,7 @@ export function PurchaseManagement({
     setError("");
     const { error: totalError } = await supabase.rpc("update_purchase_order", {
       p_purchase_order_id: order.id,
-      p_purchased_at: new Date(values.purchasedAt).toISOString(),
+      p_purchased_at: dateTimeLocalToIso(values.purchasedAt),
       p_lines: values.lines.map((line) => ({
         id: selectedItems.some((item) => item.id === line.id) ? line.id : null,
         product_id: line.product_id,
