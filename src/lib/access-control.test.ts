@@ -17,7 +17,15 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
   dashboard: { anyOf: ["orders.read_own", "orders.read_all"] },
   pos: { allOf: ["sales.create"] },
   products: { allOf: ["products.read"] },
-  customers: { anyOf: ["customers.read", "customers.manage", "sales.create"] },
+  customers: {
+    anyOf: [
+      "customers.read",
+      "customers.create",
+      "customers.update",
+      "customers.delete",
+      "sales.create",
+    ],
+  },
   orders: { anyOf: ["orders.read_own", "orders.read_all"] },
   purchase: {
     anyOf: [
@@ -41,12 +49,19 @@ const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   "products.updateCost": { allOf: ["products.update", "products.cost.read"] },
   "products.viewCost": { allOf: ["products.cost.read"] },
   "products.archive": { allOf: ["products.archive"] },
-  "customers.manage": { allOf: ["customers.manage"] },
+  "customers.create": { allOf: ["customers.create"] },
+  "customers.update": { allOf: ["customers.update"] },
+  "customers.delete": { allOf: ["customers.delete"] },
   "orders.readAll": { allOf: ["orders.read_all"] },
   "orders.edit": { allOf: ["orders.edit"] },
   "orders.delete": { allOf: ["orders.delete"] },
   "orders.searchCustomers": {
-    anyOf: ["customers.read", "customers.manage", "sales.create"],
+    anyOf: [
+      "customers.read",
+      "customers.update",
+      "customers.delete",
+      "sales.create",
+    ],
   },
   "purchases.list": {
     anyOf: [
@@ -221,5 +236,20 @@ describe("page action permission rules", () => {
         "products.cost.read",
       ]),
     ).toBe(true);
+  });
+
+  it("keeps customer create, update, and delete permissions independent", () => {
+    const actions = [
+      "customers.create",
+      "customers.update",
+      "customers.delete",
+    ] as const;
+    for (const permission of actions) {
+      for (const action of actions) {
+        expect(canPerformAction(action, [permission])).toBe(
+          action === permission,
+        );
+      }
+    }
   });
 });

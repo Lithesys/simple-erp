@@ -3,6 +3,18 @@ export function normalizeSearchText(value: string) {
     .trim()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, (letter) => (letter === "đ" ? "d" : "D"))
+    .replace(/[đĐ]/g, "d")
     .toLocaleLowerCase("vi");
+}
+
+export function getSearchTokens(query: string) {
+  return normalizeSearchText(query).split(/\s+/).filter(Boolean);
+}
+
+export function matchesSearchQuery(text: string, query: string) {
+  const tokens = getSearchTokens(query);
+  if (!tokens.length) return true;
+
+  const normalizedText = normalizeSearchText(text);
+  return tokens.every((token) => normalizedText.includes(token));
 }

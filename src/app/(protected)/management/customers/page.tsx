@@ -19,7 +19,9 @@ export default function CustomersPage() {
     );
   return (
     <CustomerManagement
-      canManage={canPerformAction("customers.manage", access.permissions)}
+      canCreate={canPerformAction("customers.create", access.permissions)}
+      canUpdate={canPerformAction("customers.update", access.permissions)}
+      canDelete={canPerformAction("customers.delete", access.permissions)}
     />
   );
 }

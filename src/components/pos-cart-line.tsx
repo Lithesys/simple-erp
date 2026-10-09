@@ -109,7 +109,7 @@ export function PosCartLine({
           <AppButton variant="secondary"
 
             tabIndex={-1}
-            style={{ padding: 0, width: 27, minHeight: 29 }}
+            style={{ padding: 0 }}
             aria-label="Giảm số lượng"
             onClick={() => onQuantity(line.product.id, line.quantity - 1)}
           >
@@ -137,7 +137,7 @@ export function PosCartLine({
           <AppButton variant="secondary"
 
             tabIndex={-1}
-            style={{ padding: 0, width: 27, minHeight: 29 }}
+            style={{ padding: 0 }}
             aria-label="Tăng số lượng"
             onClick={() => onQuantity(line.product.id, line.quantity + 1)}
           >

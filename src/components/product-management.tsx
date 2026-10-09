@@ -222,24 +222,6 @@ export function ProductManagement({
     setSearch(initialSearch);
     setStockFilter(initialStockFilter);
     setSort(initialSort);
-    let productsQuery = supabase
-      .from("products")
-      .select(
-        "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)" +
-          (canViewCost ? ",product_costs(cost)" : ""),
-        { count: "exact" },
-      )
-      .eq("is_active", true)
-      .order(initialSort?.key || "name", {
-        ascending: initialSort?.direction !== "desc",
-      })
-      .order("id", { ascending: true })
-      .range((initialPage - 1) * initialSize, initialPage * initialSize - 1)
-      .ilike("name", "%" + initialSearch.replace(/[%_]/g, "") + "%");
-    if (initialStockFilter === "in-stock")
-      productsQuery = productsQuery.gt("stock", 0);
-    if (initialStockFilter === "out-of-stock")
-      productsQuery = productsQuery.lte("stock", 0);
     try {
       const [productsResult, listsResult, summaryResult] = await Promise.all([
         fetchCachedQuery(
@@ -256,9 +238,41 @@ export function ProductManagement({
             canViewCost,
           ],
           async () => {
-            const result = await productsQuery;
-            if (result.error) throw result.error;
-            return { data: result.data, count: result.count };
+            const pageResult = await supabase.rpc("get_products_page", {
+              p_query: initialSearch,
+              p_stock_filter: initialStockFilter,
+              p_page: initialPage,
+              p_page_size: initialSize,
+              p_sort: initialSort?.key || "name",
+              p_direction: initialSort?.direction || "asc",
+            });
+            if (pageResult.error) throw pageResult.error;
+            const ids = (pageResult.data?.ids || []) as string[];
+            const total = Number(pageResult.data?.total || 0);
+            if (!ids.length) return { data: [], count: total };
+
+            const productResult = await supabase
+              .from("products")
+              .select(
+                "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)" +
+                  (canViewCost ? ",product_costs(cost)" : ""),
+              )
+              .in("id", ids);
+            if (productResult.error) throw productResult.error;
+            const byId = new Map<string, { id: string }>(
+              ((productResult.data || []) as { id: string }[]).map(
+                (product) => [product.id, product],
+              ),
+            );
+            return {
+              data: ids
+                .map((id) => byId.get(id))
+                .filter(
+                  (product): product is { id: string } =>
+                    product !== undefined,
+                ),
+              count: total,
+            };
           },
         ),
         fetchCachedQuery(

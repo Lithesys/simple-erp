@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import Select, { type GroupBase, type StylesConfig } from "react-select";
 import { components, type InputProps } from "react-select";
 import { Search } from "lucide-react";
+import { matchesSearchQuery } from "@/lib/search";
 
 export type AppSelectOption = { value: string; label: string };
 
@@ -166,6 +167,9 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       isDisabled={isDisabled}
       isClearable={isClearable}
       isSearchable={isSearchable}
+      filterOption={(option, inputValue) =>
+        matchesSearchQuery(option.label, inputValue)
+      }
       components={isSearchable ? { Input: SearchInput } : undefined}
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? "fixed" : "absolute"}

@@ -1,6 +1,8 @@
 export type Permission =
+  | "customers.create"
   | "customers.read"
-  | "customers.manage"
+  | "customers.update"
+  | "customers.delete"
   | "sales.create"
   | "orders.read_own"
   | "orders.read_all"

@@ -58,8 +58,10 @@ const permissionCategories = [
   {
     category: "Khách hàng",
     permissions: [
+      { permission: "customers.create", label: "Thêm khách hàng" },
       { permission: "customers.read", label: "Tìm và xem khách hàng" },
-      { permission: "customers.manage", label: "Thêm, sửa và xóa khách hàng" },
+      { permission: "customers.update", label: "Sửa khách hàng" },
+      { permission: "customers.delete", label: "Xóa khách hàng" },
     ],
   },
   {

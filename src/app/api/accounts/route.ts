@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRequestClient } from "@/lib/supabase/request";
 import { createServiceClient } from "@/lib/supabase/server";
+import { matchesSearchQuery } from "@/lib/search";
 
 async function authorize(request: NextRequest) {
   const caller = await createRequestClient(request);
@@ -81,9 +82,7 @@ export async function GET(request: NextRequest) {
     : "account";
   const direction =
     request.nextUrl.searchParams.get("dir") === "desc" ? "desc" : "asc";
-  const query = (request.nextUrl.searchParams.get("q") || "")
-    .trim()
-    .toLocaleLowerCase();
+  const query = request.nextUrl.searchParams.get("q") || "";
   const supabase = createServiceClient();
   const [rolesResult, allAuthUsers] = await Promise.all([
     supabase.from("roles").select("id,name").order("name"),
@@ -135,9 +134,10 @@ export async function GET(request: NextRequest) {
     .filter(
       (user) =>
         !query ||
-        user.email.toLocaleLowerCase().includes(query) ||
-        (user.profile?.username || "").toLocaleLowerCase().includes(query) ||
-        (user.profile?.display_name || "").toLocaleLowerCase().includes(query),
+        matchesSearchQuery(
+          `${user.email} ${user.profile?.username || ""} ${user.profile?.display_name || ""}`,
+          query,
+        ),
     );
   const roleName = (profile: { roles?: unknown } | null) => {
     const relation = profile?.roles;

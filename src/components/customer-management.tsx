@@ -24,7 +24,15 @@ import { useForm } from "react-hook-form";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
-export function CustomerManagement({ canManage }: { canManage: boolean }) {
+export function CustomerManagement({
+  canCreate,
+  canUpdate,
+  canDelete,
+}: {
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+}) {
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Customer[]>([]);
@@ -104,11 +112,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
             .eq("id", editing.id)
             .select("id")
             .single()
-        : await supabase
-            .from("customers")
-            .insert(payload)
-            .select("id")
-            .single();
+        : await supabase.from("customers").insert(payload);
       if (result.error) throw result.error;
       setEditing(null);
       await Promise.all([
@@ -160,7 +164,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
           <h1>Khách hàng</h1>
           <p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p>
         </div>
-        {canManage && (
+        {canCreate && (
           <AppButton variant="primary"
 
             onClick={() => {
@@ -247,7 +251,7 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                       </span>
                     ),
                   },
-                  ...(canManage
+                  ...(canUpdate || canDelete
                     ? [
                         {
                           key: "actions",
@@ -255,25 +259,29 @@ export function CustomerManagement({ canManage }: { canManage: boolean }) {
                           hideable: false,
                           render: (row: Customer) => (
                             <>
-                              <AppButton variant="ghost"
-
-                                aria-label={`Sửa ${row.name}`}
-                                onClick={() => {
-                                  setError("");
-                                  reset(row);
-                                  setEditing(row);
-                                }}
-                              >
-                                <Pencil size={16} />
-                              </AppButton>
-                              <AppButton variant="ghost"
-
-                                disabled={busy}
-                                aria-label={`Xóa ${row.name}`}
-                                onClick={() => remove(row)}
-                              >
-                                <Trash2 size={16} />
-                              </AppButton>
+                              {canUpdate && (
+                                <AppButton
+                                  variant="ghost"
+                                  aria-label={`Sửa ${row.name}`}
+                                  onClick={() => {
+                                    setError("");
+                                    reset(row);
+                                    setEditing(row);
+                                  }}
+                                >
+                                  <Pencil size={16} />
+                                </AppButton>
+                              )}
+                              {canDelete && (
+                                <AppButton
+                                  variant="ghost"
+                                  disabled={busy}
+                                  aria-label={`Xóa ${row.name}`}
+                                  onClick={() => remove(row)}
+                                >
+                                  <Trash2 size={16} />
+                                </AppButton>
+                              )}
                             </>
                           ),
                         },

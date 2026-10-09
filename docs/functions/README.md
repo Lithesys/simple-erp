@@ -22,7 +22,10 @@ Các database function/RPC là hợp đồng nghiệp vụ ở phía server. Tha
 
 ## Quản trị và truy vấn
 
-- `search_customers`: tìm khách hàng và phân trang theo quyền database.
+- `search_customers`: tìm khách hàng theo mọi từ trong truy vấn (không phân biệt thứ tự hoặc dấu tiếng Việt) và phân trang theo quyền database.
+- `get_products_page`, `get_products_page_summary`: lọc và phân trang hàng hóa theo mọi từ trong truy vấn; tổng cuối trang dùng cùng điều kiện tìm kiếm.
+- `orders_page_filtered`, `orders_summary_filtered`: lọc trang đơn hàng và tổng hợp cùng các điều kiện tìm kiếm.
+- `search_order_products`: tìm mã/tên hàng trong các đơn mà tài khoản được phép xem.
 - `archive_product`: ngừng kinh doanh sản phẩm mà vẫn giữ dữ liệu đơn cũ.
 - `export_products`: trả danh mục và tổng lượng bán trong khoảng ngày cho chức năng xuất CSV.
 - `orders_summary`: tổng hợp số đơn, tổng tiền hàng và tổng thanh toán theo bộ lọc.

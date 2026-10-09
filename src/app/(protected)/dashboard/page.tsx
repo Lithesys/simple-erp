@@ -1,6 +1,7 @@
 "use client";
 
 import { AppTable } from "@/components/app-table";
+import { AppInput } from "@/components/app-input";
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DateRangeInput } from "@/components/date-range-input";
+import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
@@ -120,6 +122,13 @@ export default function DashboardPage() {
     const today = getReportingDate();
     return { from: today, to: today };
   });
+  const [productLimit, setProductLimit] = usePreference(
+    "dashboard.products.limit",
+    8,
+  );
+  const visibleProductLimit = Number.isFinite(Number(productLimit))
+    ? Math.min(1000, Math.max(1, Math.floor(Number(productLimit))))
+    : 8;
 
   useEffect(() => {
     getUserPermissions().then(setAccess);
@@ -192,14 +201,13 @@ export default function DashboardPage() {
         soldKinds: totals.size,
         sold: [...totals]
           .map(([product_name, quantity]) => ({ product_name, quantity }))
-          .sort((a, b) => b.quantity - a.quantity)
-          .slice(0, 8),
+          .sort((a, b) => b.quantity - a.quantity),
       };
     },
   });
 
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
-  const sold = data?.sold ?? [];
+  const sold = (data?.sold ?? []).slice(0, visibleProductLimit);
   const chart = useMemo(
     () => buildRevenueChart(orders, range),
     [orders, range],
@@ -291,7 +299,29 @@ export default function DashboardPage() {
             </div>
           </section>
           <section className="card table-wrap dashboard-products">
-            <h2>Sản lượng bán theo hàng hóa</h2>
+            <div className="dashboard-products-heading">
+              <h2>Sản lượng bán theo hàng hóa</h2>
+              <label className="dashboard-product-limit">
+                <span>Số hàng hiển thị</span>
+                <AppInput
+                  className="field"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  step={1}
+                  aria-label="Số hàng hóa hiển thị"
+                  value={visibleProductLimit}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    setProductLimit(
+                      Number.isFinite(value)
+                        ? Math.min(1000, Math.max(1, Math.floor(value)))
+                        : 8,
+                    );
+                  }}
+                />
+              </label>
+            </div>
             <AppTable>
               <thead>
                 <tr>

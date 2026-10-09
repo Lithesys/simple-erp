@@ -205,63 +205,16 @@ export function OrdersManagement({
           ? { key: "created_at", direction: "desc" as const }
           : nextSort;
       const lower = (urlPage - 1) * urlSize;
-      const itemJoin = urlFilters.productSkus.length
-        ? ",order_items!inner(sku)"
-        : "";
       const profitJoin = canViewProfit
         ? ",order_profit_snapshots" +
           (activeSort.key === "profit" ? "!inner" : "") +
           "(profit)"
         : "";
-      const orderColumn: Record<string, string> = {
-        order_no: "order_no",
-        created_at: "created_at",
-        customer: "customer_name",
-        status: "status",
-        price_list: "price_list_name",
-        discount: "discount",
-        total: "total",
-        profit: "order_profit_snapshots(profit)",
-      };
-      let request = supabase
-        .from("orders")
-        .select(
-          "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
-            profitJoin +
-            itemJoin,
-          { count: "exact" },
-        )
-        .order(orderColumn[activeSort.key] || "created_at", {
-          ascending: activeSort.direction === "asc",
-        })
-        .order("id", { ascending: true })
-        .range(lower, lower + urlSize - 1);
-      if (!canReadAll) request = request.eq("cashier_id", userId);
       const invoice = safeFilterText(urlFilters.invoice);
       const customer = safeFilterText(urlFilters.customer);
-      if (invoice) request = request.ilike("order_no", "%" + invoice + "%");
-      if (customer)
-        request = request.or(
-          "customer_name.ilike.%" +
-            customer +
-            "%,customer_phone.ilike.%" +
-            customer +
-            "%",
-        );
-      if (urlFilters.productSkus.length)
-        request = request.in("order_items.sku", urlFilters.productSkus);
-      if (urlFilters.statuses.length)
-        request = request.in("status", urlFilters.statuses);
-      if (urlFilters.from)
-        request = request.gte(
-          "created_at",
-          urlFilters.from + "T00:00:00+07:00",
-        );
-      if (urlFilters.to)
-        request = request.lte(
-          "created_at",
-          urlFilters.to + "T23:59:59.999+07:00",
-        );
+      const selectedColumns =
+        "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+        profitJoin;
       const key = [
         "orders",
         userId,
@@ -282,9 +235,40 @@ export function OrdersManagement({
           queryKey: key,
           staleTime: 30_000,
           queryFn: async () => {
-            const response = await request;
+            const pageResponse = await supabase.rpc("orders_page_filtered", {
+              p_invoice_query: invoice,
+              p_customer_query: customer,
+              p_product_skus: urlFilters.productSkus,
+              p_statuses: urlFilters.statuses,
+              p_from: urlFilters.from || null,
+              p_to: urlFilters.to || null,
+              p_sort: activeSort.key,
+              p_direction: activeSort.direction,
+              p_offset: lower,
+              p_limit: urlSize,
+            });
+            if (pageResponse.error) throw pageResponse.error;
+            const ids = (pageResponse.data?.ids || []) as string[];
+            const count = Number(pageResponse.data?.total || 0);
+            if (!ids.length) return { data: [], count };
+
+            const response = await supabase
+              .from("orders")
+              .select(selectedColumns)
+              .in("id", ids);
             if (response.error) throw response.error;
-            return { data: response.data || [], count: response.count || 0 };
+            const byId = new Map(
+              ((response.data || []) as Order[]).map((order) => [
+                order.id,
+                order,
+              ]),
+            );
+            return {
+              data: ids
+                .map((id) => byId.get(id))
+                .filter((order): order is Order => order !== undefined),
+              count,
+            };
           },
         });
         setRows(
@@ -448,16 +432,9 @@ export function OrdersManagement({
         queryKey: ["order-product-filter-options", userId, term],
         staleTime: 30_000,
         queryFn: async () => {
-          let request = supabase
-            .from("order_items")
-            .select("sku,product_name")
-            .order("sku")
-            .limit(500);
-          if (term)
-            request = request.or(
-              "sku.ilike.%" + term + "%,product_name.ilike.%" + term + "%",
-            );
-          const result = await request;
+            const result = await supabase.rpc("search_order_products", {
+              p_query: term,
+            });
           if (result.error) throw result.error;
           return result.data || [];
         },

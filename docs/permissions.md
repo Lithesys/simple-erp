@@ -21,8 +21,10 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 | Nhập hàng  | `purchases.update`   | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.    |
 | Nhập hàng  | `purchases.delete`   | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho.                                     |
 | Nhập hàng  | `purchases.approve`  | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`. |
-| Khách hàng | `customers.read`     | Tìm và xem khách hàng.                                                                |
-| Khách hàng | `customers.manage`   | Thêm, sửa và xóa khách hàng.                                                          |
+| Khách hàng | `customers.create`  | Thêm khách hàng.                                                                       |
+| Khách hàng | `customers.read`    | Tìm và xem khách hàng.                                                                 |
+| Khách hàng | `customers.update`  | Sửa khách hàng.                                                                        |
+| Khách hàng | `customers.delete`  | Xóa khách hàng.                                                                        |
 | Bảng giá   | `price_lists.manage` | Quản lý bảng giá.                                                                     |
 | Tài khoản  | `accounts.manage`    | Quản lý tài khoản và vai trò gắn với tài khoản.                                       |
 | Vai trò    | `roles.manage`       | Tạo, sửa và xóa vai trò.                                                              |
@@ -42,3 +44,4 @@ Cột **Tiền lời** trong danh sách đơn hàng và chỉ số **Tiền lờ
 - **Admin**: toàn quyền quản trị, bao gồm `products.cost.read` và toàn bộ quyền nhập hàng.
 - **Nhân viên**: quyền bán hàng cơ bản và xem hàng hóa; không mặc định có quyền xem giá vốn hoặc nhập hàng.
 - Vai trò tùy chỉnh chỉ có các quyền được chọn. Migration chuyển vai trò cũ có `purchases.manage` sang năm quyền nhập hàng độc lập; quyền này không tự động cấp `products.cost.read`.
+- Migration chuyển vai trò cũ có `customers.manage` sang `customers.create`, `customers.update` và `customers.delete`.

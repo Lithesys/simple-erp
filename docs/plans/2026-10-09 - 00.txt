@@ -1,0 +1,22 @@
+/pos
+- Khi In hoá đơn:
+	- Bỏ hàng tổng ngay dưới title của bảng vì đã có tổng tiền ở footer.
+	- In đậm: Tên khách hàng, tên hàng hoá, Số lượng và tổng tiền phải thanh toán. Vẽ thêm khung cho bảng
+- Khi search hàng hoặc khách:
+	- Cho phép semantic search VD: khi tìm "thi phu 633", tìm ở tất cả vị trí trong chuỗi search có các chữ đó không nhất thiết phải liên tục.
+	- Áp dụng semantic search cho tất cả các ô search trong app.
+- Styling:
+	- fit height của toàn bộ layout vào vh, tránh việc scroll trong trang này.
+	- Điều chỉnh lại size, spacing, padding,... của "card pos-line" để giảm chiều cao xuống khoảng 60px.
+	- Điều chỉnh lại item width trong "card pos-line" để không phải scroll ngang khi màn hình nhỏ.
+
+/roles
+- Tách nhỏ quyền với khách hàng thành từng quyền CRUD riêng, không gộp.
+
+/dashboard
+- Trong "card table-wrap dashboard-products", Thêm một inputfield (mặc định 8) bên cạnh "Sản lượng bán theo hàng hóa" để chọn số lượng hàng hoá hiển thị trong bảng.
+- Input số lượng cần được lưu giá trị trong localstorage.
+- Giảm chiều cao của từng row trong bảng xuống 36px.
+
+Common:
+- Giảm spacing giữa các item trong orders-filter-panel

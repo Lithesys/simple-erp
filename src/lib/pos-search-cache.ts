@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PriceList, Product } from "./types";
 import type { Customer } from "./customers";
-import { normalizeSearchText } from "./search";
+import { matchesSearchQuery, normalizeSearchText } from "./search";
 
 const DATABASE_NAME = "lan-duy-linh-pos-search-v1";
 const STORE_NAME = "records";
@@ -65,7 +65,7 @@ function cacheKey(userId: string) {
 }
 
 export function matchesCachedCustomerText(text: string, query: string) {
-  return text.includes(normalizeSearchText(query));
+  return matchesSearchQuery(text, query);
 }
 
 export async function readPosSearchCache(userId: string) {

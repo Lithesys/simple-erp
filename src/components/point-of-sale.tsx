@@ -15,7 +15,7 @@ import { NumberInputField } from "@/components/number-input-field";
 import { PosCartLine } from "@/components/pos-cart-line";
 import { formatDateTime } from "@/lib/date";
 import { AppSelect } from "@/components/app-select";
-import { normalizeSearchText } from "@/lib/search";
+import { matchesSearchQuery } from "@/lib/search";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
@@ -343,13 +343,11 @@ export function PointOfSale() {
     setSaleValue("listId", defaultListId);
   }, [orderTabsReady, listId, priceLists, setSaleValue]);
   const filtered = useMemo(() => {
-    const normalized = normalizeSearchText(query);
-    if (!normalized) return [];
+    if (!query.trim()) return [];
     return products
       .filter(
         (item) =>
-          normalizeSearchText(item.name).includes(normalized) ||
-          normalizeSearchText(item.sku).includes(normalized),
+          matchesSearchQuery(`${item.name} ${item.sku}`, query),
       )
       .slice(0, 8);
   }, [products, query]);
@@ -949,11 +947,16 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
         <div>{receipt.created_at}</div>
       </div>
       <div>Mã đơn: {receipt.order_no}</div>
-      <div>Khách hàng: {receipt.customer_name}</div>
+      <div>
+        Khách hàng: <b>{receipt.customer_name}</b>
+      </div>
       <div>Số điện thoại: {receipt.customer_phone || "—"}</div>
       <div>Địa chỉ: {receipt.customer_address || "—"}</div>
       <div>Bảng giá: {receipt.price_list_name}</div>
-      <AppTable style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
+      <AppTable
+        className="receipt-items-table"
+        style={{ minWidth: 0, width: "100%", fontSize: 10, marginTop: 9 }}
+      >
         <thead>
           <tr>
             <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
@@ -961,25 +964,15 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
             <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
             <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
           </tr>
-          <tr className="table-summary-row">
-            <th style={{ padding: "4px 1px" }}>Tổng</th>
-            <th style={{ padding: "4px 1px", textAlign: "right" }}>
-              {formatQuantity(
-                receipt.items.reduce((sum, line) => sum + line.quantity, 0),
-              )}
-            </th>
-            <th></th>
-            <th style={{ padding: "4px 1px", textAlign: "right" }}>
-              {formatVnd(receipt.subtotal)}
-            </th>
-          </tr>
         </thead>
         <tbody>
           {receipt.items.map((line) => (
             <tr key={line.product.id}>
-              <td style={{ padding: "5px 1px" }}>{line.product.name}</td>
+              <td style={{ padding: "5px 1px" }}>
+                <b>{line.product.name}</b>
+              </td>
               <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                {formatQuantity(line.quantity)}
+                <b>{formatQuantity(line.quantity)}</b>
               </td>
               <td style={{ padding: "5px 1px", textAlign: "right" }}>
                 {formatVnd(line.price)}

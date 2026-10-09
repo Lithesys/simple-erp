@@ -30,6 +30,7 @@ import {
 } from "@/lib/date";
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
+import { matchesSearchQuery } from "@/lib/search";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
   ConfirmDialog,
@@ -366,31 +367,25 @@ export function PurchaseManagement({
       orders.filter(
         (order) =>
           (!statusFilters.length || statusFilters.includes(order.status)) &&
-          (!debouncedQuery.trim() ||
-            order.purchase_no
-              .toLocaleLowerCase()
-              .includes(debouncedQuery.trim().toLocaleLowerCase())) &&
-          (!debouncedProductFilterQuery.trim() ||
-            (order.product_search || "")
-              .toLocaleLowerCase()
-              .includes(
-                debouncedProductFilterQuery.trim().toLocaleLowerCase(),
-              )),
+          matchesSearchQuery(order.purchase_no, debouncedQuery) &&
+          matchesSearchQuery(
+            order.product_search || "",
+            debouncedProductFilterQuery,
+          ),
       ),
     [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters],
   );
   const availableProducts = useMemo(() => {
-    const queryText = debouncedProductQuery.trim().toLocaleLowerCase();
     return products
       .filter(
         (product) =>
           !(editingOrderId ? editLines : lines).some(
             (line) => line.product_id === product.id,
           ) &&
-          (!queryText ||
-            `${product.name} ${product.sku}`
-              .toLocaleLowerCase()
-              .includes(queryText)),
+          matchesSearchQuery(
+            `${product.name} ${product.sku}`,
+            debouncedProductQuery,
+          ),
       )
       .slice(0, 8);
   }, [products, debouncedProductQuery, editingOrderId, editLines, lines]);
