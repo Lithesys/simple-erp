@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { SearchInputField } from "@/components/search-input-field";
 import type { Customer } from "@/lib/customers";
-import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
+import { searchCachedCustomers } from "@/lib/pos-search-cache";
 
 type Contact = Pick<Customer, "name" | "phone" | "address">;
 
@@ -39,48 +39,75 @@ export function CustomerPicker({
   const [activeIndex, setActiveIndex] = useState(0);
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState(false);
-  const debouncedName = useDebounce(value.name);
   useEffect(() => {
     if (!open || !suggestionsEnabled) return;
     let active = true;
-    const timer = window.setTimeout(async () => {
+    let fallbackTimer = 0;
+    void (async () => {
       setStatus("Đang tìm…");
-      let data: { rows?: Customer[] } | null = null;
-      let error: Error | null = null;
+      let cachedRows: Customer[] | null = null;
       try {
-        data = await fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["customer-suggestions", debouncedName, 8],
-          async () => {
-            const result = await supabase.rpc("search_customers", {
-              p_query: debouncedName,
-              p_offset: 0,
-              p_limit: 8,
-            });
-            if (result.error) throw result.error;
-            return result.data;
-          },
-        );
-      } catch (caught) {
-        error = caught instanceof Error ? caught : new Error("Request failed");
+        try {
+          cachedRows = await searchCachedCustomers(supabase, value.name);
+        } catch {
+          // If browser storage is unavailable, continue with the server query.
+        }
+        if (!active) return;
+        if (cachedRows !== null) {
+          setRows(cachedRows);
+          setActiveIndex(0);
+          setStatus(
+            cachedRows.length ? "" : "Không tìm thấy khách hàng phù hợp.",
+          );
+          return;
+        }
+        fallbackTimer = window.setTimeout(() => {
+          void (async () => {
+            let data: { rows?: Customer[] } | null = null;
+            let error: Error | null = null;
+            try {
+              data = await fetchCachedQuery(
+                queryClient,
+                supabase,
+                ["customer-suggestions", value.name, 8],
+                async () => {
+                  const result = await supabase.rpc("search_customers", {
+                    p_query: value.name,
+                    p_offset: 0,
+                    p_limit: 8,
+                  });
+                  if (result.error) throw result.error;
+                  return result.data;
+                },
+              );
+            } catch (caught) {
+              error =
+                caught instanceof Error ? caught : new Error("Request failed");
+            }
+            if (!active) return;
+            setRows(error ? [] : (data?.rows ?? []));
+            setActiveIndex(0);
+            setStatus(
+              error
+                ? "Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin."
+                : data?.rows?.length
+                  ? ""
+                  : "Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.",
+            );
+          })();
+        }, 200);
+      } catch {
+        if (active)
+          setStatus(
+            "Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin.",
+          );
       }
-      if (!active) return;
-      setRows(error ? [] : (data?.rows ?? []));
-      setActiveIndex(0);
-      setStatus(
-        error
-          ? "Không tải được gợi ý khách hàng. Bạn vẫn có thể nhập thông tin."
-          : data?.rows?.length
-            ? ""
-            : "Không tìm thấy. Bạn có thể nhập khách mới cho hóa đơn này.",
-      );
-    }, 200);
+    })();
     return () => {
       active = false;
-      window.clearTimeout(timer);
+      window.clearTimeout(fallbackTimer);
     };
-  }, [open, debouncedName, suggestionsEnabled, supabase, queryClient]);
+  }, [open, value.name, suggestionsEnabled, supabase, queryClient]);
   function choose(customer: Customer) {
     onChange({
       name: customer.name,
@@ -177,7 +204,8 @@ export function CustomerPicker({
             }}
           >
             {rows.map((customer, index) => (
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
                 type="button"
                 role="option"
                 aria-selected={activeIndex === index}

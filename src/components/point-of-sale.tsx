@@ -16,13 +16,18 @@ import { PosCartLine } from "@/components/pos-cart-line";
 import { formatDateTime } from "@/lib/date";
 import { AppSelect } from "@/components/app-select";
 import { normalizeSearchText } from "@/lib/search";
-import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { Controller, useForm } from "react-hook-form";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { usePosOrderTabs } from "@/components/pos-order-tabs-context";
+import {
+  clearPosSearchCache,
+  readPosSearchCache,
+  syncPosSearchData,
+} from "@/lib/pos-search-cache";
 
 type Receipt = {
   order_no: string;
@@ -60,7 +65,6 @@ export function PointOfSale() {
   const [products, setProducts] = useState<Product[]>([]);
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
   const [query, setQuery] = useState("");
-  const debouncedQuery = useDebounce(query);
   const saleForm = useForm<SaleFormValues>({
     defaultValues: {
       listId: activeOrder.listId,
@@ -95,6 +99,8 @@ export function PointOfSale() {
   const lastAnimatedOrderIdRef = useRef<string | null>(null);
   const posScreenRef = useRef<HTMLDivElement>(null);
   const activeOrderRef = useRef(activeOrder);
+  const lastPosSyncRef = useRef(0);
+  const posSyncInFlightRef = useRef(false);
 
   useEffect(() => {
     activeOrderRef.current = activeOrder;
@@ -169,65 +175,166 @@ export function PointOfSale() {
     );
   }, [orderTabsReady, activeOrderId, transitionDirection]);
 
-  const load = useCallback(async () => {
-    try {
-      const loadAllProducts = async () => {
-        const all: Product[] = [];
-        for (let offset = 0; ; offset += 500) {
-          const { data, error } = await supabase
-            .from("products")
-            .select(
-              "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)",
-            )
-            .eq("is_active", true)
-            .order("name")
-            .range(offset, offset + 499);
-          if (error) throw error;
-          const batch = (data ?? []) as unknown as Product[];
-          all.push(...batch);
-          if (batch.length < 500) return all;
+  const load = useCallback(
+    async (refreshCustomers = true) => {
+      if (posSyncInFlightRef.current) return null;
+      posSyncInFlightRef.current = true;
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const userId = session?.user.id;
+        if (!userId) return null;
+        try {
+          const cached = await readPosSearchCache(userId);
+          if (cached) {
+            setProducts(cached.products);
+            setPriceLists(cached.priceLists);
+          }
+        } catch {
+          // IndexedDB is an optional offline/instant-search layer.
         }
-      };
-      const [nextProducts, nextLists] = await Promise.all([
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["pos-products"],
-          loadAllProducts,
-        ),
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["active-price-lists"],
-          async () => {
-            const result = await supabase
-              .from("price_lists")
-              .select("id,name,is_default,is_active")
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
+          queryClient.invalidateQueries({ queryKey: ["active-price-lists"] }),
+        ]);
+        const loadAllProducts = async () => {
+          const all: Product[] = [];
+          for (let offset = 0; ; offset += 500) {
+            const { data, error } = await supabase
+              .from("products")
+              .select(
+                "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)",
+              )
               .eq("is_active", true)
-              .order("name");
-            if (result.error) throw result.error;
-            return result.data;
-          },
-        ),
-      ]);
-      const nextListsTyped = (nextLists ?? []) as PriceList[];
-      setProducts(nextProducts);
-      setPriceLists(nextListsTyped);
-      return nextProducts;
-    } catch {
-      setNotice(
-        "Không tải được hàng hóa hoặc bảng giá. Kiểm tra kết nối Supabase và quyền tài khoản.",
-      );
-      return null;
-    }
-  }, [queryClient, supabase]);
+              .order("name")
+              .range(offset, offset + 499);
+            if (error) throw error;
+            const batch = (data ?? []) as unknown as Product[];
+            all.push(...batch);
+            if (batch.length < 500) return all;
+          }
+        };
+        const [nextProducts, nextLists] = await Promise.all([
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["pos-products"],
+            loadAllProducts,
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["active-price-lists"],
+            async () => {
+              const result = await supabase
+                .from("price_lists")
+                .select("id,name,is_default,is_active")
+                .eq("is_active", true)
+                .order("name");
+              if (result.error) throw result.error;
+              return result.data;
+            },
+          ),
+        ]);
+        const nextListsTyped = (nextLists ?? []) as PriceList[];
+        setProducts(nextProducts);
+        setPriceLists(nextListsTyped);
+        let customersSynced = true;
+        try {
+          await syncPosSearchData(
+            supabase,
+            userId,
+            nextProducts,
+            nextListsTyped,
+            refreshCustomers,
+          );
+        } catch {
+          customersSynced = false;
+          setNotice("Hàng hóa đã cập nhật; danh bạ khách chưa đồng bộ được.");
+        }
+        lastPosSyncRef.current = Date.now();
+        if (customersSynced) setNotice("");
+        return nextProducts;
+      } catch {
+        lastPosSyncRef.current = Date.now();
+        setNotice(
+          "Không thể đồng bộ dữ liệu POS. Dữ liệu đã lưu tiếp tục khả dụng.",
+        );
+        return null;
+      } finally {
+        posSyncInFlightRef.current = false;
+      }
+    },
+    [queryClient, supabase],
+  );
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let currentUserId: string | null = null;
+    void supabase.auth
+      .getSession()
+      .then((result: { data: { session: Session | null } }) => {
+        currentUserId = result.data.session?.user.id ?? null;
+      });
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event: AuthChangeEvent) => {
+        if (event !== "SIGNED_OUT" || !currentUserId) return;
+        void clearPosSearchCache(currentUserId).catch(() => undefined);
+        currentUserId = null;
+      },
+    );
+    let refreshTimer = 0;
+    const refresh = () => {
+      if (document.visibilityState === "hidden" || !navigator.onLine) return;
+      if (Date.now() - lastPosSyncRef.current < 60_000) return;
       void load();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
+    };
+    const scheduleRefresh = (refreshCustomers = true) => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => {
+        lastPosSyncRef.current = 0;
+        if (document.visibilityState !== "hidden" && navigator.onLine)
+          void load(refreshCustomers);
+      }, 800);
+    };
+    void load();
+    const interval = window.setInterval(refresh, 120_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const channel = supabase
+      .channel("pos-search-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        () => scheduleRefresh(false),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "product_prices" },
+        () => scheduleRefresh(false),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "price_lists" },
+        () => scheduleRefresh(false),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "customers" },
+        scheduleRefresh,
+      )
+      .subscribe();
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(refreshTimer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      void supabase.removeChannel(channel);
+      authListener.subscription.unsubscribe();
+    };
+  }, [load, supabase]);
 
   useEffect(() => {
     if (!orderTabsReady || listId || !priceLists.length) return;
@@ -236,7 +343,7 @@ export function PointOfSale() {
     setSaleValue("listId", defaultListId);
   }, [orderTabsReady, listId, priceLists, setSaleValue]);
   const filtered = useMemo(() => {
-    const normalized = normalizeSearchText(debouncedQuery);
+    const normalized = normalizeSearchText(query);
     if (!normalized) return [];
     return products
       .filter(
@@ -245,7 +352,7 @@ export function PointOfSale() {
           normalizeSearchText(item.sku).includes(normalized),
       )
       .slice(0, 8);
-  }, [products, debouncedQuery]);
+  }, [products, query]);
   const rawSubtotal = cart.reduce(
     (sum, item) => sum + Math.round(item.price * item.quantity),
     0,
@@ -504,12 +611,7 @@ export function PointOfSale() {
   useEffect(() => {
     function onShortcut(event: KeyboardEvent) {
       if (event.key === "F1") {
-        if (
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey ||
-          event.shiftKey
-        )
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
           return;
         event.preventDefault();
         if (event.repeat || !orderTabsReady) return;
@@ -573,11 +675,7 @@ export function PointOfSale() {
                   (index) => (index - 1 + filtered.length) % filtered.length,
                 );
               }
-              if (
-                e.key === "Enter" &&
-                debouncedQuery === query &&
-                filtered[activeProductIndex]
-              ) {
+              if (e.key === "Enter" && filtered[activeProductIndex]) {
                 e.preventDefault();
                 addProduct(filtered[activeProductIndex]);
               }
@@ -773,7 +871,8 @@ export function PointOfSale() {
             </div>
           )}
           <div className="pos-actions">
-            <AppButton variant="primary"
+            <AppButton
+              variant="primary"
               type="submit"
               className="btn-pay"
               aria-keyshortcuts="F9"
@@ -804,13 +903,15 @@ export function PointOfSale() {
               Tổng tiền {formatVnd(receipt.total)}
             </p>
             <div className="form-actions" style={{ justifyContent: "center" }}>
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
 
                 onClick={() => setReceipt(null)}
               >
                 Đóng
               </AppButton>
-              <AppButton variant="primary"
+              <AppButton
+                variant="primary"
                 className="btn-print"
                 aria-label="In hóa đơn"
                 onClick={() => window.print()}
