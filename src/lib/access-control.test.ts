@@ -44,6 +44,7 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
 
 const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   "pos.sell": { allOf: ["sales.create"] },
+  "pos.editPrice": { allOf: ["sales.price.override"] },
   "products.create": { allOf: ["products.create"] },
   "products.update": { allOf: ["products.update"] },
   "products.updateCost": { allOf: ["products.update", "products.cost.read"] },
@@ -251,5 +252,13 @@ describe("page action permission rules", () => {
         );
       }
     }
+  });
+
+  it("allows POS unit-price edits only with the dedicated permission", () => {
+    expect(canPerformAction("pos.editPrice", [])).toBe(false);
+    expect(canPerformAction("pos.editPrice", ["sales.create"])).toBe(false);
+    expect(canPerformAction("pos.editPrice", ["sales.price.override"])).toBe(
+      true,
+    );
   });
 });

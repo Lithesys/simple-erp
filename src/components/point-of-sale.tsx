@@ -50,7 +50,7 @@ type SaleFormValues = {
   cart: CartLine[];
 };
 
-export function PointOfSale() {
+export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   const {
     activeOrder,
     activeOrderId,
@@ -415,6 +415,17 @@ export function PointOfSale() {
     );
     setRetryKey(null);
   }
+  function setPrice(id: string, price: number) {
+    const next = Number.isFinite(price)
+      ? Math.round(Math.max(0, price) * 100) / 100
+      : 0;
+    updateCart((current) =>
+      current.map((line) =>
+        line.product.id === id ? { ...line, price: next } : line,
+      ),
+    );
+    setRetryKey(null);
+  }
   function removeProduct(id: string) {
     updateCart((current) => current.filter((line) => line.product.id !== id));
     setRetryKey(null);
@@ -466,10 +477,12 @@ export function PointOfSale() {
         (line) =>
           !Number.isFinite(line.quantity) ||
           line.quantity < 0 ||
-          line.quantity > 100000000,
+          line.quantity > 100000000 ||
+          !Number.isFinite(line.price) ||
+          line.price < 0,
       )
     ) {
-      setNotice("Số lượng không hợp lệ.");
+      setNotice("Số lượng hoặc đơn giá không hợp lệ.");
       return;
     }
     const checkoutCart = values.cart.filter((line) => line.quantity > 0);
@@ -524,7 +537,11 @@ export function PointOfSale() {
         p_lines: checkoutCart.map((line) => ({
           product_id: line.product.id,
           quantity: line.quantity,
-          expected_price: line.price,
+          expected_price:
+            line.product.product_prices?.find(
+              (item) => item.price_list_id === values.listId,
+            )?.price ?? line.price,
+          unit_price: line.price,
         })),
       });
       data = response.data;
@@ -789,6 +806,8 @@ export function PointOfSale() {
                   index={index}
                   onMove={moveCartItem}
                   onQuantity={setQuantity}
+                  canEditPrice={canEditPrice}
+                  onPrice={setPrice}
                   onRemove={removeProduct}
                 />
               ))

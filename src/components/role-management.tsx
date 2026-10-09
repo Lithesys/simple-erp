@@ -53,6 +53,10 @@ const permissionCategories = [
     category: "Bán hàng",
     permissions: [
       { permission: "sales.create", label: "Tạo và thanh toán đơn hàng" },
+      {
+        permission: "sales.price.override",
+        label: "Chỉnh sửa đơn giá tại POS",
+      },
     ],
   },
   {

@@ -6,6 +6,7 @@ export const PERMISSION_CATALOG = [
   "customers.update",
   "customers.delete",
   "sales.create",
+  "sales.price.override",
   "orders.read_own",
   "orders.read_all",
   "orders.edit",
@@ -83,6 +84,7 @@ export const PAGE_PATHS: Record<PageAccessKey, string> = {
 
 export const ACTION_ACCESS_RULES = {
   "pos.sell": { allOf: ["sales.create"] },
+  "pos.editPrice": { allOf: ["sales.price.override"] },
   "products.create": { allOf: ["products.create"] },
   "products.update": { allOf: ["products.update"] },
   "products.updateCost": { allOf: ["products.update", "products.cost.read"] },

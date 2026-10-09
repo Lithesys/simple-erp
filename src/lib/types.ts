@@ -4,6 +4,7 @@ export type Permission =
   | "customers.update"
   | "customers.delete"
   | "sales.create"
+  | "sales.price.override"
   | "orders.read_own"
   | "orders.read_all"
   | "orders.edit"

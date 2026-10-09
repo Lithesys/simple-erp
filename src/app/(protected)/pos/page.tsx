@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { PointOfSale } from "@/components/point-of-sale";
 import { getUserPermissions } from "@/lib/auth";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { canAccessPage } from "@/lib/access-control";
+import { canAccessPage, canPerformAction } from "@/lib/access-control";
 
 export default function PosPage() {
   const [access, setAccess] =
@@ -15,5 +15,9 @@ export default function PosPage() {
   if (!access) return <LoadingSkeleton rows={5} />;
   if (!canAccessPage("pos", access.permissions))
     return <div className="alert">Tài khoản không có quyền tạo đơn hàng.</div>;
-  return <PointOfSale />;
+  return (
+    <PointOfSale
+      canEditPrice={canPerformAction("pos.editPrice", access.permissions)}
+    />
+  );
 }

@@ -15,6 +15,8 @@ export function PosCartLine({
   index,
   onMove,
   onQuantity,
+  canEditPrice,
+  onPrice,
   onRemove,
 }: {
   line: CartLine;
@@ -25,6 +27,8 @@ export function PosCartLine({
     edge: "before" | "after",
   ) => void;
   onQuantity: (id: string, quantity: number) => void;
+  canEditPrice: boolean;
+  onPrice: (id: string, price: number) => void;
   onRemove: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -82,7 +86,11 @@ export function PosCartLine({
       {edge === "before" && preview}
       <div
         ref={setNode}
-        className={"card pos-line" + (isDragging ? " pos-line-dragging" : "")}
+        className={
+          "card pos-line" +
+          (isDragging ? " pos-line-dragging" : "") +
+          (canEditPrice ? " pos-line-price-editable" : "")
+        }
         data-dnd-index={index}
       >
         <span className="muted">{index + 1}</span>
@@ -102,10 +110,12 @@ export function PosCartLine({
             {line.product.unit}
           </div>
         </div>
-        <span className="line-price" style={{ textAlign: "right" }}>
-          {formatVnd(line.price)}
-        </span>
-        <div className="qty-control">
+        {!canEditPrice && (
+          <span className="line-price" style={{ textAlign: "right" }}>
+            {formatVnd(line.price)}
+          </span>
+        )}
+        <div className="qty-control pos-quantity">
           <AppButton variant="secondary"
 
             tabIndex={-1}
@@ -144,7 +154,7 @@ export function PosCartLine({
             <Plus size={16} />
           </AppButton>
         </div>
-        <b className="line-subtotal" style={{ textAlign: "right" }}>
+        <b className="line-subtotal pos-subtotal" style={{ textAlign: "right" }}>
           {formatVnd(line.price * line.quantity)}
         </b>
         <AppButton variant="danger"
@@ -155,6 +165,18 @@ export function PosCartLine({
         >
           <Trash2 size={18} />
         </AppButton>
+        {canEditPrice && (
+          <span className="line-price pos-unit-price">
+            <NumberInputField
+              className="field pos-unit-price-input"
+              ariaLabel={"Đơn giá " + line.product.name}
+              min={0}
+              step={1000}
+              value={line.price}
+              onChange={(value) => onPrice(line.product.id, Number(value))}
+            />
+          </span>
+        )}
       </div>
       {edge === "after" && preview}
     </>
