@@ -91,6 +91,7 @@ export function PointOfSale() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [draftPrint, setDraftPrint] = useState(false);
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const productSearchRef = useRef<HTMLInputElement>(null);
   const customerInputRef = useRef<HTMLInputElement>(null);
@@ -601,6 +602,39 @@ export function PointOfSale() {
     await load();
   }
 
+  function printDraft() {
+    const values = getSaleValue();
+    const draftCart = values.cart.filter((line) => line.quantity > 0);
+    if (!draftCart.length) {
+      setNotice("Vui lòng nhập số lượng lớn hơn 0 cho ít nhất một sản phẩm.");
+      return;
+    }
+
+    const subtotal = draftCart.reduce(
+      (sum, line) => sum + Math.round(line.price * line.quantity),
+      0,
+    );
+    const discount = Math.max(
+      0,
+      Math.min(subtotal, Math.round(Number(values.discount) || 0)),
+    );
+    setReceipt({
+      order_no: "NHÁP",
+      customer_name: values.customer.trim() || "Khách lẻ",
+      customer_phone: values.customerPhone.trim(),
+      customer_address: values.customerAddress.trim(),
+      price_list_name:
+        priceLists.find((item) => item.id === values.listId)?.name || "",
+      subtotal,
+      discount,
+      total: calculateTotals(draftCart, discount).total,
+      created_at: formatDateTime(new Date()),
+      items: draftCart,
+    });
+    setDraftPrint(true);
+    window.setTimeout(() => window.print(), 300);
+  }
+
   const submitPayment = handleSaleSubmit(pay);
   const payRef = useRef(submitPayment);
   useEffect(() => {
@@ -870,6 +904,15 @@ export function PointOfSale() {
           )}
           <div className="pos-actions">
             <AppButton
+              variant="secondary"
+              type="button"
+              className="btn-draft-print"
+              onClick={printDraft}
+              disabled={!cart.length || busy || !listId}
+            >
+              IN NHÁP
+            </AppButton>
+            <AppButton
               variant="primary"
               type="submit"
               className="btn-pay"
@@ -883,12 +926,13 @@ export function PointOfSale() {
         </form>
       </div>
 
-      <ReceiptPrint receipt={receipt || draft} />
+      <ReceiptPrint receipt={receipt || draft} isDraft={draftPrint} />
       {receipt && (
-        <div className="modal-backdrop no-print">
+        <div className="modal-backdrop no-print" onClick={() => setReceipt(null)}>
           <div
             className="modal card"
             style={{ width: 390, textAlign: "center" }}
+            onClick={(event) => event.stopPropagation()}
           >
             <div
               className="badge badge-green"
@@ -924,7 +968,13 @@ export function PointOfSale() {
   );
 }
 
-function ReceiptPrint({ receipt }: { receipt: Receipt }) {
+function ReceiptPrint({
+  receipt,
+  isDraft = false,
+}: {
+  receipt: Receipt;
+  isDraft?: boolean;
+}) {
   return (
     <article
       className="print-only"
@@ -943,7 +993,7 @@ function ReceiptPrint({ receipt }: { receipt: Receipt }) {
         }}
       >
         <b style={{ fontSize: 15 }}>LAN DUY LINH</b>
-        <div>HÓA ĐƠN BÁN HÀNG</div>
+        <div>{isDraft ? "PHIẾU IN NHÁP" : "HÓA ĐƠN BÁN HÀNG"}</div>
         <div>{receipt.created_at}</div>
       </div>
       <div>Mã đơn: {receipt.order_no}</div>

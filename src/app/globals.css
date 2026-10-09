@@ -983,8 +983,19 @@ textarea.field {
 .pos-actions {
   margin-top: 18px;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: 7px;
+}
+.btn-draft-print {
+  min-height: 50px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted, #f1f2f4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-md);
+  font-weight: var(--weight-medium);
+}
+.btn-draft-print:hover:not(:disabled) {
+  background: var(--surface-hover, #e8eaed);
 }
 .btn-pay {
   background: var(--primary);
