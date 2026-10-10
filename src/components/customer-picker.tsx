@@ -3,7 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { SearchInputField } from "@/components/search-input-field";
 import type { Customer } from "@/lib/customers";
@@ -11,7 +11,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { searchCachedCustomers } from "@/lib/pos-search-cache";
 
-type Contact = Pick<Customer, "name" | "phone" | "address">;
+export type CustomerContact = Pick<Customer, "name" | "phone" | "address"> & {
+  id?: string;
+};
 
 export function CustomerPicker({
   value,
@@ -21,19 +23,22 @@ export function CustomerPicker({
   compact = false,
   searchOnly = false,
   searchLabel = "Tên khách hàng",
+  placeholder = "Tìm tên / số điện thoại hoặc nhập khách lẻ · F4",
   suggestionsEnabled = true,
 }: {
-  value: Contact;
-  onChange: (value: Contact) => void;
+  value: CustomerContact;
+  onChange: (value: CustomerContact) => void;
   disabled: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   compact?: boolean;
   searchOnly?: boolean;
   searchLabel?: string;
+  placeholder?: string;
   suggestionsEnabled?: boolean;
 }) {
   const supabase = createClient();
   const queryClient = useQueryClient();
+  const listboxId = `customer-suggestions-${useId()}`;
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Customer[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -110,6 +115,7 @@ export function CustomerPicker({
   }, [open, value.name, suggestionsEnabled, supabase, queryClient]);
   function choose(customer: Customer) {
     onChange({
+      id: customer.id,
       name: customer.name,
       phone: customer.phone,
       address: customer.address,
@@ -144,22 +150,21 @@ export function CustomerPicker({
             aria-keyshortcuts="F4"
             aria-autocomplete="list"
             aria-expanded={open && suggestionsEnabled}
-            aria-controls={
-              suggestionsEnabled ? "customer-suggestions" : undefined
-            }
+            aria-controls={suggestionsEnabled ? listboxId : undefined}
             aria-activedescendant={
               open && suggestionsEnabled && rows[activeIndex]
-                ? `customer-option-${activeIndex}`
+              ? `${listboxId}-option-${activeIndex}`
                 : undefined
             }
             autoComplete="off"
             disabled={disabled}
             maxLength={300}
-            placeholder="Tìm tên / số điện thoại hoặc nhập khách lẻ · F4"
+            placeholder={placeholder}
             value={value.name}
             onFocus={() => setOpen(true)}
             onChange={(name) => {
               onChange({
+                id: "",
                 name,
                 phone: selected ? "" : value.phone,
                 address: selected ? "" : value.address,
@@ -189,7 +194,7 @@ export function CustomerPicker({
         {open && suggestionsEnabled && (
           <div
             className="card"
-            id="customer-suggestions"
+            id={listboxId}
             role="listbox"
             aria-label="Gợi ý khách hàng"
             style={{
@@ -209,7 +214,7 @@ export function CustomerPicker({
                 type="button"
                 role="option"
                 aria-selected={activeIndex === index}
-                id={`customer-option-${index}`}
+                id={`${listboxId}-option-${index}`}
                 key={customer.id}
 
                 style={{

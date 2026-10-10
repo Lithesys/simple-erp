@@ -1545,13 +1545,19 @@ body {
 }
 .primary-nav {
   min-height: var(--primary-nav-height);
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  overflow-x: auto;
+  overflow: visible;
   padding: 0 var(--page-inset);
   background: var(--admin-nav);
   white-space: nowrap;
+}
+.primary-nav-group {
+  position: relative;
+  flex: none;
 }
 .primary-nav-link {
   min-height: 35px;
@@ -1565,6 +1571,10 @@ body {
   font-size: var(--font-size-base);
   font-weight: var(--weight-medium);
   text-decoration: none;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
 }
 .primary-nav-link:hover {
   background: rgb(255 255 255 / 14%);
@@ -1576,7 +1586,139 @@ body {
   font-size: 12px;
 }
 .primary-nav-link svg {
-  display: none;
+  display: block;
+  opacity: 0.7;
+}
+.primary-nav-menu {
+  position: absolute;
+  z-index: 100;
+  top: 100%;
+  left: 0;
+  min-width: 220px;
+  max-width: min(620px, calc(100vw - 20px));
+  padding: 15px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  white-space: normal;
+}
+.primary-nav-menu-section h2 {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-bold);
+}
+.primary-nav-menu-links {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(180px, 1fr);
+  grid-template-rows: repeat(3, min-content);
+  gap: 3px 8px;
+}
+.primary-nav-menu-links a {
+  display: block;
+  overflow: hidden;
+  padding: 9px 8px;
+  border-radius: var(--radius-button);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.primary-nav-menu-links a:hover,
+.primary-nav-menu-links a[aria-current="page"] {
+  background: var(--surface-subtle);
+  color: var(--primary);
+}
+.debt-filter-panel {
+  display: grid;
+  gap: 12px;
+  overflow: visible;
+}
+.debt-filter-panel .form-label {
+  min-width: 0;
+}
+.debt-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.debt-mode-switch .app-button {
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: var(--font-size-sm);
+}
+.debt-required-note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+.debt-results {
+  min-width: 0;
+}
+.debt-quick-add-row td {
+  min-width: 118px;
+  padding: 6px;
+  background: var(--surface-subtle);
+  vertical-align: middle;
+}
+.debt-quick-add-row .app-select {
+  min-width: 170px;
+}
+.debt-quick-input {
+  min-width: 105px;
+  margin: 0;
+}
+.debt-quick-add-button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+.inline-edit-field.field {
+  width: 130px;
+  min-width: 100px;
+  height: 30px;
+  padding: 3px 5px;
+  border-color: transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.inline-edit-field.field:focus,
+.inline-edit-field.field.is-editing {
+  border-color: var(--primary);
+  background: var(--surface);
+  cursor: text;
+}
+.debt-status.app-button {
+  min-height: 26px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-round);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.debt-status--unpaid {
+  background: var(--danger-subtle);
+  color: var(--danger);
+}
+.debt-status--paid {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+.debt-status--unpaid:hover:not(:disabled) {
+  background: var(--danger-border);
+}
+.debt-status--paid:hover:not(:disabled) {
+  background: var(--success-subtle);
+}
+.debt-edit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
 }
 .permission-categories {
   display: grid;

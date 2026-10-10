@@ -1,0 +1,23 @@
+# Database migrations
+
+Database changes live in timestamped files under `supabase/migrations/`. Each migration that changes remote schema must have a reviewed rollback script under `supabase/rollbacks/` before it is applied.
+
+## Apply a migration
+
+1. Inspect the migration and identify every table, policy, grant, function, trigger, role permission, and data change it affects.
+2. Write the matching rollback script first. Restore replaced policies and grants to their exact previous definitions. For data changes, state what can be recovered and require an export or backup before destructive rollback.
+3. Confirm the linked Supabase account and project ID, then inspect remote migration history and verify the target migration is not already applied. Do not apply unrelated pending migrations as a side effect.
+4. Apply the single reviewed migration through the connected Supabase migration tool (or a migration-aware CLI workflow) so migration history stays in sync.
+5. Verify the live catalog: expected columns and constraints, RLS enabled, policies and grants, functions and execute privileges, and any intended role permissions. Then verify the app contract separately; a source migration alone does not prove the remote schema changed.
+6. Record the project, migration name, apply result, and catalog checks in the delivery notes. Never include credentials.
+
+## Roll back a migration
+
+1. Read the matching file in `supabase/rollbacks/` and identify data loss. Export affected rows or take a recoverable backup first when data must be preserved.
+2. Do not edit or delete the already-applied migration. Create a new timestamped compensating migration with `supabase migration new rollback_<feature>` and copy in the reviewed rollback SQL.
+3. Confirm that only this compensating migration is pending, apply it through the migration-aware workflow, and verify the schema and migration history afterward. A rollback script applied outside migration history can leave future deploys inconsistent.
+4. Revert application code separately and verify the rolled-back app no longer expects the removed schema.
+
+## Debt feature rollback
+
+The prepared script is [20261010020929_plan_10_09_01_debts.sql](../supabase/rollbacks/20261010020929_plan_10_09_01_debts.sql). It removes the debt RPC/table, strips only the `debts.*` permissions, and restores the pre-feature `customers_read` policy. Dropping the table deletes all debt rows, so export them first if rollback occurs after users have created records.

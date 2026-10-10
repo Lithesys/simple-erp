@@ -350,6 +350,7 @@ export function AppTableBody<T>({
   columns,
   rowKey,
   empty,
+  leadingRows,
   rowClassName,
   renderCell,
   renderRow,
@@ -358,6 +359,7 @@ export function AppTableBody<T>({
   columns: AppTableColumn<T>[];
   rowKey: (row: T) => string;
   empty?: ReactNode;
+  leadingRows?: ReactNode;
   rowClassName?: (row: T, index: number) => string | undefined;
   renderCell?: (column: AppTableColumn<T>, row: T) => ReactNode;
   renderRow?: (
@@ -368,6 +370,7 @@ export function AppTableBody<T>({
 }) {
   return (
     <tbody>
+      {leadingRows}
       {rows.map((row, index) =>
         renderRow ? (
           <FragmentRow key={rowKey(row)}>

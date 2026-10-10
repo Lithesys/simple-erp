@@ -139,6 +139,8 @@ export function DataTable<T>({
   toolbarSummary,
   tools,
   summary,
+  showSummaryRow = true,
+  leadingRows,
   serverSort,
   totalRows,
 }: {
@@ -152,6 +154,8 @@ export function DataTable<T>({
   toolbarSummary: React.ReactNode;
   tools?: React.ReactNode;
   summary?: React.ReactNode;
+  showSummaryRow?: boolean;
+  leadingRows?: (columns: DataColumn<T>[]) => React.ReactNode;
   serverSort: DataTableServerSort;
   totalRows: number;
 }) {
@@ -296,12 +300,14 @@ export function DataTable<T>({
         onSortChange={serverSort.onChange}
         onColumnMove={onMoveColumn}
         totalRows={totalRows}
+        showTotalsRow={showSummaryRow}
       />
       <AppTable.Body
         rows={rows}
         columns={displayColumns}
         rowKey={rowKey}
         empty={empty}
+        leadingRows={leadingRows?.(displayColumns)}
         renderCell={(column, row) =>
           column.key === "actions" ? (
             <ActionCell>{column.render?.(row)}</ActionCell>

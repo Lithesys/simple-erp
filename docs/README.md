@@ -6,6 +6,7 @@
 - [Client data cache](./data-caching.md): phạm vi cache query, quy tắc query key và invalidation sau mutation.
 - [Kiểm thử bằng Chrome](./testing.md): tài khoản local cho cả admin và nhân viên, luồng kiểm tra chỉ đọc, cùng cổng xác nhận trước khi push `main`.
 - [Functions](./functions/README.md): mô tả các nhóm function nghiệp vụ và RPC.
+- [Database migrations](./database-migrations.md): quy trình apply schema từ xa, chuẩn bị rollback và xác minh migration history.
 - [UI components](./components/README.md): field, filter, bảng, button, dialog, menu và màn hình dùng chung.
 - [Execution plan 2026-10-07 - 05](./plans/2026-10-07%20-%2005.txt): backlog gần nhất cho POS, nhập hàng và đơn hàng.
 - [Execution plan 2026-10-08 - 02](./plans/2026-10-08%20-%2002.txt): bộ lọc ngày, Dashboard, bảng dữ liệu và các chỉnh sửa quản lý.

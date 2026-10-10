@@ -26,6 +26,15 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
       "sales.create",
     ],
   },
+  debt: {
+    anyOf: [
+      "debts.read",
+      "debts.create",
+      "debts.update",
+      "debts.delete",
+      "debts.report",
+    ],
+  },
   orders: { anyOf: ["orders.read_own", "orders.read_all"] },
   purchase: {
     anyOf: [
@@ -53,6 +62,10 @@ const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   "customers.create": { allOf: ["customers.create"] },
   "customers.update": { allOf: ["customers.update"] },
   "customers.delete": { allOf: ["customers.delete"] },
+  "debts.create": { allOf: ["debts.create"] },
+  "debts.update": { allOf: ["debts.update"] },
+  "debts.delete": { allOf: ["debts.delete"] },
+  "debts.report": { allOf: ["debts.report"] },
   "orders.readAll": { allOf: ["orders.read_all"] },
   "orders.edit": { allOf: ["orders.edit"] },
   "orders.delete": { allOf: ["orders.delete"] },
@@ -143,6 +156,7 @@ describe("protected page permission rules", () => {
     expect(getLandingPath(["products.read"])).toBe("/management/products");
     expect(getLandingPath(["purchases.create"])).toBe("/management/purchase");
     expect(getLandingPath(["customers.read"])).toBe("/management/customers");
+    expect(getLandingPath(["debts.read"])).toBe("/debt");
     expect(getLandingPath(["price_lists.manage"])).toBe(
       "/management/price-lists",
     );

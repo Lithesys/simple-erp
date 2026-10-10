@@ -23,7 +23,8 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 ### Admin
 
-- Mở `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/management/orders`, `/management/price-lists`, `/management/accounts` và `/management/roles`.
+- Mở `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt`, `/management/orders`, `/management/price-lists`, `/management/accounts` và `/management/roles`.
+- Ở thanh điều hướng, hover hoặc dùng bàn phím mở menu Khách hàng; xác nhận mục Quản lý nợ dẫn đến `/debt`. Trong Công nợ, kiểm tra bộ lọc Danh sách nợ/Báo cáo nợ, ngày mặc định của báo cáo là tháng hiện tại và báo cáo yêu cầu chọn khách hàng cùng item nợ. Không thêm, sửa, đổi trạng thái hoặc xóa dữ liệu trong kiểm tra chỉ đọc.
 - Trên Dashboard, đổi khoảng ngày và xác nhận doanh thu, số đơn, biểu đồ và sản lượng cùng cập nhật. Chỉ xác nhận chỉ số Tiền lời xuất hiện với tài khoản có `products.cost.read`; tài khoản thiếu quyền không được thấy giá trị này.
 - Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
 - Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Xác nhận nút Áp dụng trong bộ chọn ngày tự tải lại Đơn hàng mà không cần bấm Tìm kiếm lần nữa. Không gửi thao tác cập nhật dữ liệu.
@@ -32,7 +33,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 ### Nhân viên
 
 - Xác nhận vai trò trong dữ liệu quyền là nhân viên và thanh điều hướng chỉ hiện trang được cấp quyền.
-- Kiểm tra `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers` và `/management/orders` theo quyền của tài khoản.
+- Kiểm tra `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt` và `/management/orders` theo quyền của tài khoản.
 - Xác nhận Tài khoản và Vai trò không hiện trong thanh điều hướng. Mở trực tiếp `/management/accounts` và `/management/roles`; trang không được hiển thị bảng dữ liệu trái quyền.
 
 ### Chống vòng lặp và lỗi tải

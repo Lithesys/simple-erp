@@ -69,6 +69,16 @@ const permissionCategories = [
     ],
   },
   {
+    category: "Công nợ",
+    permissions: [
+      { permission: "debts.read", label: "Xem danh sách nợ" },
+      { permission: "debts.create", label: "Thêm khoản nợ" },
+      { permission: "debts.update", label: "Sửa khoản nợ và trạng thái trả" },
+      { permission: "debts.delete", label: "Xóa khoản nợ" },
+      { permission: "debts.report", label: "Xem báo cáo nợ" },
+    ],
+  },
+  {
     category: "Nhập hàng",
     permissions: [
       {
