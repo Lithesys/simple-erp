@@ -856,12 +856,12 @@ export function DebtManagement({
                   title="Quản lý loại nợ"
                   style={{
                     color: "var(--primary)",
-                    minHeight: 16,
-                    padding: "3px",
+                    minHeight: 20,
+                    padding: "4px",
                   }}
                   onClick={() => setTypeManagerOpen(true)}
                 >
-                  <Pencil size={8} />
+                  <Pencil size={10} style={{ width: 10, height: 10 }} />
                 </AppButton>
               )}
             </div>
