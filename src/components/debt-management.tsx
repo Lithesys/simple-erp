@@ -856,7 +856,7 @@ export function DebtManagement({
                   title="Quản lý loại nợ"
                   style={{
                     color: "var(--primary)",
-                    minHeight: 20,
+                    minHeight: 16,
                     padding: "3px",
                   }}
                   onClick={() => setTypeManagerOpen(true)}
