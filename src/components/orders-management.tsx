@@ -61,6 +61,12 @@ type Line = {
   quantity: number;
   unit_price: number;
   line_total: number;
+  components?: {
+    sku: string;
+    product_name: string;
+    unit: string;
+    quantity_per_bundle: number;
+  }[];
 };
 type OrderEditValues = {
   customerName: string;
@@ -393,13 +399,13 @@ export function OrdersManagement({
         requestedSort && sortableFields.includes(requestedSort)
           ? {
               key: requestedSort,
-              direction: params.get("dir") === "asc" ? ("asc" as const) : ("desc" as const),
+              direction:
+                params.get("dir") === "asc"
+                  ? ("asc" as const)
+                  : ("desc" as const),
             }
           : sort;
-      if (
-        sort.key !== nextSort.key ||
-        sort.direction !== nextSort.direction
-      )
+      if (sort.key !== nextSort.key || sort.direction !== nextSort.direction)
         setSort(nextSort);
       void load(
         Math.max(1, Number(params.get("page")) || 1),
@@ -431,9 +437,9 @@ export function OrdersManagement({
         queryKey: ["order-product-filter-options", userId, term],
         staleTime: 30_000,
         queryFn: async () => {
-            const result = await supabase.rpc("search_order_products", {
-              p_query: term,
-            });
+          const result = await supabase.rpc("search_order_products", {
+            p_query: term,
+          });
           if (result.error) throw result.error;
           return result.data || [];
         },
@@ -497,7 +503,35 @@ export function OrdersManagement({
               .select("id,sku,product_name,unit,quantity,unit_price,line_total")
               .eq("order_id", order.id);
             if (result.error) throw result.error;
-            return result.data;
+            const lines = (result.data ?? []) as Omit<Line, "components">[];
+            if (!lines.length) return [];
+            const componentResult = await supabase
+              .from("order_item_components")
+              .select("order_item_id,sku,product_name,unit,quantity_per_bundle")
+              .in(
+                "order_item_id",
+                lines.map((line) => line.id),
+              );
+            if (componentResult.error) throw componentResult.error;
+            const componentsByOrderItem = new Map<
+              string,
+              NonNullable<Line["components"]>
+            >();
+            for (const component of componentResult.data ?? []) {
+              const existing =
+                componentsByOrderItem.get(component.order_item_id) ?? [];
+              existing.push({
+                sku: component.sku,
+                product_name: component.product_name,
+                unit: component.unit,
+                quantity_per_bundle: Number(component.quantity_per_bundle),
+              });
+              componentsByOrderItem.set(component.order_item_id, existing);
+            }
+            return lines.map((line) => ({
+              ...line,
+              components: componentsByOrderItem.get(line.id) ?? [],
+            }));
           },
         );
         const lines = (data || []) as Line[];
@@ -714,7 +748,8 @@ export function OrdersManagement({
               onChange={changeDraftDates}
             />
           </div>
-          <AppButton variant="default"
+          <AppButton
+            variant="default"
             type="button"
             className="orders-filter-trigger"
             aria-expanded={filtersOpen}
@@ -843,7 +878,8 @@ export function OrdersManagement({
                   {draftFilters.productSkus.length > 0 && (
                     <div className="orders-product-chips">
                       {draftFilters.productSkus.map((sku) => (
-                        <AppButton variant="default"
+                        <AppButton
+                          variant="default"
                           type="button"
                           className="orders-product-chip"
                           key={sku}
@@ -894,14 +930,16 @@ export function OrdersManagement({
                 </label>
               </fieldset>
               <div className="orders-filter-actions">
-                <AppButton variant="ghost"
+                <AppButton
+                  variant="ghost"
                   type="button"
 
                   onClick={clearFilters}
                 >
                   Xóa bộ lọc
                 </AppButton>
-                <AppButton variant="primary"
+                <AppButton
+                  variant="primary"
                   type="button"
 
                   onClick={applyFilters}
@@ -1020,7 +1058,8 @@ export function OrdersManagement({
                     label: "",
                     hideable: false,
                     render: (order: Order) => (
-                      <AppButton variant="ghost"
+                      <AppButton
+                        variant="ghost"
 
                         title="Xem chi tiết"
                         onClick={() => void open(order)}
@@ -1047,7 +1086,8 @@ export function OrdersManagement({
                       onChange={(value) => change({ size: Number(value) })}
                     />
                   </div>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
@@ -1055,7 +1095,8 @@ export function OrdersManagement({
                   >
                     <ChevronLeft size={15} />
                   </AppButton>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page * size >= total}
@@ -1114,7 +1155,8 @@ export function OrdersManagement({
               </div>
               <div style={{ display: "flex", alignItems: "center" }}>
                 {canEdit && !editing && (
-                  <AppButton variant="ghost"
+                  <AppButton
+                    variant="ghost"
                     type="button"
 
                     title="Sửa đơn hàng"
@@ -1123,7 +1165,8 @@ export function OrdersManagement({
                     <Pencil size={16} />
                   </AppButton>
                 )}
-                <AppButton variant="ghost"
+                <AppButton
+                  variant="ghost"
                   type="button"
 
                   aria-label="Đóng chi tiết"
@@ -1209,6 +1252,16 @@ export function OrdersManagement({
                       {item.product_name}
                       <div className="muted" style={{ fontSize: 10 }}>
                         {item.sku}
+                        {item.components?.map((component) => (
+                          <div key={component.sku}>
+                            ↳ {component.product_name}:{" "}
+                            {formatQuantity(
+                              Number(item.quantity) *
+                                component.quantity_per_bundle,
+                            )}{" "}
+                            {component.unit}
+                          </div>
+                        ))}
                       </div>
                     </td>
                     <td>
@@ -1310,7 +1363,8 @@ export function OrdersManagement({
             <div className="form-actions">
               {editing ? (
                 <>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
                     type="button"
 
                     onClick={() => {
@@ -1326,7 +1380,8 @@ export function OrdersManagement({
                   >
                     Hủy sửa
                   </AppButton>
-                  <AppButton variant="primary"
+                  <AppButton
+                    variant="primary"
                     type="submit"
 
                     disabled={savingEdit}
@@ -1337,7 +1392,8 @@ export function OrdersManagement({
               ) : (
                 <>
                   {canDelete && (
-                    <AppButton variant="danger"
+                    <AppButton
+                      variant="danger"
                       type="button"
 
                       disabled={deleting}
@@ -1346,7 +1402,8 @@ export function OrdersManagement({
                       {deleting ? "Đang xóa…" : "Xóa đơn hàng"}
                     </AppButton>
                   )}
-                  <AppButton variant="primary"
+                  <AppButton
+                    variant="primary"
                     type="button"
 
                     onClick={() => window.print()}

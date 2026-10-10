@@ -28,6 +28,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 - Trên hàng thêm nhanh của Công nợ, xác nhận có ghi chú “Thêm nhanh”; hover để đọc hướng dẫn nhấn Enter sau khi điền đủ thông tin. Không gửi khoản nợ trong kiểm tra chỉ đọc.
 - Trên Dashboard, đổi khoảng ngày và xác nhận doanh thu, số đơn, biểu đồ và sản lượng cùng cập nhật. Chỉ xác nhận chỉ số Tiền lời xuất hiện với tài khoản có `products.cost.read`; tài khoản thiếu quyền không được thấy giá trị này.
 - Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
+- Ở Hàng hóa, mở menu Thêm và chọn Combo; xác nhận form cho phép chọn hàng hóa có sẵn, nhập số lượng lẻ tối đa 3 chữ số thập phân và giá theo từng bảng giá. Đóng form mà không lưu. Nếu cửa hàng đã có Combo, xác nhận POS hiển thị thành phần và số lượng thực tế dưới dòng Combo; xem chi tiết Đơn hàng để xác nhận thành phần được lưu cùng giao dịch. Không thanh toán, sửa hoặc xóa đơn trong kiểm tra chỉ đọc.
 - Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Xác nhận nút Áp dụng trong bộ chọn ngày tự tải lại Đơn hàng mà không cần bấm Tìm kiếm lần nữa. Không gửi thao tác cập nhật dữ liệu.
 - Ở Bảng giá, Tài khoản và Vai trò, xác nhận danh sách hoặc thẻ tải xong.
 
@@ -35,6 +36,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 - Xác nhận vai trò trong dữ liệu quyền là nhân viên và thanh điều hướng chỉ hiện trang được cấp quyền.
 - Kiểm tra `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt` và `/management/orders` theo quyền của tài khoản.
+- Nếu nhân viên được cấp quyền xem/bán hàng, xác nhận Combo hiển thị thành phần trong POS; không tạo Combo hoặc thanh toán.
 - Xác nhận Tài khoản và Vai trò không hiện trong thanh điều hướng. Mở trực tiếp `/management/accounts` và `/management/roles`; trang không được hiển thị bảng dữ liệu trái quyền.
 
 ### Chống vòng lặp và lỗi tải

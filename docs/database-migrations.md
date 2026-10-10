@@ -7,7 +7,7 @@ Database changes live in timestamped files under `supabase/migrations/`. Each mi
 1. Inspect the migration and identify every table, policy, grant, function, trigger, role permission, and data change it affects.
 2. Write the matching rollback script first. Restore replaced policies and grants to their exact previous definitions. For data changes, state what can be recovered and require an export or backup before destructive rollback.
 3. Confirm the linked Supabase account and project ID, then inspect remote migration history and verify the target migration is not already applied. Do not apply unrelated pending migrations as a side effect.
-4. Apply the single reviewed migration through the connected Supabase migration tool (or a migration-aware CLI workflow) so migration history stays in sync.
+4. Apply the single reviewed migration through the connected Supabase migration tool (or a migration-aware CLI workflow) so migration history stays in sync. If the tool records a generated version, rename the local migration and rollback files to that exact version before committing, then confirm local and remote histories match.
 5. Verify the live catalog: expected columns and constraints, RLS enabled, policies and grants, functions and execute privileges, and any intended role permissions. Then verify the app contract separately; a source migration alone does not prove the remote schema changed.
 6. Record the project, migration name, apply result, and catalog checks in the delivery notes. Never include credentials.
 
@@ -25,3 +25,7 @@ The prepared script is [20261010020929_plan_10_09_01_debts.sql](../supabase/roll
 ## Debt type catalog rollback
 
 The prepared script is [20261010035743_debt_item_catalog.sql](../supabase/rollbacks/20261010035743_debt_item_catalog.sql). It removes the type catalog and its ID relationship, then restores the previous `search_debts` RPC. Debt rows keep their text labels when a type is deleted, so historical detail survives deletion. Renaming a type updates linked debt labels too; export the catalog and affected debt rows before rollback if the earlier names must be recovered.
+
+## Product Combo rollback
+
+The prepared script is [20261010074000_product_combos.sql](../supabase/rollbacks/20261010074000_product_combos.sql). It first archives Combo definitions and sold-order component snapshots in the unexposed `rollback_archive` schema, then deactivates Combo products before removing the recipe tables and restoring the previous checkout, order edit/delete, and cost-snapshot functions. After rollback, editing or deleting orders that contain archived Combo products is blocked until their component definitions are restored, preventing inventory from being adjusted against the virtual Combo row. Keep the archive tables until Combo definitions and component history have been restored or intentionally retired. Product rows, prices, and physical inventory remain in place.

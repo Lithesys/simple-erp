@@ -8,6 +8,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Download,
   Pencil,
   Plus,
@@ -36,16 +37,19 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
+import { attachProductBundleItems } from "@/lib/product-bundles";
 
 type Draft = {
   id?: string;
+  kind: "product" | "combo";
   name: string;
   unit: string;
   stock: string;
   cost: string;
   prices: Record<string, string>;
+  bundleItems: { product_id: string; quantity: string }[];
 };
 type Movement = {
   id: string;
@@ -78,12 +82,17 @@ type ExportFormValues = {
   to: string;
   fields: string[];
 };
-const emptyDraft = (lists: PriceList[]): Draft => ({
+const emptyDraft = (
+  lists: PriceList[],
+  kind: Draft["kind"] = "product",
+): Draft => ({
+  kind,
   name: "",
   unit: "cái",
   stock: "0",
   cost: "0",
   prices: Object.fromEntries(lists.map((item) => [item.id, "0"])),
+  bundleItems: [],
 });
 
 function inventoryCapital(product: Product): number {
@@ -107,6 +116,7 @@ export function ProductManagement({
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Product[]>([]);
   const [lists, setLists] = useState<PriceList[]>([]);
+  const [componentOptions, setComponentOptions] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [total, setTotal] = useState(0);
@@ -120,7 +130,17 @@ export function ProductManagement({
     "all" | "in-stock" | "out-of-stock"
   >("all");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
   const productForm = useForm<Draft>({ defaultValues: emptyDraft([]) });
+  const bundleItemFields = useFieldArray({
+    control: productForm.control,
+    name: "bundleItems",
+  });
+  const bundleItemsValue = useWatch({
+    control: productForm.control,
+    name: "bundleItems",
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -181,11 +201,17 @@ export function ProductManagement({
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["products"] }),
       queryClient.invalidateQueries({ queryKey: ["products-summary"] }),
-      queryClient.invalidateQueries({ queryKey: ["product-inventory-history"] }),
-      queryClient.invalidateQueries({ queryKey: ["product-inventory-history-summary"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["product-inventory-history"],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["product-inventory-history-summary"],
+      }),
       queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),
       queryClient.invalidateQueries({ queryKey: ["product-prices"] }),
+      queryClient.invalidateQueries({ queryKey: ["combo-component-options"] }),
+      queryClient.invalidateQueries({ queryKey: ["product-bundle-items"] }),
       queryClient.invalidateQueries({
         queryKey: ["product-inventory-history"],
       }),
@@ -223,95 +249,120 @@ export function ProductManagement({
     setStockFilter(initialStockFilter);
     setSort(initialSort);
     try {
-      const [productsResult, listsResult, summaryResult] = await Promise.all([
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          [
-            "products",
-            initialPage,
-            initialSize,
-            initialSearch,
-            initialStockFilter,
-            initialSort?.key,
-            initialSort?.direction,
-            canViewCost,
-          ],
-          async () => {
-            const pageResult = await supabase.rpc("get_products_page", {
-              p_query: initialSearch,
-              p_stock_filter: initialStockFilter,
-              p_page: initialPage,
-              p_page_size: initialSize,
-              p_sort: initialSort?.key || "name",
-              p_direction: initialSort?.direction || "asc",
-            });
-            if (pageResult.error) throw pageResult.error;
-            const ids = (pageResult.data?.ids || []) as string[];
-            const total = Number(pageResult.data?.total || 0);
-            if (!ids.length) return { data: [], count: total };
+      const [productsResult, listsResult, summaryResult, componentsResult] =
+        await Promise.all([
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            [
+              "products",
+              initialPage,
+              initialSize,
+              initialSearch,
+              initialStockFilter,
+              initialSort?.key,
+              initialSort?.direction,
+              canViewCost,
+            ],
+            async () => {
+              const pageResult = await supabase.rpc("get_products_page", {
+                p_query: initialSearch,
+                p_stock_filter: initialStockFilter,
+                p_page: initialPage,
+                p_page_size: initialSize,
+                p_sort: initialSort?.key || "name",
+                p_direction: initialSort?.direction || "asc",
+              });
+              if (pageResult.error) throw pageResult.error;
+              const ids = (pageResult.data?.ids || []) as string[];
+              const total = Number(pageResult.data?.total || 0);
+              if (!ids.length) return { data: [], count: total };
 
-            const productResult = await supabase
-              .from("products")
-              .select(
-                "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)" +
-                  (canViewCost ? ",product_costs(cost)" : ""),
-              )
-              .in("id", ids);
-            if (productResult.error) throw productResult.error;
-            const byId = new Map<string, { id: string }>(
-              ((productResult.data || []) as { id: string }[]).map(
-                (product) => [product.id, product],
-              ),
-            );
-            return {
-              data: ids
+              const productResult = await supabase
+                .from("products")
+                .select(
+                  "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+                    (canViewCost ? ",product_costs(cost)" : ""),
+                )
+                .in("id", ids);
+              if (productResult.error) throw productResult.error;
+              const byId = new Map<string, { id: string }>(
+                ((productResult.data || []) as { id: string }[]).map(
+                  (product) => [product.id, product],
+                ),
+              );
+              const pageProducts = ids
                 .map((id) => byId.get(id))
                 .filter(
-                  (product): product is { id: string } =>
-                    product !== undefined,
+                  (product): product is { id: string } => product !== undefined,
+                );
+              return {
+                data: await attachProductBundleItems(
+                  supabase,
+                  pageProducts as unknown as Product[],
                 ),
-              count: total,
-            };
-          },
-        ),
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["active-price-lists"],
-          async () => {
-            const result = await supabase
-              .from("price_lists")
-              .select("id,name,is_default,is_active")
-              .eq("is_active", true)
-              .order("name");
-            if (result.error) throw result.error;
-            return result.data;
-          },
-        ),
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          [
-            "products-summary",
-            initialSearch,
-            initialStockFilter,
-            canViewCost,
-          ],
-          async () => {
-            const result = await supabase.rpc("get_products_page_summary", {
-              p_query: initialSearch,
-              p_stock_filter: initialStockFilter,
-            });
-            if (result.error) throw result.error;
-            return result.data as {
-              count: number;
-              stock_total: number;
-              inventory_capital: number | null;
-            };
-          },
-        ),
-      ]);
+                count: total,
+              };
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["active-price-lists"],
+            async () => {
+              const result = await supabase
+                .from("price_lists")
+                .select("id,name,is_default,is_active")
+                .eq("is_active", true)
+                .order("name");
+              if (result.error) throw result.error;
+              return result.data;
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            [
+              "products-summary",
+              initialSearch,
+              initialStockFilter,
+              canViewCost,
+            ],
+            async () => {
+              const result = await supabase.rpc("get_products_page_summary", {
+                p_query: initialSearch,
+                p_stock_filter: initialStockFilter,
+              });
+              if (result.error) throw result.error;
+              return result.data as {
+                count: number;
+                stock_total: number;
+                inventory_capital: number | null;
+              };
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["combo-component-options"],
+            async () => {
+              const all: Product[] = [];
+              for (let offset = 0; ; offset += 500) {
+                const result = await supabase
+                  .from("products")
+                  .select("id,sku,name,unit,stock,kind,is_active")
+                  .eq("is_active", true)
+                  .eq("kind", "product")
+                  .order("name")
+                  .range(offset, offset + 499);
+                if (result.error) throw result.error;
+                const batch = (result.data ?? []) as unknown as Product[];
+                all.push(...batch);
+                if (batch.length < 500) return all;
+              }
+            },
+          ),
+        ]);
       setRows((productsResult.data ?? []) as unknown as Product[]);
       setTotal(Number(summaryResult.count ?? productsResult.count ?? 0));
       setApiTotals({
@@ -319,6 +370,7 @@ export function ProductManagement({
         inventoryCapital: Number(summaryResult.inventory_capital || 0),
       });
       setLists((listsResult ?? []) as PriceList[]);
+      setComponentOptions((componentsResult ?? []) as Product[]);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Không tải được hàng hóa.",
@@ -340,6 +392,15 @@ export function ProductManagement({
       window.removeEventListener("popstate", syncFromUrl);
     };
   }, [load]);
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    function closeAddMenu(event: PointerEvent) {
+      if (!addMenuRef.current?.contains(event.target as Node))
+        setAddMenuOpen(false);
+    }
+    window.addEventListener("pointerdown", closeAddMenu);
+    return () => window.removeEventListener("pointerdown", closeAddMenu);
+  }, [addMenuOpen]);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const current = params.get("q") || "";
@@ -383,9 +444,9 @@ export function ProductManagement({
     }, 0);
   }
 
-  function startEdit(product?: Product) {
+  function startEdit(product?: Product, kind: Draft["kind"] = "product") {
     if (!product) {
-      const nextDraft = emptyDraft(lists);
+      const nextDraft = emptyDraft(lists, kind);
       productForm.reset(nextDraft);
       setDraft(nextDraft);
       return;
@@ -401,12 +462,34 @@ export function ProductManagement({
     );
     const nextDraft = {
       id: product.id,
+      kind: product.kind || "product",
       name: product.name,
       unit: product.unit,
       stock: String(product.stock),
       cost: String(productCost(product)),
       prices,
+      bundleItems: (product.bundle_items ?? []).map((item) => ({
+        product_id: item.product_id,
+        quantity: String(item.quantity_per_bundle),
+      })),
     };
+    const existingOptions = (product.bundle_items ?? []).map((item) => ({
+      id: item.product_id,
+      sku: item.sku,
+      name: item.name,
+      unit: item.unit,
+      stock: item.stock,
+      is_active: item.is_active,
+      kind: "product" as const,
+      product_prices: [],
+    }));
+    if (existingOptions.length)
+      setComponentOptions((current) => {
+        const byId = new Map(current.map((option) => [option.id, option]));
+        for (const option of existingOptions)
+          if (!byId.has(option.id)) byId.set(option.id, option);
+        return [...byId.values()];
+      });
     productForm.reset(nextDraft);
     setDraft(nextDraft);
   }
@@ -418,16 +501,60 @@ export function ProductManagement({
       if (!values.name.trim()) throw new Error("Vui lòng nhập tên hàng hóa.");
       const stock = Number(values.stock);
       const cost = Number(values.cost);
-      if (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0)
+      if (
+        values.kind === "product" &&
+        (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0)
+      )
         throw new Error("Số tồn hoặc giá vốn không hợp lệ.");
+      const bundleItems = values.bundleItems ?? [];
+      if (values.kind === "combo") {
+        if (!bundleItems.length)
+          throw new Error("Combo cần ít nhất một hàng hóa thành phần.");
+        const selectedProducts = bundleItems.map((item) => item.product_id);
+        if (
+          selectedProducts.some((id) => !id) ||
+          new Set(selectedProducts).size !== selectedProducts.length
+        )
+          throw new Error("Chọn mỗi hàng hóa thành phần một lần duy nhất.");
+        if (
+          bundleItems.some(
+            (item) =>
+              !Number.isFinite(Number(item.quantity)) ||
+              Number(item.quantity) <= 0 ||
+              Number(item.quantity) > 100000000,
+          )
+        )
+          throw new Error("Số lượng hàng hóa trong combo không hợp lệ.");
+      }
+
       let productId = values.id;
-      if (productId) {
+      const prices = lists.map((list) => ({
+        price_list_id: list.id,
+        price: Number(values.prices[list.id] || 0),
+      }));
+      if (prices.some((item) => !Number.isFinite(item.price) || item.price < 0))
+        throw new Error("Giá combo hoặc hàng hóa không hợp lệ.");
+
+      if (!productId && values.kind === "combo") {
+        if (!canCreate) throw new Error("Tài khoản không có quyền tạo combo.");
+        const result = await supabase.rpc("create_product_combo", {
+          p_name: values.name.trim(),
+          p_unit: values.unit.trim() || "cái",
+          p_items: bundleItems.map((item) => ({
+            product_id: item.product_id,
+            quantity: Number(item.quantity),
+          })),
+          p_prices: prices,
+        });
+        if (result.error) throw result.error;
+        productId = result.data as string;
+      } else if (productId) {
         const { error: updateError } = await supabase
           .from("products")
           .update({
             name: values.name.trim(),
             unit: values.unit.trim() || "cái",
-            stock,
+            ...(values.kind === "product" ? { stock } : {}),
           })
           .eq("id", productId);
         if (updateError) throw updateError;
@@ -440,6 +567,7 @@ export function ProductManagement({
             name: values.name.trim(),
             unit: values.unit.trim() || "cái",
             stock,
+            kind: "product",
           })
           .select("id")
           .single();
@@ -449,19 +577,20 @@ export function ProductManagement({
         productForm.setValue("id", productId);
         setDraft(persistedDraft);
       }
-      for (const list of lists) {
-        const price = Number(values.prices[list.id] || 0);
-        if (!Number.isFinite(price) || price < 0)
-          throw new Error('Giá trong bảng "' + list.name + '" không hợp lệ.');
-        const { error: priceError } = await supabase
-          .from("product_prices")
-          .upsert(
-            { product_id: productId, price_list_id: list.id, price },
-            { onConflict: "product_id,price_list_id" },
-          );
-        if (priceError) throw priceError;
+
+      if (values.kind !== "combo" || values.id) {
+        for (const list of lists) {
+          const price = Number(values.prices[list.id] || 0);
+          const { error: priceError } = await supabase
+            .from("product_prices")
+            .upsert(
+              { product_id: productId, price_list_id: list.id, price },
+              { onConflict: "product_id,price_list_id" },
+            );
+          if (priceError) throw priceError;
+        }
       }
-      if (canUpdateCost) {
+      if (canUpdateCost && values.kind === "product") {
         const { error: costError } = await supabase
           .from("product_costs")
           .upsert(
@@ -469,6 +598,19 @@ export function ProductManagement({
             { onConflict: "product_id" },
           );
         if (costError) throw costError;
+      }
+      if (values.kind === "combo" && values.id) {
+        const { error: bundleError } = await supabase.rpc(
+          "save_product_combo_items",
+          {
+            p_bundle_product_id: productId,
+            p_items: bundleItems.map((item) => ({
+              product_id: item.product_id,
+              quantity: Number(item.quantity),
+            })),
+          },
+        );
+        if (bundleError) throw bundleError;
       }
       setDraft(null);
       await invalidateProductCaches();
@@ -903,7 +1045,10 @@ export function ProductManagement({
       return order;
     });
   }
-  const setProductSort = (nextSort: { key: string; direction: "asc" | "desc" }) => {
+  const setProductSort = (nextSort: {
+    key: string;
+    direction: "asc" | "desc";
+  }) => {
     setSort(nextSort);
     updateUrl(page, size, search, stockFilter, nextSort);
   };
@@ -980,7 +1125,8 @@ export function ProductManagement({
           <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <AppButton variant="default"
+          <AppButton
+            variant="default"
 
             onClick={() => {
               setError("");
@@ -996,9 +1142,40 @@ export function ProductManagement({
             <Download size={15} /> Xuất dữ liệu
           </AppButton>
           {canCreate && (
-            <AppButton variant="default"  onClick={() => startEdit()}>
-              <Plus size={16} /> Thêm hàng hóa
-            </AppButton>
+            <div className="product-add-menu" ref={addMenuRef}>
+              <AppButton
+                variant="default"
+                aria-haspopup="menu"
+                aria-expanded={addMenuOpen}
+                onClick={() => setAddMenuOpen((open) => !open)}
+              >
+                <Plus size={16} /> Thêm <ChevronDown size={14} />
+              </AppButton>
+              {addMenuOpen && (
+                <div className="product-add-menu__items" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      startEdit(undefined, "product");
+                    }}
+                  >
+                    Hàng hóa
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      startEdit(undefined, "combo");
+                    }}
+                  >
+                    Combo
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -1057,7 +1234,8 @@ export function ProductManagement({
               Hết hàng
             </label>
           </fieldset>
-          <AppButton variant="ghost"
+          <AppButton
+            variant="ghost"
             className="filter-reset"
             onClick={() => updateUrl(1, size, "", "all")}
           >
@@ -1072,56 +1250,59 @@ export function ProductManagement({
               <AppTable
                 toolbarSummary={
                   <div className="product-table-tools-summary">
-                  <span>
-                    <b>{total}</b> mặt hàng
-                  </span>
-                  <span>
-                    Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
-                  </span>
-                  {canViewCost && (
                     <span>
-                      Tổng vốn tồn kho:{" "}
-                      <b>{formatVnd(visibleInventoryCapital)}</b>
+                      <b>{total}</b> mặt hàng
                     </span>
-                  )}
+                    <span>
+                      Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
+                    </span>
+                    {canViewCost && (
+                      <span>
+                        Tổng vốn tồn kho:{" "}
+                        <b>{formatVnd(visibleInventoryCapital)}</b>
+                      </span>
+                    )}
                   </div>
                 }
                 tools={
                   <div className="data-table-tools-actions">
-                  <AppButton variant="default"
-                    type="button"
+                    <AppButton
+                      variant="default"
+                      type="button"
 
-                    aria-expanded={columnMenuOpen}
-                    onClick={() => setColumnMenuOpen((value) => !value)}
-                  >
-                    <FaTable /> Cột
-                  </AppButton>
-                  {columnMenuOpen && (
-                    <div
-                      className="column-menu"
-                      role="group"
-                      aria-label="Hiện cột"
+                      aria-expanded={columnMenuOpen}
+                      onClick={() => setColumnMenuOpen((value) => !value)}
                     >
-                      {tableColumns.map((column) => (
-                        <label key={column.key}>
-                          <AppInput
-                            type="checkbox"
-                            checked={!hiddenColumns.includes(column.key)}
-                            onChange={(event) =>
-                              setHiddenColumns((current) =>
-                                event.target.checked
-                                  ? current.filter((key) => key !== column.key)
-                                  : current.includes(column.key)
-                                    ? current
-                                    : [...current, column.key],
-                              )
-                            }
-                          />
-                          {column.label}
-                        </label>
-                      ))}
-                    </div>
-                  )}
+                      <FaTable /> Cột
+                    </AppButton>
+                    {columnMenuOpen && (
+                      <div
+                        className="column-menu"
+                        role="group"
+                        aria-label="Hiện cột"
+                      >
+                        {tableColumns.map((column) => (
+                          <label key={column.key}>
+                            <AppInput
+                              type="checkbox"
+                              checked={!hiddenColumns.includes(column.key)}
+                              onChange={(event) =>
+                                setHiddenColumns((current) =>
+                                  event.target.checked
+                                    ? current.filter(
+                                        (key) => key !== column.key,
+                                      )
+                                    : current.includes(column.key)
+                                      ? current
+                                      : [...current, column.key],
+                                )
+                              }
+                            />
+                            {column.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 }
               >
@@ -1162,7 +1343,12 @@ export function ProductManagement({
                         {visibleColumns.some(
                           (column) => column.key === "name",
                         ) && (
-                          <td style={{ fontWeight: 600 }}>{product.name}</td>
+                          <td style={{ fontWeight: 600 }}>
+                            {product.name}
+                            {product.kind === "combo" && (
+                              <span className="product-kind-badge">Combo</span>
+                            )}
+                          </td>
                         )}
                         {visibleColumns.some(
                           (column) => column.key === "unit",
@@ -1206,7 +1392,8 @@ export function ProductManagement({
                         <td>
                           <div className="action-list">
                             {canUpdate && (
-                              <AppButton variant="ghost"
+                              <AppButton
+                                variant="ghost"
 
                                 title="Chỉnh sửa"
                                 aria-label={"Chỉnh sửa " + product.name}
@@ -1219,7 +1406,8 @@ export function ProductManagement({
                               </AppButton>
                             )}
                             {canArchive && (
-                              <AppButton variant="danger"
+                              <AppButton
+                                variant="danger"
 
                                 title="Ngừng kinh doanh"
                                 aria-label={"Ngừng kinh doanh " + product.name}
@@ -1293,7 +1481,8 @@ export function ProductManagement({
                                       </tr>
                                       <tr className="table-summary-row">
                                         <th>
-                                          Tổng ({movementSummary.count} giao dịch)
+                                          Tổng ({movementSummary.count} giao
+                                          dịch)
                                         </th>
                                         <th></th>
                                         <th>
@@ -1438,7 +1627,8 @@ export function ProductManagement({
                       onChange={(value) => updateUrl(1, Number(value))}
                     />
                   </div>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
@@ -1446,7 +1636,8 @@ export function ProductManagement({
                   >
                     <ChevronLeft size={15} />
                   </AppButton>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page * size >= total}
@@ -1482,7 +1673,8 @@ export function ProductManagement({
               >
                 <div className="modal-title">
                   <h2>Xuất hàng hóa</h2>
-                  <AppButton variant="ghost"
+                  <AppButton
+                    variant="ghost"
                     type="button"
 
                     onClick={() => setExportOpen(false)}
@@ -1493,7 +1685,9 @@ export function ProductManagement({
                 <div className="form-label">Loại dữ liệu</div>
                 <div style={{ display: "flex", gap: 8, margin: "7px 0 14px" }}>
                   <AppButton
-                    variant={exportKind === "inventory" ? "primary" : "secondary"}
+                    variant={
+                      exportKind === "inventory" ? "primary" : "secondary"
+                    }
                     type="button"
                     onClick={() => exportForm.setValue("kind", "inventory")}
                   >
@@ -1550,14 +1744,16 @@ export function ProductManagement({
                   </div>
                 )}
                 <div className="form-actions">
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
                     type="button"
 
                     onClick={() => setExportOpen(false)}
                   >
                     Hủy
                   </AppButton>
-                  <AppButton variant="primary"
+                  <AppButton
+                    variant="primary"
                     type="submit"
 
                     disabled={
@@ -1578,8 +1774,17 @@ export function ProductManagement({
         <div className="modal-backdrop">
           <section className="modal card">
             <div className="modal-title">
-              <h2>{draft.id ? "Chỉnh sửa hàng hóa" : "Thêm hàng hóa"}</h2>
-              <AppButton variant="ghost"
+              <h2>
+                {draft.id
+                  ? draft.kind === "combo"
+                    ? "Chỉnh sửa combo"
+                    : "Chỉnh sửa hàng hóa"
+                  : draft.kind === "combo"
+                    ? "Thêm combo"
+                    : "Thêm hàng hóa"}
+              </h2>
+              <AppButton
+                variant="ghost"
 
                 onClick={() => {
                   setDraft(null);
@@ -1592,7 +1797,7 @@ export function ProductManagement({
             <form onSubmit={productForm.handleSubmit(save)}>
               <div className="modal-form">
                 <label className="form-label span-2">
-                  Tên hàng hóa
+                  {draft.kind === "combo" ? "Tên combo" : "Tên hàng hóa"}
                   <AppInput
                     className="field"
                     required
@@ -1608,27 +1813,29 @@ export function ProductManagement({
                     placeholder="cái, kg, lít…"
                   />
                 </label>
-                <label className="form-label">
-                  Tồn kho
-                  <Controller
-                    control={productForm.control}
-                    name="stock"
-                    rules={{
-                      required: true,
-                      validate: (value) =>
-                        Number.isFinite(Number(value)) ||
-                        "Số tồn không hợp lệ.",
-                    }}
-                    render={({ field }) => (
-                      <NumberInputField
-                        step={DECIMAL_INPUT_STEP}
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    )}
-                  />
-                </label>
-                {canUpdateCost && (
+                {draft.kind === "product" && (
+                  <label className="form-label span-2">
+                    Tồn kho
+                    <Controller
+                      control={productForm.control}
+                      name="stock"
+                      rules={{
+                        required: true,
+                        validate: (value) =>
+                          Number.isFinite(Number(value)) ||
+                          "Số tồn không hợp lệ.",
+                      }}
+                      render={({ field }) => (
+                        <NumberInputField
+                          step={DECIMAL_INPUT_STEP}
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </label>
+                )}
+                {canUpdateCost && draft.kind === "product" && (
                   <label className="form-label span-2">
                     Giá vốn (VNĐ)
                     <Controller
@@ -1651,6 +1858,112 @@ export function ProductManagement({
                       )}
                     />
                   </label>
+                )}
+                {draft.kind === "combo" && (
+                  <div className="form-label span-2 product-bundle-editor">
+                    <div className="product-bundle-editor__heading">
+                      <span>Hàng hóa thành phần</span>
+                      <AppButton
+                        variant="secondary"
+                        type="button"
+                        onClick={() =>
+                          bundleItemFields.append({
+                            product_id: "",
+                            quantity: "1",
+                          })
+                        }
+                      >
+                        <Plus size={14} /> Thêm hàng hóa
+                      </AppButton>
+                    </div>
+                    {bundleItemFields.fields.length === 0 && (
+                      <p className="muted product-bundle-editor__empty">
+                        Chọn hàng hóa có sẵn và số lượng cần dùng cho mỗi combo.
+                      </p>
+                    )}
+                    {bundleItemFields.fields.map((field, index) => {
+                      const selectedId = bundleItemsValue?.[index]?.product_id;
+                      const usedIds = new Set(
+                        (bundleItemsValue ?? [])
+                          .map((item, itemIndex) =>
+                            itemIndex === index ? "" : item.product_id,
+                          )
+                          .filter(Boolean),
+                      );
+                      return (
+                        <div className="product-bundle-row" key={field.id}>
+                          <Controller
+                            control={productForm.control}
+                            name={`bundleItems.${index}.product_id`}
+                            rules={{ required: "Chọn hàng hóa thành phần." }}
+                            render={({ field: selectField }) => (
+                              <select
+                                className="field"
+                                aria-label={`Hàng hóa thành phần ${index + 1}`}
+                                value={selectField.value}
+                                onChange={selectField.onChange}
+                              >
+                                <option value="">Chọn hàng hóa</option>
+                                {componentOptions.map((option) => (
+                                  <option
+                                    key={option.id}
+                                    value={option.id}
+                                    disabled={
+                                      !option.is_active ||
+                                      (usedIds.has(option.id) &&
+                                        option.id !== selectedId)
+                                    }
+                                  >
+                                    {option.name} · {option.sku}
+                                    {option.is_active
+                                      ? ""
+                                      : " · Ngừng kinh doanh"}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          />
+                          <Controller
+                            control={productForm.control}
+                            name={`bundleItems.${index}.quantity`}
+                            rules={{
+                              required: true,
+                              validate: (value) =>
+                                (Number.isFinite(Number(value)) &&
+                                  Number(value) > 0) ||
+                                "Số lượng phải lớn hơn 0.",
+                            }}
+                            render={({ field: quantityField }) => (
+                              <NumberInputField
+                                ariaLabel={`Số lượng hàng hóa thành phần ${index + 1}`}
+                                min={0.001}
+                                step={DECIMAL_INPUT_STEP}
+                                value={quantityField.value}
+                                onChange={quantityField.onChange}
+                              />
+                            )}
+                          />
+                          <AppButton
+                            variant="ghost"
+                            type="button"
+                            aria-label={`Xóa hàng hóa thành phần ${index + 1}`}
+                            onClick={() => bundleItemFields.remove(index)}
+                          >
+                            <X size={16} />
+                          </AppButton>
+                        </div>
+                      );
+                    })}
+                    <small className="muted">
+                      Số lượng thành phần hỗ trợ tối đa 3 chữ số thập phân.
+                    </small>
+                  </div>
+                )}
+                {draft.kind === "combo" && (
+                  <p className="muted span-2 product-bundle-cost-note">
+                    Giá vốn combo được tính từ giá vốn các hàng hóa thành phần
+                    tại thời điểm bán.
+                  </p>
                 )}
                 {lists.map((list) => (
                   <label className="form-label" key={list.id}>
@@ -1683,15 +1996,20 @@ export function ProductManagement({
                 </div>
               )}
               <div className="form-actions">
-                <AppButton variant="secondary"
+                <AppButton
+                  variant="secondary"
                   type="button"
 
                   onClick={() => setDraft(null)}
                 >
                   Hủy
                 </AppButton>
-                <AppButton variant="primary"  disabled={busy}>
-                  {busy ? "Đang lưu…" : "Lưu hàng hóa"}
+                <AppButton variant="primary" disabled={busy}>
+                  {busy
+                    ? "Đang lưu…"
+                    : draft.kind === "combo"
+                      ? "Lưu combo"
+                      : "Lưu hàng hóa"}
                 </AppButton>
               </div>
             </form>

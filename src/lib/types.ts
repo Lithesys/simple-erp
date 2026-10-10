@@ -34,9 +34,21 @@ export type Product = {
   name: string;
   unit: string;
   stock: number;
+  kind?: "product" | "combo";
   is_active: boolean;
   product_prices: { price_list_id: string; price: number }[];
   product_costs?: { cost: number } | null;
+  bundle_items?: ProductBundleItem[];
+};
+
+export type ProductBundleItem = {
+  product_id: string;
+  sku: string;
+  name: string;
+  unit: string;
+  stock: number;
+  is_active: boolean;
+  quantity_per_bundle: number;
 };
 
 export type PriceList = {

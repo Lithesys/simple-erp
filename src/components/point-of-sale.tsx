@@ -24,6 +24,10 @@ import { Controller, useForm } from "react-hook-form";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { usePosOrderTabs } from "@/components/pos-order-tabs-context";
 import {
+  attachProductBundleItems,
+  hasSellableBundleItems,
+} from "@/lib/product-bundles";
+import {
   clearPosSearchCache,
   readPosSearchCache,
   syncPosSearchData,
@@ -205,7 +209,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             const { data, error } = await supabase
               .from("products")
               .select(
-                "id,sku,name,unit,stock,is_active,product_prices(price,price_list_id)",
+                "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)",
               )
               .eq("is_active", true)
               .order("name")
@@ -213,7 +217,8 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             if (error) throw error;
             const batch = (data ?? []) as unknown as Product[];
             all.push(...batch);
-            if (batch.length < 500) return all;
+            if (batch.length < 500)
+              return attachProductBundleItems(supabase, all);
           }
         };
         const [nextProducts, nextLists] = await Promise.all([
@@ -317,6 +322,11 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       )
       .on(
         "postgres_changes",
+        { event: "*", schema: "public", table: "product_bundle_items" },
+        () => scheduleRefresh(false),
+      )
+      .on(
+        "postgres_changes",
         { event: "*", schema: "public", table: "price_lists" },
         () => scheduleRefresh(false),
       )
@@ -346,10 +356,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   const filtered = useMemo(() => {
     if (!query.trim()) return [];
     return products
-      .filter(
-        (item) =>
-          matchesSearchQuery(`${item.name} ${item.sku}`, query),
-      )
+      .filter((item) => matchesSearchQuery(`${item.name} ${item.sku}`, query))
       .slice(0, 8);
   }, [products, query]);
   const rawSubtotal = cart.reduce(
@@ -374,6 +381,12 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   );
 
   function addProduct(product: Product) {
+    if (!hasSellableBundleItems(product)) {
+      setNotice(
+        `Combo "${product.name}" chưa có hàng hóa thành phần khả dụng.`,
+      );
+      return;
+    }
     const price = product.product_prices?.find(
       (item) => item.price_list_id === listId,
     )?.price;
@@ -947,7 +960,10 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
 
       <ReceiptPrint receipt={receipt || draft} isDraft={draftPrint} />
       {receipt && (
-        <div className="modal-backdrop no-print" onClick={() => setReceipt(null)}>
+        <div
+          className="modal-backdrop no-print"
+          onClick={() => setReceipt(null)}
+        >
           <div
             className="modal card"
             style={{ width: 390, textAlign: "center" }}

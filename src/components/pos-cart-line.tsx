@@ -8,6 +8,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
+import { getBundleComponentQuantity } from "@/lib/product-bundles";
 import type { CartLine } from "@/lib/types";
 
 export function PosCartLine({
@@ -105,10 +106,25 @@ export function PosCartLine({
           >
             {line.product.name}
           </div>
-          <div className="muted" style={{ fontSize: 11, marginTop: 5 }}>
-            {line.product.sku} · Tồn {formatQuantity(line.product.stock)}{" "}
-            {line.product.unit}
+          <div className="muted pos-line-product-meta">
+            {line.product.sku} ·{" "}
+            {line.product.kind === "combo"
+              ? "Combo"
+              : `Tồn ${formatQuantity(line.product.stock)} ${line.product.unit}`}
           </div>
+          {line.product.kind === "combo" &&
+            (line.product.bundle_items ?? []).map((item) => (
+              <div className="muted pos-bundle-component" key={item.product_id}>
+                {item.name}:{" "}
+                {formatQuantity(
+                  getBundleComponentQuantity(
+                    item.quantity_per_bundle,
+                    line.quantity,
+                  ),
+                )}{" "}
+                {item.unit} · Tồn {formatQuantity(item.stock)} {item.unit}
+              </div>
+            ))}
         </div>
         {!canEditPrice && (
           <span className="line-price" style={{ textAlign: "right" }}>
@@ -116,7 +132,8 @@ export function PosCartLine({
           </span>
         )}
         <div className="qty-control pos-quantity">
-          <AppButton variant="secondary"
+          <AppButton
+            variant="secondary"
 
             tabIndex={-1}
             style={{ padding: 0 }}
@@ -144,7 +161,8 @@ export function PosCartLine({
               }
             }}
           />
-          <AppButton variant="secondary"
+          <AppButton
+            variant="secondary"
 
             tabIndex={-1}
             style={{ padding: 0 }}
@@ -154,10 +172,14 @@ export function PosCartLine({
             <Plus size={16} />
           </AppButton>
         </div>
-        <b className="line-subtotal pos-subtotal" style={{ textAlign: "right" }}>
+        <b
+          className="line-subtotal pos-subtotal"
+          style={{ textAlign: "right" }}
+        >
           {formatVnd(line.price * line.quantity)}
         </b>
-        <AppButton variant="danger"
+        <AppButton
+          variant="danger"
           className="pos-remove"
           title="Xóa sản phẩm"
           aria-label={"Xóa " + line.product.name}

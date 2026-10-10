@@ -246,6 +246,7 @@ export function PurchaseManagement({
                       (canViewCost ? ",product_costs(cost)" : ""),
                   )
                   .eq("is_active", true)
+                  .eq("kind", "product")
                   .order("name")
                   .limit(1000);
                 if (result.error) throw result.error;
@@ -718,7 +719,7 @@ export function PurchaseManagement({
           <p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p>
         </div>
         {canCreate && (
-          <AppButton variant="primary"  onClick={startCreate}>
+          <AppButton variant="primary" onClick={startCreate}>
             <Plus size={16} /> Tạo đơn nhập
           </AppButton>
         )}
@@ -744,7 +745,8 @@ export function PurchaseManagement({
                 onChange={(from, to) => setCreatedAtRange({ from, to })}
               />
             </div>
-            <AppButton variant="default"
+            <AppButton
+              variant="default"
               type="button"
               className="orders-filter-trigger"
               aria-expanded={filtersOpen}
@@ -898,7 +900,8 @@ export function PurchaseManagement({
                     render: (order: PurchaseOrder) => (
                       <>
                         {canRead && (
-                          <AppButton variant="ghost"
+                          <AppButton
+                            variant="ghost"
 
                             title="Xem hàng hóa"
                             aria-label="Xem hàng hóa"
@@ -911,7 +914,8 @@ export function PurchaseManagement({
                         {order.status !== "cancelled" && (
                           <>
                             {canEditOrder && (
-                              <AppButton variant="ghost"
+                              <AppButton
+                                variant="ghost"
 
                                 title="Chỉnh sửa đơn nhập"
                                 aria-label="Chỉnh sửa đơn nhập"
@@ -923,7 +927,8 @@ export function PurchaseManagement({
                               </AppButton>
                             )}
                             {canApprove && order.status === "pending" && (
-                              <AppButton variant="ghost"
+                              <AppButton
+                                variant="ghost"
 
                                 title="Duyệt và nhập kho"
                                 aria-label="Duyệt và nhập kho"
@@ -935,7 +940,8 @@ export function PurchaseManagement({
                               </AppButton>
                             )}
                             {canDelete && (
-                              <AppButton variant="danger"
+                              <AppButton
+                                variant="danger"
 
                                 title="Xóa đơn nhập"
                                 aria-label="Xóa đơn nhập"
@@ -981,7 +987,8 @@ export function PurchaseManagement({
                   ? `Sửa ${selectedOrder?.purchase_no || "đơn nhập"}`
                   : "Tạo đơn nhập hàng"}
               </h2>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
                 type="button"
 
                 onClick={() => {
@@ -1179,7 +1186,8 @@ export function PurchaseManagement({
                         </div>
                       </>
                     )}
-                    <AppButton variant="danger"
+                    <AppButton
+                      variant="danger"
                       type="button"
                       className="purchase-remove"
                       aria-label="Xóa hàng hóa khỏi đơn nhập"
@@ -1228,7 +1236,8 @@ export function PurchaseManagement({
               </div>
             )}
             <div className="form-actions">
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
                 type="button"
 
                 onClick={() => {
@@ -1242,7 +1251,8 @@ export function PurchaseManagement({
               >
                 Hủy
               </AppButton>
-              <AppButton variant="primary"
+              <AppButton
+                variant="primary"
 
                 disabled={
                   busy || !(editingOrderId ? editLines.length : lines.length)
@@ -1279,7 +1289,8 @@ export function PurchaseManagement({
                       : "Đợi duyệt"}
                 </div>
               </div>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
 
                 onClick={() => {
                   setSelectedOrder(null);
@@ -1367,14 +1378,16 @@ export function PurchaseManagement({
               </div>
             )}
             <div className="form-actions">
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
 
                 onClick={() => setSelectedOrder(null)}
               >
                 Đóng
               </AppButton>
               {canApprove && selectedOrder.status === "pending" && (
-                <AppButton variant="primary"
+                <AppButton
+                  variant="primary"
 
                   disabled={busy}
                   onClick={() => void receive(selectedOrder)}
