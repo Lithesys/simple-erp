@@ -1,0 +1,11 @@
+/debt:
+	- Dùng $taste skill để chỉnh lại spacing của các item.
+	- Bỏ label "khách hàng" và icon tìm trong ô khách hàng.
+	- Flow nên có:
+		- F4 focus vào ô khách hàng, tìm khách hàng + Enter -> Chọn Item nợ + Enter -> Nhập số lượng nợ + Enter
+			-> Tự động tạo 1 record mới + toast + update UI và tự focus lại ô khách hàng
+		- Không cần nút Thêm
+	- Tạo global component cho Badge. Thêm rounded padding cho nó.
+	- Sử dụng lại pagination của các table khác. Pagination hiện tại đang khác.
+	- Check lại toàn bộ page /debt và tìm những styling lỗi.
+	- Trong bộ lọc, đưa khoảng ngày nợ lên đầu.

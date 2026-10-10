@@ -1,0 +1,19 @@
+Features:
+- Khi hover lên một nút trong "primary-nav no-print", hiển thị thêm một menu popover như trong hình. grid, max row 3
+- Hiện tại item duy nhất trong menu đó là nút navigate đến chính trang đó.
+- "primary-nav-link" khi click sẽ không navigate nữa. Vẫn active khi 1 child link trong đó active.
+- Thêm trang /debt để quản lý nợ.
+	- Người dùng có thể CRUD item nợ (tách biệt với hàng hoá) VD như tiền, két, vỏ,...
+	- Hiển thị dạng bảng, filter giống các trang khác, có toolbar, không có sum row.
+	- Cột trạng thái có một badge hiển thị "Đang nợ"/"Đã trả" màu đỏ/xanh lá tương ứng các token color có sẵn. User có thể click nhanh vào đó để đánh dấu đã trả nợ.
+	- Hiển thị cả Ngày nợ, ngày trả nợ (mặc định "-", khi bấm vào badge thì tự fill ngày hôm nay) cho phép edit khi bấm vào
+		- Hiển thị dạng text, khi bấm vào thì tự động bôi đen và cho phép edit (type mới của inputfield bạn thêm giúp mình)
+	- Dưới sum-row, có một hàng full inputfield tương ứng với từng cột.
+		- Field: Khách hàng (ref đến bảng tương ứng), Item nợ (mặc định là item được chọn gần nhất, lưu trong localstorage), số lượng nợ.
+	- Ở phần bộ lọc, thêm switch giữa xem danh sách nợ và báo cáo nợ.
+	- Báo cáo:
+		- Lọc theo item nợ và người nợ (required cả 2 field). daterange mặc định là tháng này
+		- Sau khi lọc đủ thì hiển thị trên bảng những item tương ứng và có sum-row.
+		- Vẫn hiển thị hàng full inputfield để thêm nhanh
+	- Trang /debt sẽ nằm trong menu khi hover nút khách hàng
+	=> Lưu ý: phải dùng những component có sẵn, nếu cần thêm những option để config cho những comps đó.
