@@ -20,5 +20,5 @@ export function usePreference<T>(key: string, initial: T) {
     if (ready)
       localStorage.setItem(`erp-preference:${key}`, JSON.stringify(value));
   }, [key, ready, value]);
-  return [value, setValue] as const;
+  return [value, setValue, ready] as const;
 }

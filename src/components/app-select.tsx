@@ -6,7 +6,11 @@ import { components, type InputProps } from "react-select";
 import { Search } from "lucide-react";
 import { matchesSearchQuery } from "@/lib/search";
 
-export type AppSelectOption = { value: string; label: string };
+export type AppSelectOption = {
+  value: string;
+  label: string;
+  appearance?: "primary";
+};
 
 type AppSelectProps = {
   id?: string;
@@ -80,20 +84,32 @@ const styles: StylesConfig<
   }),
   menuList: (base) => ({ ...base, padding: 4, maxHeight: 260 }),
   menuPortal: (base) => ({ ...base, zIndex: 80 }),
-  option: (base, state) => ({
-    ...base,
-    minHeight: 32,
-    padding: "7px 9px",
-    borderRadius: 5,
-    fontSize: 12,
-    color: state.isSelected ? "var(--surface)" : "var(--text-primary)",
-    backgroundColor: state.isSelected
-      ? "var(--primary)"
-      : state.isFocused
-        ? "var(--primary-subtle)"
-        : "transparent",
-    cursor: "pointer",
-  }),
+  option: (base, state) => {
+    const primaryAction = state.data.appearance === "primary";
+    return {
+      ...base,
+      minHeight: 32,
+      padding: "7px 9px",
+      borderRadius: 5,
+      fontSize: 12,
+      fontWeight: primaryAction ? "var(--weight-semibold)" : base.fontWeight,
+      color: primaryAction
+        ? "var(--surface)"
+        : state.isSelected
+          ? "var(--surface)"
+          : "var(--text-primary)",
+      backgroundColor: primaryAction
+        ? state.isFocused
+          ? "var(--primary-hover)"
+          : "var(--primary)"
+        : state.isSelected
+          ? "var(--primary)"
+          : state.isFocused
+            ? "var(--primary-subtle)"
+            : "transparent",
+      cursor: "pointer",
+    };
+  },
 };
 
 type AppMultiSelectProps = Omit<

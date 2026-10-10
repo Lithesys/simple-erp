@@ -29,6 +29,8 @@ import { SearchInputField } from "@/components/search-input-field";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import type { DataColumn } from "@/components/data-table";
 import { AppTable } from "@/components/app-table";
+import { currentMonthDateRange, type DateRange } from "@/lib/debt-date-range";
+import { usePreference } from "@/lib/preferences";
 
 type DebtRow = {
   id: string;
@@ -43,8 +45,6 @@ type DebtRow = {
 };
 
 type DebtItem = { id: string; name: string };
-
-type DateRange = { from: string; to: string };
 
 const pageSize = 20;
 const initialSort: DataTableSort = { key: "debt_date", direction: "desc" };
@@ -103,7 +103,10 @@ export function DebtManagement({
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounce(query);
   const [status, setStatus] = useState("all");
-  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
+  const [dateRange, setDateRange, dateRangeReady] = usePreference<DateRange>(
+    "debts.date-range",
+    currentMonthDateRange(),
+  );
   const [filterCustomer, setFilterCustomer] = useState<CustomerContact>({
     id: "",
     name: "",
@@ -160,7 +163,15 @@ export function DebtManagement({
 
   const itemOptions = useMemo<AppSelectOption[]>(
     () => [
-      ...(canCreate ? [{ value: createDebtItemOption, label: "Tạo mới" }] : []),
+      ...(canCreate
+        ? [
+            {
+              value: createDebtItemOption,
+              label: "Tạo mới",
+              appearance: "primary" as const,
+            },
+          ]
+        : []),
       { value: allDebtItemsOption, label: "Tất cả loại nợ" },
       ...debtItems.map((item) => ({ value: item, label: item })),
     ],
@@ -168,7 +179,11 @@ export function DebtManagement({
   );
   const quickItemOptions = useMemo<AppSelectOption[]>(
     () => [
-      { value: createDebtItemOption, label: "Tạo mới" },
+      {
+        value: createDebtItemOption,
+        label: "Tạo mới",
+        appearance: "primary",
+      },
       ...debtTypes.map((item) => ({ value: item.name, label: item.name })),
     ],
     [debtTypes],
@@ -197,6 +212,7 @@ export function DebtManagement({
 
   useEffect(() => {
     let active = true;
+    if (!dateRangeReady) return;
     if (!canViewRows) {
       finishInitialLoad();
       return;
@@ -245,6 +261,7 @@ export function DebtManagement({
     };
   }, [
     canViewRows,
+    dateRangeReady,
     debouncedQuery,
     dateRange,
     finishInitialLoad,
@@ -666,7 +683,7 @@ export function DebtManagement({
         />
       ),
     },
-    ...(canUpdate || canDelete
+    ...(canCreate || canUpdate || canDelete
       ? [
           {
             key: "actions",
@@ -773,12 +790,27 @@ export function DebtManagement({
                 aria-label="Ngày nợ mới"
                 value={quickDebtDate}
                 onChange={(event) => setQuickDebtDate(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void createDebt();
+                  }
+                }}
               />
             );
           else if (column.key === "status")
             value = <AppBadge tone="danger">Đang nợ</AppBadge>;
           else if (column.key === "paid_date")
             value = <span className="muted">—</span>;
+          else if (column.key === "actions")
+            value = (
+              <span
+                className="debt-quick-add-note"
+                title="Điền đủ các ô bắt buộc rồi nhấn Enter tại ô số lượng hoặc ngày nợ để tự động tạo khoản nợ."
+              >
+                Thêm nhanh
+              </span>
+            );
           return (
             <AppTable.Cell key={column.key} align={column.align}>
               {value}
@@ -844,7 +876,7 @@ export function DebtManagement({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 5,
+                // marginBottom: 5,
               }}
             >
               <label htmlFor="debt-filter-item">Loại nợ</label>
@@ -856,8 +888,9 @@ export function DebtManagement({
                   title="Quản lý loại nợ"
                   style={{
                     color: "var(--primary)",
-                    minHeight: 20,
-                    padding: "4px",
+                    minHeight: 19,
+                    padding: "3px",
+                    borderRadius: "var(--radius-sm)",
                   }}
                   onClick={() => setTypeManagerOpen(true)}
                 >

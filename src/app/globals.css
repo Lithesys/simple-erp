@@ -290,9 +290,9 @@ textarea.field {
 }
 .form-label {
   display: grid;
-  gap: 7px;
+  gap: 6px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   font-weight: var(--weight-medium);
 }
 .alert {
@@ -1696,6 +1696,12 @@ body {
 }
 .debt-quick-add-row .pos-customer-picker {
   min-width: 170px;
+}
+.debt-quick-add-note {
+  color: var(--text-secondary);
+  cursor: help;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
 }
 .customer-picker-input {
   display: block;
