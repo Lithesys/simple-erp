@@ -13,6 +13,7 @@ type Props = {
   style?: React.CSSProperties;
   ariaLabel?: string;
   id?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   selectOnClick?: boolean;
 };
@@ -40,7 +41,10 @@ function sanitizeInput(value: string) {
   const hasDecimal = decimalIndex >= 0;
   const integer = hasDecimal ? unsigned.slice(0, decimalIndex) : unsigned;
   const fraction = hasDecimal
-    ? unsigned.slice(decimalIndex + 1).replace(/\./g, "").slice(0, MAX_DECIMAL_PLACES)
+    ? unsigned
+        .slice(decimalIndex + 1)
+        .replace(/\./g, "")
+        .slice(0, MAX_DECIMAL_PLACES)
     : "";
 
   return sign + integer + (hasDecimal ? `.${fraction}` : "");
@@ -55,6 +59,7 @@ export function NumberInputField({
   style,
   ariaLabel,
   id,
+  inputRef,
   onKeyDown,
   selectOnClick = false,
 }: Props) {
@@ -64,6 +69,7 @@ export function NumberInputField({
   return (
     <AppInput
       id={id}
+      ref={inputRef}
       className={className}
       style={style}
       inputMode="decimal"

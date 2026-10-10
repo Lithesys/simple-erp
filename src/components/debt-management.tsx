@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
 import { useDebounce } from "@/lib/debounce";
 import { createClient } from "@/lib/supabase/client";
 import { todayLocal } from "@/lib/format";
 import { formatQuantity } from "@/lib/format";
 import { AppButton } from "@/components/app-button";
+import { AppBadge } from "@/components/app-badge";
 import { AppInput } from "@/components/app-input";
+import { AppPagination } from "@/components/app-pagination";
 import { AppSelect, type AppSelectOption } from "@/components/app-select";
-import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
-import { CustomerPicker, type CustomerContact } from "@/components/customer-picker";
+import {
+  ConfirmDialog,
+  type ConfirmRequest,
+} from "@/components/confirm-dialog";
+import {
+  CustomerPicker,
+  type CustomerContact,
+} from "@/components/customer-picker";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { DateRangeInput } from "@/components/date-range-input";
 import { InlineEditField } from "@/components/inline-edit-field";
@@ -33,7 +42,6 @@ type DebtRow = {
   total_quantity: number;
 };
 
-type DebtMode = "list" | "report";
 type DateRange = { from: string; to: string };
 
 const pageSize = 20;
@@ -44,15 +52,6 @@ function formatDebtDate(value: string | null) {
   if (!value) return "";
   const [year, month, day] = value.slice(0, 10).split("-");
   return year && month && day ? `${day}/${month}/${year}` : value;
-}
-
-function currentMonthRange(): DateRange {
-  const [year, month] = todayLocal().split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return {
-    from: `${year}-${String(month).padStart(2, "0")}-01`,
-    to: `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`,
-  };
 }
 
 function parseInlineDate(value: string, allowEmpty: boolean) {
@@ -88,9 +87,6 @@ export function DebtManagement({
   canReport: boolean;
 }) {
   const supabase = createClient();
-  const [mode, setMode] = useState<DebtMode>(() =>
-    canRead || canUpdate || canDelete ? "list" : canReport ? "report" : "list",
-  );
   const [rows, setRows] = useState<DebtRow[]>([]);
   const [debtItems, setDebtItems] = useState<string[]>([]);
   const [page, setPage] = useState(0);
@@ -102,15 +98,14 @@ export function DebtManagement({
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounce(query);
   const [status, setStatus] = useState("all");
-  const [listRange, setListRange] = useState<DateRange>({ from: "", to: "" });
-  const [reportCustomer, setReportCustomer] = useState<CustomerContact>({
+  const [dateRange, setDateRange] = useState<DateRange>({ from: "", to: "" });
+  const [filterCustomer, setFilterCustomer] = useState<CustomerContact>({
     id: "",
     name: "",
     phone: "",
     address: "",
   });
-  const [reportItem, setReportItem] = useState("");
-  const [reportRange, setReportRange] = useState<DateRange>(currentMonthRange);
+  const [filterItem, setFilterItem] = useState("");
   const [quickCustomer, setQuickCustomer] = useState<CustomerContact>({
     id: "",
     name: "",
@@ -120,6 +115,9 @@ export function DebtManagement({
   const [quickItem, setQuickItem] = useState("");
   const [quickQuantity, setQuickQuantity] = useState("");
   const [quickDebtDate, setQuickDebtDate] = useState(todayLocal());
+  const quickCustomerInputRef = useRef<HTMLInputElement>(null);
+  const quickItemInputRef = useRef<HTMLInputElement>(null);
+  const quickQuantityInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<DebtRow | null>(null);
   const [editCustomer, setEditCustomer] = useState<CustomerContact>({
     id: "",
@@ -131,18 +129,22 @@ export function DebtManagement({
   const [editQuantity, setEditQuantity] = useState("");
   const [editDebtDate, setEditDebtDate] = useState("");
   const [editPaidDate, setEditPaidDate] = useState("");
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
+    null,
+  );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const canList = canRead || canUpdate || canDelete;
-  const canViewRows = mode === "report" ? canReport : canList;
-  const reportFiltersComplete = Boolean(reportCustomer.id && reportItem);
-  const displayedRows = mode === "report" && !reportFiltersComplete ? [] : rows;
-  const displayedTotal = mode === "report" && !reportFiltersComplete ? 0 : total;
-  const displayedQuantity = mode === "report" && !reportFiltersComplete ? 0 : totalQuantity;
+  const summaryFiltersComplete = Boolean(filterCustomer.id && filterItem);
+  const canViewRows = canList || (canReport && summaryFiltersComplete);
+  const showSummaryRow = canReport && summaryFiltersComplete;
+  const canLoadDebtFilters = canList || canReport;
+  const displayedRows = canViewRows ? rows : [];
+  const displayedTotal = canViewRows ? total : 0;
+  const displayedQuantity = canViewRows ? totalQuantity : 0;
 
   const itemOptions = useMemo<AppSelectOption[]>(
     () => debtItems.map((item) => ({ value: item, label: item })),
@@ -151,7 +153,8 @@ export function DebtManagement({
 
   useEffect(() => {
     try {
-      const previousItem = window.localStorage.getItem(lastItemStorageKey) ?? "";
+      const previousItem =
+        window.localStorage.getItem(lastItemStorageKey) ?? "";
       if (previousItem)
         window.requestAnimationFrame(() => setQuickItem(previousItem));
     } catch {
@@ -160,26 +163,32 @@ export function DebtManagement({
   }, []);
 
   useEffect(() => {
+    if (!canCreate) return;
+    function focusCustomer(event: KeyboardEvent) {
+      if (event.key !== "F4" || editing || busy) return;
+      event.preventDefault();
+      quickCustomerInputRef.current?.focus();
+    }
+    window.addEventListener("keydown", focusCustomer);
+    return () => window.removeEventListener("keydown", focusCustomer);
+  }, [busy, canCreate, editing]);
+
+  useEffect(() => {
     let active = true;
     if (!canViewRows) {
-      finishInitialLoad();
-      return;
-    }
-    if (mode === "report" && (!reportCustomer.id || !reportItem)) {
       finishInitialLoad();
       return;
     }
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
-          const range = mode === "report" ? reportRange : listRange;
           const result = await supabase.rpc("search_debts", {
-            p_query: mode === "list" ? debouncedQuery.trim() : "",
-            p_status: mode === "list" ? status : "all",
-            p_customer_id: mode === "report" ? reportCustomer.id : null,
-            p_item: mode === "report" ? reportItem : null,
-            p_from: range.from || null,
-            p_to: range.to || null,
+            p_query: debouncedQuery.trim(),
+            p_status: status,
+            p_customer_id: filterCustomer.id || null,
+            p_item: filterItem || null,
+            p_from: dateRange.from || null,
+            p_to: dateRange.to || null,
             p_limit: pageSize,
             p_offset: page * pageSize,
             p_sort: sort.key,
@@ -195,7 +204,11 @@ export function DebtManagement({
           if (page > 0 && data.length === 0) setPage((current) => current - 1);
         } catch (caught) {
           if (!active) return;
-          setError(caught instanceof Error ? caught.message : "Không tải được danh sách nợ.");
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được danh sách nợ.",
+          );
           setRows([]);
           setTotal(0);
           setTotalQuantity(0);
@@ -211,13 +224,11 @@ export function DebtManagement({
   }, [
     canViewRows,
     debouncedQuery,
+    dateRange,
     finishInitialLoad,
-    listRange,
-    mode,
     page,
-    reportCustomer.id,
-    reportItem,
-    reportRange,
+    filterCustomer.id,
+    filterItem,
     revision,
     sort,
     status,
@@ -226,7 +237,7 @@ export function DebtManagement({
 
   useEffect(() => {
     let active = true;
-    if (!canViewRows) return;
+    if (!canLoadDebtFilters) return;
     void (async () => {
       const result = await supabase
         .from("debts")
@@ -243,7 +254,7 @@ export function DebtManagement({
     return () => {
       active = false;
     };
-  }, [canViewRows, revision, supabase]);
+  }, [canLoadDebtFilters, revision, supabase]);
 
   function rememberItem(value: string) {
     setQuickItem(value);
@@ -259,13 +270,6 @@ export function DebtManagement({
     }
   }
 
-  function changeMode(nextMode: DebtMode) {
-    if (nextMode === "report" && !canReport) return;
-    if (nextMode === "list" && !canList) return;
-    setMode(nextMode);
-    setPage(0);
-  }
-
   async function createDebt() {
     if (!canCreate || busy) return;
     setError("");
@@ -276,7 +280,7 @@ export function DebtManagement({
       return;
     }
     if (!item) {
-      setError("Vui lòng nhập item nợ.");
+      setError("Vui lòng nhập loại nợ.");
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -288,26 +292,40 @@ export function DebtManagement({
       return;
     }
     setBusy(true);
-    const result = await supabase.from("debts").insert({
-      customer_id: quickCustomer.id,
-      debt_item: item,
-      quantity: amount,
-      debt_date: quickDebtDate,
-    });
-    setBusy(false);
-    if (result.error) {
-      setError(result.error.message);
-      return;
+    try {
+      const result = await supabase.from("debts").insert({
+        customer_id: quickCustomer.id,
+        debt_item: item,
+        quantity: amount,
+        debt_date: quickDebtDate,
+      });
+      if (result.error) throw result.error;
+      rememberItem(item);
+      setQuickCustomer({ id: "", name: "", phone: "", address: "" });
+      setQuickQuantity("");
+      setPage(0);
+      setRevision((current) => current + 1);
+      toast.success("Đã tạo khoản nợ.");
+      window.requestAnimationFrame(() =>
+        quickCustomerInputRef.current?.focus(),
+      );
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Không tạo được khoản nợ.",
+      );
+    } finally {
+      setBusy(false);
     }
-    rememberItem(item);
-    setQuickQuantity("");
-    setPage(0);
-    setRevision((current) => current + 1);
   }
 
   async function updateDebt(
     id: string,
-    values: Partial<Pick<DebtRow, "customer_id" | "debt_item" | "quantity" | "debt_date" | "paid_date">>,
+    values: Partial<
+      Pick<
+        DebtRow,
+        "customer_id" | "debt_item" | "quantity" | "debt_date" | "paid_date"
+      >
+    >,
   ) {
     setError("");
     setBusyRowId(id);
@@ -350,7 +368,7 @@ export function DebtManagement({
     if (!editing || busy) return;
     const amount = Number(editQuantity);
     if (!editCustomer.id || !editItem.trim()) {
-      setError("Vui lòng chọn khách hàng và nhập item nợ.");
+      setError("Vui lòng chọn khách hàng và nhập loại nợ.");
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -407,12 +425,12 @@ export function DebtManagement({
       key: "customer_name",
       label: "Khách hàng",
       value: (row) => row.customer_name,
-      total: mode === "report" ? <strong>Tổng</strong> : undefined,
+      total: showSummaryRow ? <strong>Tổng</strong> : undefined,
       render: (row) => row.customer_name,
     },
     {
       key: "debt_item",
-      label: "Item nợ",
+      label: "Loại nợ",
       value: (row) => row.debt_item,
       render: (row) => row.debt_item,
     },
@@ -421,7 +439,7 @@ export function DebtManagement({
       label: "Số lượng nợ",
       value: (row) => row.quantity,
       align: "right",
-      total: mode === "report" ? formatQuantity(displayedQuantity) : undefined,
+      total: showSummaryRow ? formatQuantity(displayedQuantity) : undefined,
       render: (row) => formatQuantity(row.quantity),
     },
     {
@@ -451,12 +469,14 @@ export function DebtManagement({
         <AppButton
           variant="ghost"
           type="button"
-          className={`debt-status${row.paid_date ? " debt-status--paid" : " debt-status--unpaid"}`}
+          className="debt-status"
           disabled={!canUpdate || busyRowId === row.id}
           aria-label={row.paid_date ? "Đánh dấu đang nợ" : "Đánh dấu đã trả nợ"}
           onClick={() => void togglePaid(row)}
         >
-          {row.paid_date ? "Đã trả" : "Đang nợ"}
+          <AppBadge tone={row.paid_date ? "success" : "danger"}>
+            {row.paid_date ? "Đã trả" : "Đang nợ"}
+          </AppBadge>
         </AppButton>
       ),
     },
@@ -527,9 +547,17 @@ export function DebtManagement({
               <CustomerPicker
                 searchOnly
                 searchLabel="Khách hàng"
+                showInputLabel={false}
+                showSearchIcon={false}
+                inputRef={quickCustomerInputRef}
                 placeholder="Tìm khách hàng"
                 value={quickCustomer}
                 onChange={setQuickCustomer}
+                onEnter={() =>
+                  window.requestAnimationFrame(() =>
+                    quickItemInputRef.current?.focus(),
+                  )
+                }
                 disabled={busy}
               />
             );
@@ -537,11 +565,18 @@ export function DebtManagement({
             value = (
               <AppInput
                 className="field debt-quick-input"
-                aria-label="Item nợ mới"
+                aria-label="Loại nợ mới"
+                ref={quickItemInputRef}
                 maxLength={160}
-                placeholder="Item nợ"
+                placeholder="Loại nợ"
                 value={quickItem}
                 onChange={(event) => rememberItem(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    quickQuantityInputRef.current?.focus();
+                  }
+                }}
               />
             );
           else if (column.key === "quantity")
@@ -549,10 +584,17 @@ export function DebtManagement({
               <NumberInputField
                 className="field debt-quick-input"
                 ariaLabel="Số lượng nợ mới"
+                inputRef={quickQuantityInputRef}
                 value={quickQuantity}
                 min={0}
                 step={0.001}
                 onChange={setQuickQuantity}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void createDebt();
+                  }
+                }}
               />
             );
           else if (column.key === "debt_date")
@@ -566,21 +608,9 @@ export function DebtManagement({
               />
             );
           else if (column.key === "status")
-            value = <span className="debt-status debt-status--unpaid">Đang nợ</span>;
-          else if (column.key === "paid_date") value = <span className="muted">—</span>;
-          else if (column.key === "actions")
-            value = (
-              <AppButton
-                variant="primary"
-                type="button"
-                className="debt-quick-add-button"
-                disabled={busy}
-                aria-label="Thêm khoản nợ"
-                onClick={() => void createDebt()}
-              >
-                <Plus size={15} /> Thêm
-              </AppButton>
-            );
+            value = <AppBadge tone="danger">Đang nợ</AppBadge>;
+          else if (column.key === "paid_date")
+            value = <span className="muted">—</span>;
           return (
             <AppTable.Cell key={column.key} align={column.align}>
               {value}
@@ -592,8 +622,8 @@ export function DebtManagement({
   }
 
   const emptyMessage =
-    mode === "report" && !reportFiltersComplete
-      ? "Chọn khách hàng và item nợ để xem báo cáo."
+    !canList && canReport && !summaryFiltersComplete
+      ? "Chọn khách hàng và loại nợ để xem báo cáo."
       : !canViewRows
         ? "Bạn có quyền thêm khoản nợ nhưng chưa được cấp quyền xem danh sách."
         : "Không tìm thấy khoản nợ phù hợp.";
@@ -609,117 +639,83 @@ export function DebtManagement({
       <div className="customer-table-workspace debt-workspace">
         <aside className="product-filters card debt-filter-panel">
           <h2 className="filter-panel-title">Bộ lọc</h2>
-          <div className="debt-mode-switch" role="group" aria-label="Chế độ công nợ">
-            <AppButton
-              variant={mode === "list" ? "primary" : "secondary"}
-              type="button"
-              aria-pressed={mode === "list"}
-              disabled={!canList}
-              onClick={() => changeMode("list")}
-            >
-              Danh sách nợ
-            </AppButton>
-            <AppButton
-              variant={mode === "report" ? "primary" : "secondary"}
-              type="button"
-              aria-pressed={mode === "report"}
-              disabled={!canReport}
-              title={!canReport ? "Tài khoản chưa được cấp quyền xem báo cáo nợ." : undefined}
-              onClick={() => changeMode("report")}
-            >
-              Báo cáo nợ
-            </AppButton>
+          <label className="form-label">
+            Khoảng ngày nợ
+            <DateRangeInput
+              ariaLabel="Lọc khoảng ngày nợ"
+              start={dateRange.from}
+              end={dateRange.to}
+              onChange={(from, to) => {
+                setDateRange({ from, to });
+                setPage(0);
+              }}
+            />
+          </label>
+          <div className="form-label">
+            Khách hàng
+            <CustomerPicker
+              searchOnly
+              searchLabel="Khách hàng"
+              showInputLabel={false}
+              showSearchIcon={false}
+              placeholder="Tìm khách hàng"
+              value={filterCustomer}
+              onChange={(value) => {
+                setFilterCustomer(value);
+                setPage(0);
+              }}
+              disabled={false}
+            />
           </div>
-          {mode === "list" ? (
-            <>
-              <label className="form-label">
-                Tìm khoản nợ
-                <SearchInputField
-                  aria-label="Tìm theo khách hàng hoặc item nợ"
-                  placeholder="Khách hàng hoặc item nợ"
-                  value={query}
-                  onChange={(value) => {
-                    setQuery(value);
-                    setPage(0);
-                  }}
-                />
-              </label>
-              <label className="form-label">
-                Trạng thái
-                <AppSelect
-                  ariaLabel="Lọc theo trạng thái nợ"
-                  options={[
-                    { value: "all", label: "Tất cả trạng thái" },
-                    { value: "unpaid", label: "Đang nợ" },
-                    { value: "paid", label: "Đã trả" },
-                  ]}
-                  value={status}
-                  onChange={(value) => {
-                    setStatus(value);
-                    setPage(0);
-                  }}
-                />
-              </label>
-              <label className="form-label">
-                Ngày nợ
-                <DateRangeInput
-                  ariaLabel="Lọc khoảng ngày nợ"
-                  start={listRange.from}
-                  end={listRange.to}
-                  onChange={(from, to) => {
-                    setListRange({ from, to });
-                    setPage(0);
-                  }}
-                />
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="form-label">
-                Khách hàng <span aria-hidden="true">*</span>
-                <CustomerPicker
-                  searchOnly
-                  searchLabel="Khách hàng"
-                  placeholder="Tìm khách hàng"
-                  value={reportCustomer}
-                  onChange={(value) => {
-                    setReportCustomer(value);
-                    if (value.id) setQuickCustomer(value);
-                    setPage(0);
-                  }}
-                  disabled={false}
-                />
-              </label>
-              <label className="form-label">
-                Item nợ <span aria-hidden="true">*</span>
-                <AppSelect
-                  ariaLabel="Item nợ trong báo cáo"
-                  options={itemOptions}
-                  value={reportItem}
-                  onChange={(value) => {
-                    setReportItem(value);
-                    if (value) rememberItem(value);
-                    setPage(0);
-                  }}
-                  placeholder="Chọn item nợ"
-                  isSearchable
-                />
-              </label>
-              <label className="form-label">
-                Khoảng ngày nợ
-                <DateRangeInput
-                  ariaLabel="Khoảng ngày báo cáo nợ"
-                  start={reportRange.from}
-                  end={reportRange.to}
-                  onChange={(from, to) => {
-                    setReportRange({ from, to });
-                    setPage(0);
-                  }}
-                />
-              </label>
-              <p className="muted debt-required-note">Chọn đủ khách hàng và item nợ để xem báo cáo.</p>
-            </>
+          <label className="form-label">
+            Loại nợ
+            <AppSelect
+              ariaLabel="Lọc theo loại nợ"
+              options={itemOptions}
+              value={filterItem}
+              onChange={(value) => {
+                setFilterItem(value);
+                setPage(0);
+              }}
+              placeholder="Tất cả loại nợ"
+              isSearchable
+              showSearchIcon={false}
+            />
+          </label>
+          {canReport && (
+            <p className="muted debt-summary-hint">
+              Chọn khách hàng và loại nợ để hiện hàng Tổng.
+            </p>
           )}
+          <label className="form-label">
+            Tìm khoản nợ
+            <SearchInputField
+              showSearchIcon={false}
+              aria-label="Tìm theo khách hàng hoặc loại nợ"
+              placeholder="Khách hàng hoặc loại nợ"
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(0);
+              }}
+            />
+          </label>
+          <label className="form-label">
+            Trạng thái
+            <AppSelect
+              ariaLabel="Lọc theo trạng thái nợ"
+              options={[
+                { value: "all", label: "Tất cả trạng thái" },
+                { value: "unpaid", label: "Đang nợ" },
+                { value: "paid", label: "Đã trả" },
+              ]}
+              value={status}
+              onChange={(value) => {
+                setStatus(value);
+                setPage(0);
+              }}
+            />
+          </label>
         </aside>
         <div className="debt-results">
           {error && (
@@ -743,40 +739,22 @@ export function DebtManagement({
                 rows={displayedRows}
                 rowKey={(row) => row.id}
                 totalRows={displayedTotal}
-                showSummaryRow={mode === "report"}
+                showSummaryRow={showSummaryRow}
                 leadingRows={renderQuickAddRow}
                 empty={emptyMessage}
                 toolbarSummary={
                   <span>
-                    {mode === "report" ? "Tổng số lượng:" : "Số khoản nợ:"}{" "}
-                    <b>{mode === "report" ? formatQuantity(displayedQuantity) : displayedTotal}</b>
+                    Số khoản nợ: <b>{displayedTotal}</b>
                   </span>
                 }
                 columns={columns}
               />
-              <div className="pagination">
-                <span>
-                  Trang {page + 1} / {Math.max(1, Math.ceil(displayedTotal / pageSize))}
-                </span>
-                <div>
-                  <AppButton
-                    variant="secondary"
-                    type="button"
-                    disabled={page === 0}
-                    onClick={() => setPage((current) => Math.max(0, current - 1))}
-                  >
-                    Trước
-                  </AppButton>
-                  <AppButton
-                    variant="secondary"
-                    type="button"
-                    disabled={(page + 1) * pageSize >= displayedTotal}
-                    onClick={() => setPage((current) => current + 1)}
-                  >
-                    Sau
-                  </AppButton>
-                </div>
-              </div>
+              <AppPagination
+                page={page}
+                pageSize={pageSize}
+                totalRows={displayedTotal}
+                onPageChange={setPage}
+              />
             </section>
           )}
         </div>
@@ -824,7 +802,7 @@ export function DebtManagement({
                 />
               </label>
               <label className="form-label">
-                Item nợ
+                Loại nợ
                 <AppInput
                   className="field"
                   required

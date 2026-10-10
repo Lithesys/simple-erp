@@ -19,6 +19,7 @@ type AppSelectProps = {
   isDisabled?: boolean;
   isClearable?: boolean;
   isSearchable?: boolean;
+  showSearchIcon?: boolean;
 };
 
 const styles: StylesConfig<
@@ -126,6 +127,7 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
     isDisabled = false,
     isClearable = false,
     isSearchable = false,
+    showSearchIcon = true,
     isMulti = false,
   } = props;
   const generatedId = useId();
@@ -170,7 +172,9 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       filterOption={(option, inputValue) =>
         matchesSearchQuery(option.label, inputValue)
       }
-      components={isSearchable ? { Input: SearchInput } : undefined}
+      components={
+        isSearchable && showSearchIcon ? { Input: SearchInput } : undefined
+      }
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? "fixed" : "absolute"}
       styles={styles}

@@ -185,6 +185,7 @@ export function CustomerManagement({
           </label>
           <SearchInputField
             id="customer-search"
+            showSearchIcon={false}
             aria-label="Tìm khách hàng"
             placeholder="Tên, số điện thoại hoặc địa chỉ"
             value={query}

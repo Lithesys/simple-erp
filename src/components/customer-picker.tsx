@@ -2,8 +2,8 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import { SearchInputField } from "@/components/search-input-field";
 import type { Customer } from "@/lib/customers";
@@ -23,6 +23,9 @@ export function CustomerPicker({
   compact = false,
   searchOnly = false,
   searchLabel = "Tên khách hàng",
+  showInputLabel = true,
+  showSearchIcon = true,
+  onEnter,
   placeholder = "Tìm tên / số điện thoại hoặc nhập khách lẻ · F4",
   suggestionsEnabled = true,
 }: {
@@ -33,6 +36,9 @@ export function CustomerPicker({
   compact?: boolean;
   searchOnly?: boolean;
   searchLabel?: string;
+  showInputLabel?: boolean;
+  showSearchIcon?: boolean;
+  onEnter?: () => void;
   placeholder?: string;
   suggestionsEnabled?: boolean;
 }) {
@@ -44,6 +50,9 @@ export function CustomerPicker({
   const [activeIndex, setActiveIndex] = useState(0);
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState(false);
+  const localInputRef = useRef<HTMLInputElement>(null);
+  const resolvedInputRef = inputRef ?? localInputRef;
+  const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open || !suggestionsEnabled) return;
     let active = true;
@@ -113,6 +122,49 @@ export function CustomerPicker({
       window.clearTimeout(fallbackTimer);
     };
   }, [open, value.name, suggestionsEnabled, supabase, queryClient]);
+
+  useLayoutEffect(() => {
+    if (!open || !suggestionsEnabled) return;
+
+    function updateMenuPosition() {
+      const input = resolvedInputRef.current;
+      const menu = menuRef.current;
+      if (!input || !menu) return;
+
+      const rect = input.getBoundingClientRect();
+      const viewportPadding = 8;
+      const availableBelow = Math.max(
+        0,
+        window.innerHeight - rect.bottom - viewportPadding,
+      );
+      const availableAbove = Math.max(0, rect.top - viewportPadding);
+      const openAbove = availableBelow < 220 && availableAbove > availableBelow;
+      const width = Math.min(rect.width, window.innerWidth - viewportPadding * 2);
+      const left = Math.min(
+        Math.max(rect.left, viewportPadding),
+        window.innerWidth - width - viewportPadding,
+      );
+
+      menu.style.left = `${left}px`;
+      menu.style.width = `${width}px`;
+      menu.style.maxHeight = `${Math.min(
+        280,
+        openAbove ? availableAbove : availableBelow,
+      )}px`;
+      menu.style.top = openAbove ? "auto" : `${rect.bottom + 4}px`;
+      menu.style.bottom = openAbove
+        ? `${window.innerHeight - rect.top + 4}px`
+        : "auto";
+    }
+
+    updateMenuPosition();
+    window.addEventListener("resize", updateMenuPosition);
+    window.addEventListener("scroll", updateMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition, true);
+    };
+  }, [inputRef, open, resolvedInputRef, suggestionsEnabled]);
   function choose(customer: Customer) {
     onChange({
       id: customer.id,
@@ -138,14 +190,21 @@ export function CustomerPicker({
         className="pos-customer-search"
         style={{ position: "relative" }}
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget))
+          const nextTarget = event.relatedTarget;
+          if (
+            !event.currentTarget.contains(nextTarget) &&
+            !menuRef.current?.contains(nextTarget)
+          )
             setOpen(false);
         }}
       >
-        <label className="form-label">
-          {searchLabel}
+        <div className={showInputLabel ? "form-label" : undefined}>
+          {showInputLabel && <span>{searchLabel}</span>}
           <SearchInputField
-            ref={inputRef}
+            ref={resolvedInputRef}
+            className={showSearchIcon ? "" : "customer-picker-input"}
+            showSearchIcon={showSearchIcon}
+            aria-label={searchLabel}
             role="combobox"
             aria-keyshortcuts="F4"
             aria-autocomplete="list"
@@ -153,7 +212,7 @@ export function CustomerPicker({
             aria-controls={suggestionsEnabled ? listboxId : undefined}
             aria-activedescendant={
               open && suggestionsEnabled && rows[activeIndex]
-              ? `${listboxId}-option-${activeIndex}`
+                ? `${listboxId}-option-${activeIndex}`
                 : undefined
             }
             autoComplete="off"
@@ -175,6 +234,16 @@ export function CustomerPicker({
             }}
             onKeyDown={(event) => {
               if (event.key === "Escape") setOpen(false);
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (open && rows[activeIndex]) {
+                  choose(rows[activeIndex]);
+                  onEnter?.();
+                } else if (value.id) {
+                  onEnter?.();
+                }
+                return;
+              }
               if (!open || !rows.length) return;
               if (event.key === "ArrowDown") {
                 event.preventDefault();
@@ -184,28 +253,33 @@ export function CustomerPicker({
                 event.preventDefault();
                 setActiveIndex((activeIndex + rows.length - 1) % rows.length);
               }
-              if (event.key === "Enter") {
-                event.preventDefault();
-                choose(rows[activeIndex]);
-              }
             }}
           />
-        </label>
-        {open && suggestionsEnabled && (
+        </div>
+      </div>
+      {open &&
+        suggestionsEnabled &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
+            ref={menuRef}
             className="card"
             id={listboxId}
             role="listbox"
             aria-label="Gợi ý khách hàng"
             style={{
-              position: "absolute",
-              top: "100%",
+              position: "fixed",
               left: 0,
-              right: 0,
-              zIndex: 25,
-              maxHeight: 280,
+              top: 0,
+              zIndex: 120,
+              width: 0,
+              maxHeight: 0,
               overflowY: "auto",
               padding: 4,
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget))
+                setOpen(false);
             }}
           >
             {rows.map((customer, index) => (
@@ -216,7 +290,6 @@ export function CustomerPicker({
                 aria-selected={activeIndex === index}
                 id={`${listboxId}-option-${index}`}
                 key={customer.id}
-
                 style={{
                   width: "100%",
                   display: "block",
@@ -245,9 +318,9 @@ export function CustomerPicker({
                 {status}
               </div>
             )}
-          </div>
+          </div>,
+          document.body,
         )}
-      </div>
       {!searchOnly &&
         (compact ? (
           <details className="pos-customer-contacts">

@@ -3,7 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Boxes } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -22,6 +22,64 @@ export default function LoginPage() {
     defaultValues: { username: "", password: "" },
   });
   const [error, setError] = useState("");
+  const localTestLoginStarted = useRef(false);
+
+  const finishLogin = useCallback(
+    async (result: {
+      access_token?: string;
+      refresh_token?: string;
+      error?: string;
+    }) => {
+      if (!result.access_token || !result.refresh_token) {
+        setError(result.error || "Không thể tạo phiên đăng nhập. Vui lòng thử lại.");
+        return;
+      }
+      const { error: authError } = await createClient().auth.setSession({
+        access_token: result.access_token,
+        refresh_token: result.refresh_token,
+      });
+      if (authError) {
+        setError("Không thể tạo phiên đăng nhập. Vui lòng thử lại.");
+        return;
+      }
+      const access = await getUserPermissions();
+      router.replace(getLandingPath(access?.permissions || []));
+      router.refresh();
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "development" ||
+      localTestLoginStarted.current
+    )
+      return;
+
+    const role = new URLSearchParams(window.location.search).get("local-test");
+    if (!role) return;
+    if (role !== "admin" && role !== "employee") return;
+
+    localTestLoginStarted.current = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/local-test-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setError(result.error || "Không thể đăng nhập tài khoản kiểm thử.");
+          return;
+        }
+        await finishLogin(result);
+      } catch {
+        setError("Không thể đăng nhập tài khoản kiểm thử lúc này.");
+      }
+    })();
+  }, [finishLogin]);
+
   async function submit(values: { username: string; password: string }) {
     setError("");
     if (!isSupabaseConfigured()) {
@@ -40,17 +98,7 @@ export default function LoginPage() {
       setError(result.error || "Tên đăng nhập hoặc mật khẩu chưa chính xác.");
       return;
     }
-    const { error: authError } = await createClient().auth.setSession({
-      access_token: result.access_token,
-      refresh_token: result.refresh_token,
-    });
-    if (authError) {
-      setError("Không thể tạo phiên đăng nhập. Vui lòng thử lại.");
-      return;
-    }
-    const access = await getUserPermissions();
-    router.replace(getLandingPath(access?.permissions || []));
-    router.refresh();
+    await finishLogin(result);
   }
   return (
     <main className="auth-page">

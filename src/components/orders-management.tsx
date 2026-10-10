@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Eye,
   Pencil,
-  Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -723,7 +722,6 @@ export function OrdersManagement({
             onClick={toggleFilters}
           >
             <span>
-              <Search size={17} aria-hidden="true" />
               {filters.invoice ||
               filters.customer ||
               filters.productSkus.length ||
@@ -863,6 +861,7 @@ export function OrdersManagement({
                 <CustomerPicker
                   searchOnly
                   searchLabel="Theo tên hoặc SĐT khách hàng"
+                  showSearchIcon={false}
                   suggestionsEnabled={canSearchCustomers}
                   disabled={false}
                   value={draftContact}
@@ -907,7 +906,6 @@ export function OrdersManagement({
 
                   onClick={applyFilters}
                 >
-                  <Search size={15} />
                   Tìm kiếm
                 </AppButton>
               </div>

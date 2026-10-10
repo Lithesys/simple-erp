@@ -14,17 +14,17 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 ## Quy trình kiểm thử trình duyệt
 
-1. Chạy `npm run dev` và mở `http://localhost:3000/login` trong browser `@Chrome` được kết nối với ứng dụng ChatGPT desktop. Dùng Chrome profile do người dùng chọn cho bài kiểm thử.
+1. Chạy `npm run dev` và dùng browser `@Chrome` được kết nối với ứng dụng ChatGPT desktop. Dùng Chrome profile do người dùng chọn cho bài kiểm thử.
 2. Nếu `@Chrome` chưa xuất hiện trong menu `@`, bật Chrome trong Settings > Computer Use và dùng profile đã cài ChatGPT extension. Xem [hướng dẫn thiết lập Chrome](https://learn.chatgpt.com/docs/chrome-extension). Không sao chép cookie, session hoặc credentials giữa các profile.
 3. Chỉ dùng Browser Use CLI khi người dùng yêu cầu rõ hoặc `@Chrome` không khả dụng. Không dùng Playwright làm mặc định cho browser test của repo này.
-4. Đăng nhập lần lượt bằng `LOCAL_TEST_ADMIN_ACCOUNT` và `LOCAL_TEST_EMPLOYEE_ACCOUNT`, dùng `LOCAL_TEST_PASSWORD` cho cả hai. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
+4. Đăng nhập tự động theo vai trò bằng URL `http://localhost:3000/login?local-test=admin` và `http://localhost:3000/login?local-test=employee`. Trong development, máy chủ đọc các biến `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT` và `LOCAL_TEST_PASSWORD` từ môi trường; không yêu cầu Louis nhập hay gửi thông tin đăng nhập. Luồng này chỉ hoạt động trên localhost khi chạy `npm run dev`; endpoint trả 404 ngoài development, không trả username/mật khẩu ra trình duyệt và chỉ trả token phiên để ứng dụng mở phiên đăng nhập. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
 5. Kiểm tra danh sách không còn skeleton tải; khi dữ liệu rỗng, xác nhận trạng thái rỗng được hiển thị thay cho skeleton.
 6. Kiểm tra các luồng chỉ đọc dưới đây. Quyền của tài khoản quyết định trang nào phải truy cập được.
 
 ### Admin
 
 - Mở `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt`, `/management/orders`, `/management/price-lists`, `/management/accounts` và `/management/roles`.
-- Ở thanh điều hướng, hover hoặc dùng bàn phím mở menu Khách hàng; xác nhận mục Quản lý nợ dẫn đến `/debt`. Trong Công nợ, kiểm tra bộ lọc Danh sách nợ/Báo cáo nợ, ngày mặc định của báo cáo là tháng hiện tại và báo cáo yêu cầu chọn khách hàng cùng item nợ. Không thêm, sửa, đổi trạng thái hoặc xóa dữ liệu trong kiểm tra chỉ đọc.
+- Ở thanh điều hướng, hover hoặc dùng bàn phím mở menu Khách hàng; xác nhận mục Quản lý nợ dẫn đến `/debt`. Trong Công nợ, kiểm tra danh sách và bộ lọc ngày, khách hàng, loại nợ, từ khóa và trạng thái trên cùng một màn hình. Chọn cả khách hàng và loại nợ để xác nhận hàng tổng tự hiện; không thêm, sửa, đổi trạng thái hoặc xóa dữ liệu trong kiểm tra chỉ đọc.
 - Trên Dashboard, đổi khoảng ngày và xác nhận doanh thu, số đơn, biểu đồ và sản lượng cùng cập nhật. Chỉ xác nhận chỉ số Tiền lời xuất hiện với tài khoản có `products.cost.read`; tài khoản thiếu quyền không được thấy giá trị này.
 - Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
 - Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Xác nhận nút Áp dụng trong bộ chọn ngày tự tải lại Đơn hàng mà không cần bấm Tìm kiếm lần nữa. Không gửi thao tác cập nhật dữ liệu.

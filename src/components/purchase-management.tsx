@@ -12,7 +12,6 @@ import {
   Trash2,
   X,
   Pencil,
-  Search,
   SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -753,7 +752,6 @@ export function PurchaseManagement({
               onClick={() => setFiltersOpen((open) => !open)}
             >
               <span>
-                <Search size={17} aria-hidden="true" />
                 {query ||
                 productFilterQuery ||
                 statusFilters.length !== 2 ||
@@ -774,6 +772,7 @@ export function PurchaseManagement({
                   <label className="form-label">
                     Theo mã đơn nhập
                     <SearchInputField
+                      showSearchIcon={false}
                       aria-label="Tìm mã đơn nhập"
                       placeholder="Mã đơn nhập"
                       value={query}
@@ -784,6 +783,7 @@ export function PurchaseManagement({
                   <label className="form-label">
                     Theo tên, mã hàng hóa
                     <SearchInputField
+                      showSearchIcon={false}
                       aria-label="Tìm hàng hóa trong đơn nhập"
                       placeholder="Tìm tên hoặc mã hàng hóa"
                       value={productFilterQuery}

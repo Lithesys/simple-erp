@@ -256,6 +256,7 @@ export function AccountManagement() {
         <aside className="product-filters card">
           <label className="filter-label">Tìm tài khoản</label>
           <SearchInputField
+            showSearchIcon={false}
             placeholder="Email hoặc tên hiển thị"
             value={query}
             onChange={setQuery}

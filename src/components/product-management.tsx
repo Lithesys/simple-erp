@@ -1019,6 +1019,7 @@ export function ProductManagement({
           <div className="product-search">
             <SearchInputField
               id="product-search"
+              showSearchIcon={false}
               aria-label="Tìm hàng hóa"
               placeholder="Tên hàng hóa"
               value={search}

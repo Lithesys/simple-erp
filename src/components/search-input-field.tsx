@@ -9,20 +9,35 @@ type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   value: string;
   onChange: (value: string) => void;
   onClear?: () => void;
+  showSearchIcon?: boolean;
 };
 
 export const SearchInputField = forwardRef<HTMLInputElement, Props>(
   function SearchInputField(
-    { value, onChange, onClear, className = "", ...props },
+    {
+      value,
+      onChange,
+      onClear,
+      showSearchIcon = true,
+      className = "",
+      ...props
+    },
     ref,
   ) {
+    const classes = [
+      showSearchIcon ? "search-input-field" : "plain-input-field",
+      className,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     return (
-      <label className={`search-input-field ${className}`}>
+      <label className={classes || undefined}>
         <AppInput
           {...props}
           ref={ref}
           className="field"
-          iconLeft={<Search size={15} />}
+          iconLeft={showSearchIcon ? <Search size={15} /> : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
