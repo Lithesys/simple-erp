@@ -2425,8 +2425,8 @@ body {
   border-collapse: collapse;
 }
 svg.lucide {
-  width: 14px !important;
-  height: 14px !important;
+  width: 14px;
+  height: 14px;
   flex: none;
 }
 .pos-remove svg.lucide {
