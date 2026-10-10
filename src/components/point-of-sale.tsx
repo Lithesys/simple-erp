@@ -97,6 +97,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [draftPrint, setDraftPrint] = useState(false);
   const [retryKey, setRetryKey] = useState<string | null>(null);
+  const [discountInputVersion, setDiscountInputVersion] = useState(0);
   const productSearchRef = useRef<HTMLInputElement>(null);
   const customerInputRef = useRef<HTMLInputElement>(null);
   const [activeProductIndex, setActiveProductIndex] = useState(0);
@@ -606,14 +607,18 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       order_no: result.order_no,
       total: Number(result.total),
     });
-    saleForm.reset({
+    const clearedOrder = {
       listId: values.listId,
       customer: "",
       customerPhone: "",
       customerAddress: "",
       discount: 0,
       cart: [],
-    });
+    };
+    resetSaleForm(clearedOrder);
+    updateOrder(activeOrderId, clearedOrder);
+    setQuery("");
+    setDiscountInputVersion((version) => version + 1);
     setRetryKey(null);
     toast.success("Thanh toán thành công · " + result.order_no);
     window.setTimeout(() => window.print(), 300);
@@ -906,6 +911,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
                 rules={{ required: true, min: 0 }}
                 render={({ field }) => (
                   <NumberInputField
+                    key={discountInputVersion}
                     id="discount"
                     className="field pos-discount-input"
                     min={0}
