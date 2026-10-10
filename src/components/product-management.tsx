@@ -1936,7 +1936,7 @@ export function ProductManagement({
                             render={({ field: quantityField }) => (
                               <NumberInputField
                                 ariaLabel={`Số lượng hàng hóa thành phần ${index + 1}`}
-                                min={0.001}
+                                min={0}
                                 step={DECIMAL_INPUT_STEP}
                                 value={quantityField.value}
                                 onChange={quantityField.onChange}
