@@ -5,12 +5,7 @@ import { AppButton } from "@/components/app-button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Boxes,
-  ChevronDown,
-  LogOut,
-  UserRound,
-} from "lucide-react";
+import { Boxes, LogOut, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPermissions } from "@/lib/auth";
 import {
@@ -42,15 +37,15 @@ const nav: { label: string; children: NavChild[] }[] = [
         label: "Danh sách hàng hóa",
         page: "products",
       },
-    ],
-  },
-  {
-    label: "Nhập hàng",
-    children: [
       {
         href: "/management/purchase",
         label: "Danh sách nhập hàng",
         page: "purchase",
+      },
+      {
+        href: "/management/price-lists",
+        label: "Quản lý bảng giá",
+        page: "priceLists",
       },
     ],
   },
@@ -63,16 +58,6 @@ const nav: { label: string; children: NavChild[] }[] = [
         page: "customers",
       },
       { href: "/debt", label: "Quản lý nợ", page: "debt" },
-    ],
-  },
-  {
-    label: "Bảng giá",
-    children: [
-      {
-        href: "/management/price-lists",
-        label: "Quản lý bảng giá",
-        page: "priceLists",
-      },
     ],
   },
   {
@@ -93,9 +78,7 @@ const nav: { label: string; children: NavChild[] }[] = [
   },
   {
     label: "Vai trò",
-    children: [
-      { href: "/management/roles", label: "Vai trò", page: "roles" },
-    ],
+    children: [{ href: "/management/roles", label: "Vai trò", page: "roles" }],
   },
 ];
 
@@ -196,7 +179,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <span>{access.name}</span>
           </Link>
           <span className="user-role">{access.role}</span>
-          <AppButton variant="ghost"
+          <AppButton
+            variant="ghost"
             className="logout-button"
             title="Đăng xuất"
             onClick={async () => {
@@ -224,9 +208,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 className="primary-nav-group"
                 onMouseEnter={() => setOpenMenu(label)}
                 onMouseLeave={() =>
-                  setOpenMenu((current) =>
-                    current === label ? null : current,
-                  )
+                  setOpenMenu((current) => (current === label ? null : current))
                 }
                 onFocus={() => setOpenMenu(label)}
               >
@@ -237,13 +219,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   aria-expanded={expanded}
                   aria-controls={menuId}
                   onClick={() =>
-                    setOpenMenu((current) =>
-                      current === label ? null : label,
-                    )
+                    setOpenMenu((current) => (current === label ? null : label))
                   }
                 >
                   <span>{label}</span>
-                  <ChevronDown size={13} aria-hidden="true" />
                 </button>
                 {expanded && (
                   <div
@@ -261,7 +240,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                             href={href}
                             role="menuitem"
                             aria-current={
-                              pathname === href || pathname.startsWith(href + "/")
+                              pathname === href ||
+                              pathname.startsWith(href + "/")
                                 ? "page"
                                 : undefined
                             }

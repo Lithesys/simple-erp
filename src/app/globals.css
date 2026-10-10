@@ -1616,10 +1616,6 @@ body {
 .primary-nav-link {
   font-size: 12px;
 }
-.primary-nav-link svg {
-  display: block;
-  opacity: 0.7;
-}
 .primary-nav-menu {
   position: absolute;
   z-index: 100;
