@@ -24,7 +24,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 ### Admin
 
 - Mở `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt`, `/management/orders`, `/management/price-lists`, `/management/accounts` và `/management/roles`.
-- Ở thanh điều hướng, hover hoặc dùng bàn phím mở menu Khách hàng; xác nhận mục Quản lý nợ dẫn đến `/debt`. Trong Công nợ, kiểm tra danh sách và bộ lọc ngày, khách hàng, loại nợ, từ khóa và trạng thái trên cùng một màn hình. Chọn cả khách hàng và loại nợ để xác nhận hàng tổng tự hiện; không thêm, sửa, đổi trạng thái hoặc xóa dữ liệu trong kiểm tra chỉ đọc.
+- Ở thanh điều hướng, hover hoặc dùng bàn phím mở menu Khách hàng; xác nhận mục Quản lý nợ dẫn đến `/debt`. Trong Công nợ, kiểm tra danh sách và bộ lọc ngày, khách hàng, loại nợ, từ khóa và trạng thái trên cùng một màn hình. Chọn cả khách hàng và loại nợ để xác nhận hàng tổng tự hiện. Kiểm tra menu Loại nợ có lựa chọn Tạo mới; mở rồi đóng modal tạo mới. Mở nút bút chì, xác nhận bảng quản lý có ô tên và thao tác xóa; không lưu thay đổi hoặc xóa dữ liệu trong kiểm tra chỉ đọc.
 - Trên Dashboard, đổi khoảng ngày và xác nhận doanh thu, số đơn, biểu đồ và sản lượng cùng cập nhật. Chỉ xác nhận chỉ số Tiền lời xuất hiện với tài khoản có `products.cost.read`; tài khoản thiếu quyền không được thấy giá trị này.
 - Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
 - Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Xác nhận nút Áp dụng trong bộ chọn ngày tự tải lại Đơn hàng mà không cần bấm Tìm kiếm lần nữa. Không gửi thao tác cập nhật dữ liệu.

@@ -2,11 +2,12 @@
 :root {
   color-scheme: light;
   --font-family: var(--font-roboto), "Roboto", Helvetica, Arial, sans-serif;
+  --font-size-xs: 10px;
   --font-size-sm: 13px;
   --font-size-base: 12px;
   --font-size-md: 16px;
   --font-size-lg: 18px;
-  --line-height: 1.4;
+  --line-height: 1.2;
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-bold: 700;

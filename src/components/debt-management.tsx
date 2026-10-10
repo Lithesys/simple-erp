@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Boxes, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { useDebounce } from "@/lib/debounce";
 import { createClient } from "@/lib/supabase/client";
@@ -42,11 +42,15 @@ type DebtRow = {
   total_quantity: number;
 };
 
+type DebtItem = { id: string; name: string };
+
 type DateRange = { from: string; to: string };
 
 const pageSize = 20;
 const initialSort: DataTableSort = { key: "debt_date", direction: "desc" };
 const lastItemStorageKey = "debts.last-item";
+const createDebtItemOption = "__create_debt_item__";
+const allDebtItemsOption = "__all_debt_items__";
 
 function formatDebtDate(value: string | null) {
   if (!value) return "";
@@ -88,6 +92,7 @@ export function DebtManagement({
 }) {
   const supabase = createClient();
   const [rows, setRows] = useState<DebtRow[]>([]);
+  const [debtTypes, setDebtTypes] = useState<DebtItem[]>([]);
   const [debtItems, setDebtItems] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -116,7 +121,6 @@ export function DebtManagement({
   const [quickQuantity, setQuickQuantity] = useState("");
   const [quickDebtDate, setQuickDebtDate] = useState(todayLocal());
   const quickCustomerInputRef = useRef<HTMLInputElement>(null);
-  const quickItemInputRef = useRef<HTMLInputElement>(null);
   const quickQuantityInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<DebtRow | null>(null);
   const [editCustomer, setEditCustomer] = useState<CustomerContact>({
@@ -129,6 +133,14 @@ export function DebtManagement({
   const [editQuantity, setEditQuantity] = useState("");
   const [editDebtDate, setEditDebtDate] = useState("");
   const [editPaidDate, setEditPaidDate] = useState("");
+  const [createTypeSource, setCreateTypeSource] = useState<
+    "quick" | "filter" | null
+  >(null);
+  const [newTypeName, setNewTypeName] = useState("");
+  const [typeManagerOpen, setTypeManagerOpen] = useState(false);
+  const [typeDrafts, setTypeDrafts] = useState<Record<string, string>>({});
+  const [savingTypeId, setSavingTypeId] = useState<string | null>(null);
+  const [typeBusy, setTypeBusy] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
   );
@@ -141,26 +153,36 @@ export function DebtManagement({
   const summaryFiltersComplete = Boolean(filterCustomer.id && filterItem);
   const canViewRows = canList || (canReport && summaryFiltersComplete);
   const showSummaryRow = canReport && summaryFiltersComplete;
-  const canLoadDebtFilters = canList || canReport;
+  const canLoadDebtFilters = canList || canReport || canCreate;
   const displayedRows = canViewRows ? rows : [];
   const displayedTotal = canViewRows ? total : 0;
   const displayedQuantity = canViewRows ? totalQuantity : 0;
 
   const itemOptions = useMemo<AppSelectOption[]>(
-    () => debtItems.map((item) => ({ value: item, label: item })),
-    [debtItems],
+    () => [
+      ...(canCreate ? [{ value: createDebtItemOption, label: "Tạo mới" }] : []),
+      { value: allDebtItemsOption, label: "Tất cả loại nợ" },
+      ...debtItems.map((item) => ({ value: item, label: item })),
+    ],
+    [canCreate, debtItems],
   );
-
-  useEffect(() => {
-    try {
-      const previousItem =
-        window.localStorage.getItem(lastItemStorageKey) ?? "";
-      if (previousItem)
-        window.requestAnimationFrame(() => setQuickItem(previousItem));
-    } catch {
-      // The debt form remains available when browser storage is disabled.
+  const quickItemOptions = useMemo<AppSelectOption[]>(
+    () => [
+      { value: createDebtItemOption, label: "Tạo mới" },
+      ...debtTypes.map((item) => ({ value: item.name, label: item.name })),
+    ],
+    [debtTypes],
+  );
+  const editItemOptions = useMemo<AppSelectOption[]>(() => {
+    const options = debtTypes.map((item) => ({
+      value: item.name,
+      label: item.name,
+    }));
+    if (editItem && !options.some((option) => option.value === editItem)) {
+      options.push({ value: editItem, label: editItem });
     }
-  }, []);
+    return options;
+  }, [debtTypes, editItem]);
 
   useEffect(() => {
     if (!canCreate) return;
@@ -239,17 +261,45 @@ export function DebtManagement({
     let active = true;
     if (!canLoadDebtFilters) return;
     void (async () => {
-      const result = await supabase
-        .from("debts")
-        .select("debt_item")
-        .order("debt_item", { ascending: true })
-        .limit(500);
-      if (!active || result.error) return;
-      const data = (result.data ?? []) as { debt_item: string }[];
-      const items = Array.from(
-        new Set(data.map((item) => item.debt_item).filter(Boolean)),
-      );
-      setDebtItems(items);
+      const [typesResult, legacyResult] = await Promise.all([
+        supabase.from("debt_items").select("id,name").order("name"),
+        supabase
+          .from("debts")
+          .select("debt_item")
+          .is("debt_item_id", null)
+          .order("debt_item", { ascending: true })
+          .limit(500),
+      ]);
+      if (!active) return;
+      if (typesResult.error || legacyResult.error) {
+        setError(
+          typesResult.error?.message ??
+            legacyResult.error?.message ??
+            "Không tải được loại nợ.",
+        );
+        return;
+      }
+      const types = (typesResult.data ?? []) as DebtItem[];
+      const legacy = (legacyResult.data ?? []) as { debt_item: string }[];
+      const names = Array.from(
+        new Set([
+          ...types.map((item) => item.name),
+          ...legacy.map((item) => item.debt_item).filter(Boolean),
+        ]),
+      ).sort((a, b) => a.localeCompare(b, "vi"));
+      setDebtTypes(types);
+      setDebtItems(names);
+      setQuickItem((current) => {
+        if (types.some((item) => item.name === current)) return current;
+        try {
+          const previousItem = window.localStorage.getItem(lastItemStorageKey);
+          return types.some((item) => item.name === previousItem)
+            ? (previousItem ?? "")
+            : "";
+        } catch {
+          return "";
+        }
+      });
     })();
     return () => {
       active = false;
@@ -270,17 +320,133 @@ export function DebtManagement({
     }
   }
 
+  function openCreateType(source: "quick" | "filter") {
+    setError("");
+    setNewTypeName("");
+    setCreateTypeSource(source);
+  }
+
+  async function createDebtType(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (typeBusy || !createTypeSource) return;
+    const name = newTypeName.trim();
+    if (!name) return;
+    setTypeBusy(true);
+    setError("");
+    const result = await supabase
+      .from("debt_items")
+      .insert({ name })
+      .select("id,name")
+      .single();
+    setTypeBusy(false);
+    if (result.error) {
+      setError(result.error.message);
+      return;
+    }
+    const item = result.data as DebtItem;
+    setDebtTypes((items) =>
+      [...items.filter((current) => current.id !== item.id), item].sort(
+        (a, b) => a.name.localeCompare(b.name, "vi"),
+      ),
+    );
+    setDebtItems((items) =>
+      items.includes(item.name)
+        ? items
+        : [...items, item.name].sort((a, b) => a.localeCompare(b, "vi")),
+    );
+    if (createTypeSource === "quick") rememberItem(item.name);
+    else {
+      setFilterItem(item.name);
+      setPage(0);
+    }
+    setCreateTypeSource(null);
+    toast.success("Đã tạo loại nợ.");
+  }
+
+  async function saveDebtType(item: DebtItem) {
+    const name = (typeDrafts[item.id] ?? item.name).trim();
+    if (name === item.name || !name || savingTypeId) return;
+    setSavingTypeId(item.id);
+    setError("");
+    const result = await supabase.rpc("rename_debt_item", {
+      p_item_id: item.id,
+      p_name: name,
+    });
+    setSavingTypeId(null);
+    if (result.error) {
+      setError(result.error.message);
+      setTypeDrafts((drafts) => ({ ...drafts, [item.id]: item.name }));
+      return;
+    }
+    setDebtTypes((items) =>
+      items
+        .map((current) =>
+          current.id === item.id ? { ...current, name } : current,
+        )
+        .sort((a, b) => a.name.localeCompare(b.name, "vi")),
+    );
+    setDebtItems((items) =>
+      Array.from(
+        new Set(
+          items.map((current) => (current === item.name ? name : current)),
+        ),
+      ).sort((a, b) => a.localeCompare(b, "vi")),
+    );
+    if (quickItem === item.name) rememberItem(name);
+    if (filterItem === item.name) setFilterItem(name);
+    setTypeDrafts((drafts) => {
+      const next = { ...drafts };
+      delete next[item.id];
+      return next;
+    });
+    setRevision((current) => current + 1);
+    toast.success("Đã cập nhật loại nợ.");
+  }
+
+  function requestDeleteDebtType(item: DebtItem) {
+    confirmAction.current = async () => {
+      setTypeBusy(true);
+      setError("");
+      const result = await supabase
+        .from("debt_items")
+        .delete()
+        .eq("id", item.id);
+      setTypeBusy(false);
+      if (result.error) {
+        setError(result.error.message);
+        return;
+      }
+      setDebtTypes((items) =>
+        items.filter((current) => current.id !== item.id),
+      );
+      setTypeDrafts((drafts) => {
+        const next = { ...drafts };
+        delete next[item.id];
+        return next;
+      });
+      if (quickItem === item.name) setQuickItem("");
+      if (filterItem === item.name) setFilterItem("");
+      setRevision((current) => current + 1);
+      toast.success("Đã xóa loại nợ. Các khoản nợ cũ vẫn được lưu.");
+    };
+    setConfirmRequest({
+      title: "Xóa loại nợ?",
+      message: `Xóa “${item.name}” khỏi danh sách chọn? Tên này vẫn được giữ trong các khoản nợ đã ghi.`,
+      confirmLabel: "Xóa loại nợ",
+    });
+  }
+
   async function createDebt() {
     if (!canCreate || busy) return;
     setError("");
-    const item = quickItem.trim();
+    const item = debtTypes.find((current) => current.name === quickItem);
     const amount = Number(quickQuantity);
     if (!quickCustomer.id) {
       setError("Vui lòng chọn khách hàng.");
       return;
     }
     if (!item) {
-      setError("Vui lòng nhập loại nợ.");
+      setError("Vui lòng chọn loại nợ.");
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -295,12 +461,13 @@ export function DebtManagement({
     try {
       const result = await supabase.from("debts").insert({
         customer_id: quickCustomer.id,
-        debt_item: item,
+        debt_item: item.name,
+        debt_item_id: item.id,
         quantity: amount,
         debt_date: quickDebtDate,
       });
       if (result.error) throw result.error;
-      rememberItem(item);
+      rememberItem(item.name);
       setQuickCustomer({ id: "", name: "", phone: "", address: "" });
       setQuickQuantity("");
       setPage(0);
@@ -368,7 +535,7 @@ export function DebtManagement({
     if (!editing || busy) return;
     const amount = Number(editQuantity);
     if (!editCustomer.id || !editItem.trim()) {
-      setError("Vui lòng chọn khách hàng và nhập loại nợ.");
+      setError("Vui lòng chọn khách hàng và loại nợ.");
       return;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -381,11 +548,13 @@ export function DebtManagement({
     }
     setBusy(true);
     setError("");
+    const item = debtTypes.find((current) => current.name === editItem.trim());
     const result = await supabase
       .from("debts")
       .update({
         customer_id: editCustomer.id,
         debt_item: editItem.trim(),
+        debt_item_id: item?.id ?? null,
         quantity: amount,
         debt_date: editDebtDate,
         paid_date: editPaidDate || null,
@@ -396,7 +565,7 @@ export function DebtManagement({
       setError(result.error.message);
       return;
     }
-    rememberItem(editItem.trim());
+    if (item) rememberItem(item.name);
     setEditing(null);
     setRevision((current) => current + 1);
   }
@@ -555,7 +724,7 @@ export function DebtManagement({
                 onChange={setQuickCustomer}
                 onEnter={() =>
                   window.requestAnimationFrame(() =>
-                    quickItemInputRef.current?.focus(),
+                    document.getElementById("quick-debt-item-select")?.focus(),
                   )
                 }
                 disabled={busy}
@@ -563,20 +732,19 @@ export function DebtManagement({
             );
           else if (column.key === "debt_item")
             value = (
-              <AppInput
-                className="field debt-quick-input"
-                aria-label="Loại nợ mới"
-                ref={quickItemInputRef}
-                maxLength={160}
-                placeholder="Loại nợ"
+              <AppSelect
+                id="quick-debt-item-select"
+                ariaLabel="Loại nợ mới"
+                options={quickItemOptions}
                 value={quickItem}
-                onChange={(event) => rememberItem(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    quickQuantityInputRef.current?.focus();
-                  }
+                onChange={(value) => {
+                  if (value === createDebtItemOption) openCreateType("quick");
+                  else rememberItem(value);
                 }}
+                placeholder="Chọn loại nợ"
+                isSearchable
+                showSearchIcon={false}
+                isDisabled={busy}
               />
             );
           else if (column.key === "quantity")
@@ -638,7 +806,10 @@ export function DebtManagement({
       </div>
       <div className="customer-table-workspace debt-workspace">
         <aside className="product-filters card debt-filter-panel">
-          <h2 className="filter-panel-title">Bộ lọc</h2>
+          <div className="filter-panel-title">
+            <Boxes size={17} />
+            <span>Bộ lọc</span>
+          </div>
           <label className="form-label">
             Khoảng ngày nợ
             <DateRangeInput
@@ -667,21 +838,51 @@ export function DebtManagement({
               disabled={false}
             />
           </div>
-          <label className="form-label">
-            Loại nợ
+          <div className="form-label">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 5,
+              }}
+            >
+              <label htmlFor="debt-filter-item">Loại nợ</label>
+              {(canUpdate || canDelete) && (
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  aria-label="Quản lý loại nợ"
+                  title="Quản lý loại nợ"
+                  style={{
+                    color: "var(--primary)",
+                    minHeight: 20,
+                    padding: "3px",
+                  }}
+                  onClick={() => setTypeManagerOpen(true)}
+                >
+                  <Pencil size={8} />
+                </AppButton>
+              )}
+            </div>
             <AppSelect
+              id="debt-filter-item"
               ariaLabel="Lọc theo loại nợ"
               options={itemOptions}
-              value={filterItem}
+              value={filterItem || allDebtItemsOption}
               onChange={(value) => {
-                setFilterItem(value);
+                if (value === createDebtItemOption) {
+                  openCreateType("filter");
+                  return;
+                }
+                setFilterItem(value === allDebtItemsOption ? "" : value);
                 setPage(0);
               }}
               placeholder="Tất cả loại nợ"
               isSearchable
               showSearchIcon={false}
             />
-          </label>
+          </div>
           {canReport && (
             <p className="muted debt-summary-hint">
               Chọn khách hàng và loại nợ để hiện hàng Tổng.
@@ -803,12 +1004,14 @@ export function DebtManagement({
               </label>
               <label className="form-label">
                 Loại nợ
-                <AppInput
-                  className="field"
-                  required
-                  maxLength={160}
+                <AppSelect
+                  ariaLabel="Loại nợ khoản nợ đang sửa"
+                  options={editItemOptions}
                   value={editItem}
-                  onChange={(event) => setEditItem(event.target.value)}
+                  onChange={setEditItem}
+                  placeholder="Chọn loại nợ"
+                  isSearchable
+                  showSearchIcon={false}
                 />
               </label>
               <label className="form-label">
@@ -860,6 +1063,168 @@ export function DebtManagement({
               </AppButton>
             </div>
           </form>
+        </div>
+      )}
+      {createTypeSource && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !typeBusy)
+              setCreateTypeSource(null);
+          }}
+        >
+          <form
+            className="modal card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="debt-item-create-title"
+            onSubmit={(event) => void createDebtType(event)}
+          >
+            <div className="modal-title">
+              <h2 id="debt-item-create-title">Tạo mới loại nợ</h2>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng"
+                disabled={typeBusy}
+                onClick={() => setCreateTypeSource(null)}
+              >
+                <X size={16} />
+              </AppButton>
+            </div>
+            <label className="form-label">
+              Tên loại nợ
+              <AppInput
+                className="field"
+                autoFocus
+                required
+                maxLength={160}
+                value={newTypeName}
+                onChange={(event) => setNewTypeName(event.target.value)}
+                placeholder="Nhập tên loại nợ"
+              />
+            </label>
+            {error && (
+              <div className="alert" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="form-actions">
+              <AppButton
+                variant="secondary"
+                type="button"
+                disabled={typeBusy}
+                onClick={() => setCreateTypeSource(null)}
+              >
+                Hủy
+              </AppButton>
+              <AppButton variant="primary" disabled={typeBusy}>
+                {typeBusy ? "Đang lưu…" : "Tạo loại nợ"}
+              </AppButton>
+            </div>
+          </form>
+        </div>
+      )}
+      {typeManagerOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !typeBusy)
+              setTypeManagerOpen(false);
+          }}
+        >
+          <section
+            className="modal card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="debt-item-manager-title"
+            style={{
+              width: "min(600px, 100%)",
+              maxHeight: "85vh",
+              overflow: "auto",
+            }}
+          >
+            <div className="modal-title">
+              <h2 id="debt-item-manager-title">Quản lý loại nợ</h2>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng"
+                disabled={typeBusy}
+                onClick={() => setTypeManagerOpen(false)}
+              >
+                <X size={16} />
+              </AppButton>
+            </div>
+            {error && (
+              <div className="alert" role="alert">
+                {error}
+              </div>
+            )}
+            {debtTypes.length === 0 ? (
+              <p className="muted">Chưa có loại nợ nào.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="app-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Tên loại nợ</th>
+                      <th scope="col" style={{ width: 100 }}>
+                        Thao tác
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {debtTypes.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <AppInput
+                            className="field"
+                            aria-label={`Tên loại nợ ${item.name}`}
+                            maxLength={160}
+                            value={typeDrafts[item.id] ?? item.name}
+                            disabled={!canUpdate || savingTypeId === item.id}
+                            onChange={(event) =>
+                              setTypeDrafts((drafts) => ({
+                                ...drafts,
+                                [item.id]: event.target.value,
+                              }))
+                            }
+                            onBlur={() => void saveDebtType(item)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                event.currentTarget.blur();
+                              }
+                            }}
+                          />
+                        </td>
+                        <td>
+                          {canDelete && (
+                            <AppButton
+                              variant="danger"
+                              type="button"
+                              aria-label={`Xóa loại nợ ${item.name}`}
+                              title="Xóa loại nợ"
+                              disabled={typeBusy}
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => requestDeleteDebtType(item)}
+                            >
+                              <Trash2 size={15} />
+                            </AppButton>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="muted" style={{ marginBottom: 0 }}>
+              Xóa loại nợ sẽ bỏ loại đó khỏi danh sách chọn mới; các khoản nợ đã
+              ghi vẫn giữ tên cũ.
+            </p>
+          </section>
         </div>
       )}
     </>

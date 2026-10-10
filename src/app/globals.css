@@ -219,12 +219,16 @@ textarea.field {
   display: flex;
   width: fit-content;
   align-items: center;
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-md);
   padding: 5px 9px;
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: var(--weight-medium);
   background: var(--surface-subtle);
   color: var(--text-secondary);
+  cursor: pointer;
+}
+.badge:hover {
+  filter: brightness(0.97);
 }
 .badge-green {
   background: var(--success-subtle);
@@ -1670,7 +1674,7 @@ body {
 }
 .debt-summary-hint {
   margin: -6px 0 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
 }
 .debt-workspace .field {
   background: var(--surface) !important;
