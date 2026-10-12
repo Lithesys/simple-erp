@@ -850,13 +850,13 @@ textarea.field {
   border: 1px solid var(--print-border);
 }
 .print-only .receipt-items-table .receipt-product-name {
-  font-size: 9px;
+  font-size: 10px;
 }
 .print-only .receipt-items-table .receipt-quantity-cell,
 .print-only .receipt-items-table .receipt-money-cell,
 .print-only .receipt-items-table .receipt-unit-cell {
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 10px;
 }
 .dashboard-chart {
   width: 100%;
