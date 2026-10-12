@@ -849,6 +849,13 @@ textarea.field {
 .print-only .receipt-items-table td {
   border: 1px solid var(--print-border);
 }
+.print-only .receipt-items-table .receipt-product-name {
+  font-size: 8px;
+}
+.print-only .receipt-items-table .receipt-quantity-cell,
+.print-only .receipt-items-table .receipt-money-cell {
+  white-space: nowrap;
+}
 .dashboard-chart {
   width: 100%;
   height: 300px;

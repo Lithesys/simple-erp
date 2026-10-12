@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
+import { ReceiptPrint } from "@/components/receipt-print";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1430,111 +1431,27 @@ export function OrdersManagement({
         }}
       />
       {selected && (
-        <article
-          className="print-only"
-          style={{
-            fontFamily: "var(--font-family)",
-            color: "var(--print-text)",
-            fontSize: 11,
+        <ReceiptPrint
+          receipt={{
+            order_no: selected.order_no,
+            customer_name: selected.customer_name,
+            customer_phone: selected.customer_phone,
+            customer_address: selected.customer_address,
+            price_list_name: selected.price_list_name,
+            subtotal: selected.subtotal,
+            discount: selected.discount,
+            total: selected.total,
+            created_at: formatDateTime(selected.created_at),
           }}
-        >
-          <div
-            style={{
-              textAlign: "center",
-              borderBottom: "1px dashed var(--print-border)",
-              paddingBottom: 9,
-              marginBottom: 8,
-            }}
-          >
-            <b style={{ fontSize: 15 }}>LAN DUY LINH</b>
-            <div>HÓA ĐƠN BÁN HÀNG</div>
-            <div>{formatDateTime(selected.created_at)}</div>
-          </div>
-          <div>Mã đơn: {selected.order_no}</div>
-          <div>Khách hàng: {selected.customer_name}</div>
-          <div>Số điện thoại: {selected.customer_phone || "—"}</div>
-          <div style={{ overflowWrap: "anywhere" }}>
-            Địa chỉ: {selected.customer_address || "—"}
-          </div>
-          <div>Bảng giá: {selected.price_list_name}</div>
-          <AppTable style={{ minWidth: 0, fontSize: 10, marginTop: 9 }}>
-            <thead>
-              <tr>
-                <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
-                <th style={{ padding: "4px 1px", textAlign: "right" }}>SL</th>
-                <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
-                <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
-              </tr>
-              <tr className="table-summary-row">
-                <th style={{ padding: "4px 1px" }}>Tổng</th>
-                <th style={{ padding: "4px 1px", textAlign: "right" }}>
-                  {formatQuantity(
-                    items.reduce(
-                      (sum, item) => sum + Number(item.quantity || 0),
-                      0,
-                    ),
-                  )}
-                </th>
-                <th></th>
-                <th style={{ padding: "4px 1px", textAlign: "right" }}>
-                  {formatVnd(selected.subtotal)}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td style={{ padding: "5px 1px" }}>{item.product_name}</td>
-                  <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                    {formatQuantity(item.quantity)}
-                  </td>
-                  <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                    {formatVnd(item.unit_price)}
-                  </td>
-                  <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                    {formatVnd(item.line_total)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </AppTable>
-          <div
-            style={{
-              borderTop: "1px dashed var(--print-border)",
-              paddingTop: 7,
-              marginTop: 7,
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Tổng tiền hàng</span>
-              <b>{formatVnd(selected.subtotal)}</b>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                marginTop: 4,
-              }}
-            >
-              <span>Giảm giá</span>
-              <b>{formatVnd(selected.discount)}</b>
-            </div>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                fontSize: 14,
-                marginTop: 6,
-              }}
-            >
-              <b>THANH TOÁN</b>
-              <b>{formatVnd(selected.total)}</b>
-            </div>
-          </div>
-          <div style={{ textAlign: "center", marginTop: 15 }}>
-            Xin cảm ơn quý khách!
-          </div>
-        </article>
+          items={items.map((item) => ({
+            key: item.id,
+            name: item.product_name,
+            unit: item.unit,
+            quantity: item.quantity,
+            unitPrice: item.unit_price,
+            lineTotal: item.line_total,
+          }))}
+        />
       )}
     </>
   );

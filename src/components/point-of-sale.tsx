@@ -1,7 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
-import { AppTable } from "@/components/app-table";
+import { ReceiptPrint } from "@/components/receipt-print";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
@@ -483,6 +483,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     created_at: formatDateTime(new Date()),
     items: cart,
   };
+  const printableReceipt = receipt || draft;
 
   async function pay(values: SaleFormValues) {
     if (values.cart.length === 0 || busy) return;
@@ -602,6 +603,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       return;
     }
     const result = data as { order_no: string; total: number };
+    setDraftPrint(false);
     setReceipt({
       ...expected,
       order_no: result.order_no,
@@ -964,7 +966,18 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         </form>
       </div>
 
-      <ReceiptPrint receipt={receipt || draft} isDraft={draftPrint} />
+      <ReceiptPrint
+        receipt={printableReceipt}
+        isDraft={draftPrint}
+        items={printableReceipt.items.map((line) => ({
+          key: line.product.id,
+          name: line.product.name,
+          unit: line.product.unit,
+          quantity: line.quantity,
+          unitPrice: line.price,
+          lineTotal: line.price * line.quantity,
+        }))}
+      />
       {receipt && (
         <div
           className="modal-backdrop no-print"
@@ -1006,111 +1019,5 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         </div>
       )}
     </>
-  );
-}
-
-function ReceiptPrint({
-  receipt,
-  isDraft = false,
-}: {
-  receipt: Receipt;
-  isDraft?: boolean;
-}) {
-  return (
-    <article
-      className="print-only"
-      style={{
-        fontFamily: "var(--font-family)",
-        color: "var(--print-text)",
-        fontSize: 11,
-      }}
-    >
-      <div
-        style={{
-          textAlign: "center",
-          borderBottom: "1px dashed var(--print-border)",
-          paddingBottom: 9,
-          marginBottom: 8,
-        }}
-      >
-        <b style={{ fontSize: 15 }}>LAN DUY LINH</b>
-        <div>{isDraft ? "PHIẾU IN NHÁP" : "HÓA ĐƠN BÁN HÀNG"}</div>
-        <div>{receipt.created_at}</div>
-      </div>
-      <div>Mã đơn: {receipt.order_no}</div>
-      <div>
-        Khách hàng: <b>{receipt.customer_name}</b>
-      </div>
-      <div>Số điện thoại: {receipt.customer_phone || "—"}</div>
-      <div>Địa chỉ: {receipt.customer_address || "—"}</div>
-      <div>Bảng giá: {receipt.price_list_name}</div>
-      <AppTable
-        className="receipt-items-table"
-        style={{ minWidth: 0, width: "100%", fontSize: 10, marginTop: 9 }}
-      >
-        <thead>
-          <tr>
-            <th style={{ padding: "4px 1px" }}>Hàng hóa</th>
-            <th style={{ padding: "4px 1px", textAlign: "right" }}>SL</th>
-            <th style={{ padding: "4px 1px", textAlign: "right" }}>Giá</th>
-            <th style={{ padding: "4px 1px", textAlign: "right" }}>Tiền</th>
-          </tr>
-        </thead>
-        <tbody>
-          {receipt.items.map((line) => (
-            <tr key={line.product.id}>
-              <td style={{ padding: "5px 1px" }}>
-                <b>{line.product.name}</b>
-              </td>
-              <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                <b>{formatQuantity(line.quantity)}</b>
-              </td>
-              <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                {formatVnd(line.price)}
-              </td>
-              <td style={{ padding: "5px 1px", textAlign: "right" }}>
-                {formatVnd(line.price * line.quantity)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </AppTable>
-      <div
-        style={{
-          borderTop: "1px dashed var(--print-border)",
-          paddingTop: 7,
-          marginTop: 7,
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span>Tổng tiền hàng</span>
-          <b>{formatVnd(receipt.subtotal)}</b>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            marginTop: 4,
-          }}
-        >
-          <span>Giảm giá</span>
-          <b>{formatVnd(receipt.discount)}</b>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            fontSize: 14,
-            marginTop: 6,
-          }}
-        >
-          <b>THANH TOÁN</b>
-          <b>{formatVnd(receipt.total)}</b>
-        </div>
-      </div>
-      <div style={{ textAlign: "center", marginTop: 15 }}>
-        Xin cảm ơn quý khách!
-      </div>
-    </article>
   );
 }
