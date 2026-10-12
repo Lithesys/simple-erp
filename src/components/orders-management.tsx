@@ -469,7 +469,8 @@ export function OrdersManagement({
       if (filterRootRef.current?.contains(event.target as Node)) return;
       if (
         event.target instanceof Element &&
-        event.target.closest(".daterangepicker")
+        (event.target.closest(".daterangepicker") ||
+          event.target.closest("[data-customer-picker-menu]"))
       )
         return;
       setFiltersOpen(false);

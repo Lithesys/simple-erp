@@ -264,6 +264,7 @@ export function CustomerPicker({
           <div
             ref={menuRef}
             className="card"
+            data-customer-picker-menu
             id={listboxId}
             role="listbox"
             aria-label="Gợi ý khách hàng"
