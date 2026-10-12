@@ -11,6 +11,9 @@ import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { getBundleComponentQuantity } from "@/lib/product-bundles";
 import type { CartLine } from "@/lib/types";
 
+type DropEdge = "before" | "after";
+const DROP_EDGE_HYSTERESIS_PX = 8;
+
 export function PosCartLine({
   line,
   index,
@@ -33,7 +36,8 @@ export function PosCartLine({
   onRemove: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState<"before" | "after" | null>(null);
+  const edgeRef = useRef<DropEdge | null>(null);
+  const [edge, setEdge] = useState<DropEdge | null>(null);
   const [{ isDragging }, drag] = useDrag(
     () => ({
       type: "pos-cart-line",
@@ -47,24 +51,49 @@ export function PosCartLine({
       accept: "pos-cart-line",
       hover: (item: { id: string }, monitor) => {
         if (!ref.current || item.id === line.product.id) {
-          setEdge(null);
+          if (edgeRef.current !== null) {
+            edgeRef.current = null;
+            setEdge(null);
+          }
           return;
         }
         const pointer = monitor.getClientOffset();
         if (!pointer) return;
         const bounds = ref.current.getBoundingClientRect();
-        setEdge(
-          pointer.y < bounds.top + bounds.height / 2 ? "before" : "after",
-        );
+        const midpoint = bounds.top + bounds.height / 2;
+        const previousEdge = edgeRef.current;
+        let nextEdge: DropEdge;
+        if (
+          previousEdge === "before" &&
+          pointer.y <= midpoint + DROP_EDGE_HYSTERESIS_PX
+        ) {
+          nextEdge = "before";
+        } else if (
+          previousEdge === "after" &&
+          pointer.y >= midpoint - DROP_EDGE_HYSTERESIS_PX
+        ) {
+          nextEdge = "after";
+        } else {
+          nextEdge = pointer.y < midpoint ? "before" : "after";
+        }
+
+        if (edgeRef.current !== nextEdge) {
+          edgeRef.current = nextEdge;
+          setEdge(nextEdge);
+        }
       },
       drop: (item: { id: string }) => {
-        if (item.id !== line.product.id && edge)
-          onMove(item.id, line.product.id, edge);
-        setEdge(null);
+        const dropEdge = edgeRef.current;
+        if (item.id !== line.product.id && dropEdge)
+          onMove(item.id, line.product.id, dropEdge);
+        if (dropEdge) {
+          edgeRef.current = null;
+          setEdge(null);
+        }
       },
       collect: (monitor) => ({ isOver: monitor.isOver({ shallow: true }) }),
     }),
-    [edge, line.product.id, onMove],
+    [line.product.id, onMove],
   );
   const setNode = useCallback(
     (node: HTMLDivElement | null) => {
@@ -76,20 +105,14 @@ export function PosCartLine({
     },
     [drag, drop],
   );
-  const preview =
-    isOver && edge && !isDragging ? (
-      <div className="pos-drop-preview" aria-label="Vị trí thả">
-        Thả tại đây
-      </div>
-    ) : null;
   return (
     <>
-      {edge === "before" && preview}
       <div
         ref={setNode}
         className={
           "card pos-line" +
           (isDragging ? " pos-line-dragging" : "") +
+          (isOver && edge && !isDragging ? ` pos-line-drop-${edge}` : "") +
           (canEditPrice ? " pos-line-price-editable" : "")
         }
         data-dnd-index={index}
@@ -201,7 +224,6 @@ export function PosCartLine({
           </span>
         )}
       </div>
-      {edge === "after" && preview}
     </>
   );
 }

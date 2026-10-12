@@ -2115,20 +2115,29 @@ body {
 }
 .pos-line {
   cursor: grab;
+  position: relative;
 }
 .pos-line-dragging {
   opacity: 0.38;
 }
-.pos-drop-preview {
-  min-height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed #60a5fa;
-  border-radius: 9px;
-  color: #60a5fa;
-  background: rgba(239, 246, 255, 0.55);
-  font-weight: 500;
+.pos-line-drop-before::before,
+.pos-line-drop-after::after {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  left: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: #60a5fa;
+  box-shadow: 0 0 0 2px var(--surface);
+  content: "";
+  pointer-events: none;
+}
+.pos-line-drop-before::before {
+  top: -5px;
+}
+.pos-line-drop-after::after {
+  bottom: -5px;
 }
 .purchase-form {
   width: min(700px, 100%);
