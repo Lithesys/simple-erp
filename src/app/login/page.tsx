@@ -14,6 +14,9 @@ import { getLandingPath } from "@/lib/access-control";
 
 export default function LoginPage() {
   const router = useRouter();
+  useEffect(() => {
+    document.title = "Đăng nhập · Lan Duy Linh";
+  }, []);
   const {
     register,
     handleSubmit,

@@ -14,7 +14,7 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: "Lan Duy Linh · Bán hàng",
+  title: "Lan Duy Linh",
   description: "Phần mềm bán hàng và quản lý hàng hóa Lan Duy Linh",
 };
 

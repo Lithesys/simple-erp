@@ -92,6 +92,21 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
 
   useEffect(() => {
+    const pageTitle =
+      pathname === "/pos"
+        ? "Bán hàng"
+        : pathname === "/account"
+          ? "Tài khoản cá nhân"
+          : nav
+              .flatMap((item) => item.children)
+              .find(
+                ({ href }) =>
+                  pathname === href || pathname.startsWith(`${href}/`),
+              )?.label;
+    document.title = pageTitle ? `${pageTitle} · Lan Duy Linh` : "Lan Duy Linh";
+  }, [pathname]);
+
+  useEffect(() => {
     let active = true;
     getUserPermissions().then((value) => {
       if (active) {
