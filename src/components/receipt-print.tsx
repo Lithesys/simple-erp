@@ -1,5 +1,13 @@
 import { AppTable } from "@/components/app-table";
-import { formatQuantity, formatVnd } from "@/lib/format";
+import { formatQuantity } from "@/lib/format";
+
+const vndNumberFormat = new Intl.NumberFormat("vi-VN", {
+  maximumFractionDigits: 0,
+});
+
+function formatVndNumber(value: number) {
+  return vndNumberFormat.format(Math.round(value));
+}
 
 export type ReceiptPrintData = {
   order_no: string;
@@ -81,7 +89,12 @@ export function ReceiptPrint({
         <thead>
           <tr>
             <th style={{ padding: "4px 1px", textAlign: "left" }}>Hàng hóa</th>
-            <th style={{ padding: "4px 1px", textAlign: "left" }}>ĐVT</th>
+            <th
+              className="receipt-unit-cell"
+              style={{ padding: "4px 1px", textAlign: "left" }}
+            >
+              ĐVT
+            </th>
             <th
               className="receipt-quantity-cell"
               style={{ padding: "4px 1px", textAlign: "right" }}
@@ -111,7 +124,10 @@ export function ReceiptPrint({
               >
                 <b>{item.name}</b>
               </td>
-              <td style={{ padding: "5px 1px", overflowWrap: "anywhere" }}>
+              <td
+                className="receipt-unit-cell"
+                style={{ padding: "5px 1px", overflowWrap: "anywhere" }}
+              >
                 {item.unit}
               </td>
               <td
@@ -124,13 +140,13 @@ export function ReceiptPrint({
                 className="receipt-money-cell"
                 style={{ padding: "5px 1px", textAlign: "right" }}
               >
-                {formatVnd(item.unitPrice)}
+                {formatVndNumber(item.unitPrice)}
               </td>
               <td
                 className="receipt-money-cell"
                 style={{ padding: "5px 1px", textAlign: "right" }}
               >
-                {formatVnd(item.lineTotal)}
+                {formatVndNumber(item.lineTotal)}
               </td>
             </tr>
           ))}
@@ -145,7 +161,7 @@ export function ReceiptPrint({
       >
         <div style={{ display: "flex", justifyContent: "space-between" }}>
           <span>Tổng tiền hàng</span>
-          <b>{formatVnd(receipt.subtotal)}</b>
+          <b>{formatVndNumber(receipt.subtotal)} VNĐ</b>
         </div>
         <div
           style={{
@@ -155,7 +171,7 @@ export function ReceiptPrint({
           }}
         >
           <span>Giảm giá</span>
-          <b>{formatVnd(receipt.discount)}</b>
+          <b>{formatVndNumber(receipt.discount)} VNĐ</b>
         </div>
         <div
           style={{
@@ -166,7 +182,7 @@ export function ReceiptPrint({
           }}
         >
           <b>THANH TOÁN</b>
-          <b>{formatVnd(receipt.total)}</b>
+          <b>{formatVndNumber(receipt.total)} VNĐ</b>
         </div>
       </div>
       <div style={{ textAlign: "center", marginTop: 15 }}>
