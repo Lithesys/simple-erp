@@ -75,7 +75,7 @@ export function ReceiptPrint({
           minWidth: 0,
           width: "100%",
           tableLayout: "fixed",
-          fontSize: 11,
+          fontSize: 12,
           marginTop: 9,
         }}
       >

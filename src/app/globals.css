@@ -848,15 +848,16 @@ textarea.field {
 .print-only .receipt-items-table th,
 .print-only .receipt-items-table td {
   border: 1px solid var(--print-border);
+  font-weight: 700;
 }
 .print-only .receipt-items-table .receipt-product-name {
-  font-size: 10px;
+  font-size: 11px;
 }
 .print-only .receipt-items-table .receipt-quantity-cell,
 .print-only .receipt-items-table .receipt-money-cell,
 .print-only .receipt-items-table .receipt-unit-cell {
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11px;
 }
 .dashboard-chart {
   width: 100%;
