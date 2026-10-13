@@ -43,10 +43,22 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
+import { useStableCallback } from "@/lib/use-stable-callback";
 import {
   DataExportFieldModal,
   DataExportMenu,
 } from "@/components/data-export-controls";
+
+function downloadOrdersCsv(filename: string, csv: string) {
+  const blobUrl = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}
 
 type OrderStatus = "completed" | "cancelled";
 type Order = {
@@ -970,18 +982,7 @@ export function OrdersManagement({
     },
   ];
 
-  function downloadOrdersCsv(filename: string, csv: string) {
-    const blobUrl = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    link.download = filename;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-  }
-
-  async function loadAllFilteredOrderIds() {
+  const loadAllFilteredOrderIds = useStableCallback(async () => {
     const effectiveSort =
       !canViewProfit && sort.key === "profit"
         ? { key: "created_at", direction: "desc" as const }
@@ -1015,9 +1016,9 @@ export function OrdersManagement({
       ids.push(...nextIds);
     } while (ids.length < totalRows);
     return ids;
-  }
+  });
 
-  async function loadOrdersByIds(ids: string[]) {
+  const loadOrdersByIds = useStableCallback(async (ids: string[]) => {
     const exportedOrders: Order[] = [];
     const columns =
       "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
@@ -1048,13 +1049,11 @@ export function OrdersManagement({
       );
     }
     return exportedOrders;
-  }
+  });
 
-  function exportDateSuffix() {
-    return `${filters.from || "tat-ca"}-${filters.to || "tat-ca"}`;
-  }
+  const exportDateSuffix = `${filters.from || "tat-ca"}-${filters.to || "tat-ca"}`;
 
-  async function exportOverview() {
+  const exportOverview = useStableCallback(async () => {
     const visibleKeys = visibleTableColumnKeys.filter(
       (key) => key !== "actions",
     );
@@ -1087,7 +1086,7 @@ export function OrdersManagement({
         })),
         orders,
       );
-      downloadOrdersCsv(`don-hang-tong-quan-${exportDateSuffix()}.csv`, csv);
+      downloadOrdersCsv(`don-hang-tong-quan-${exportDateSuffix}.csv`, csv);
       toast.success(`Đã xuất ${orders.length} đơn hàng.`);
     } catch (caught) {
       toast.error(
@@ -1096,72 +1095,87 @@ export function OrdersManagement({
     } finally {
       setExportBusy(false);
     }
-  }
+  });
 
-  async function exportDetails(selectedFieldKeys: string[]) {
-    const columns = detailExportGroups
-      .flatMap((group) => group.fields)
-      .filter((field) => selectedFieldKeys.includes(field.key));
-    if (!columns.length || exportBusy) return;
-    setExportBusy(true);
-    setExportError("");
-    try {
-      const ids = await loadAllFilteredOrderIds();
-      const orders = await loadOrdersByIds(ids);
-      const linesByOrder = new Map<string, OrderExportLine[]>();
-      for (let offset = 0; offset < ids.length; offset += 100) {
-        const batch = ids.slice(offset, offset + 100);
-        let itemOffset = 0;
-        while (true) {
-          const result = await supabase
-            .from("order_items")
-            .select(
-              "id,order_id,sku,product_name,unit,quantity,unit_price,line_total",
-            )
-            .in("order_id", batch)
-            .order("order_id")
-            .order("id")
-            .range(itemOffset, itemOffset + 499);
-          if (result.error) throw result.error;
-          const items = (result.data || []) as OrderExportLine[];
-          if (!items.length) break;
-          for (const item of items) {
-            const lines = linesByOrder.get(item.order_id) ?? [];
-            lines.push(item);
-            linesByOrder.set(item.order_id, lines);
+  const exportDetails = useStableCallback(
+    async (selectedFieldKeys: string[]) => {
+      const columns = detailExportGroups
+        .flatMap((group) => group.fields)
+        .filter((field) => selectedFieldKeys.includes(field.key));
+      if (!columns.length || exportBusy) return;
+      setExportBusy(true);
+      setExportError("");
+      try {
+        const ids = await loadAllFilteredOrderIds();
+        const orders = await loadOrdersByIds(ids);
+        const linesByOrder = new Map<string, OrderExportLine[]>();
+        for (let offset = 0; offset < ids.length; offset += 100) {
+          const batch = ids.slice(offset, offset + 100);
+          let itemOffset = 0;
+          while (true) {
+            const result = await supabase
+              .from("order_items")
+              .select(
+                "id,order_id,sku,product_name,unit,quantity,unit_price,line_total",
+              )
+              .in("order_id", batch)
+              .order("order_id")
+              .order("id")
+              .range(itemOffset, itemOffset + 499);
+            if (result.error) throw result.error;
+            const items = (result.data || []) as OrderExportLine[];
+            if (!items.length) break;
+            for (const item of items) {
+              const lines = linesByOrder.get(item.order_id) ?? [];
+              lines.push(item);
+              linesByOrder.set(item.order_id, lines);
+            }
+            itemOffset += items.length;
           }
-          itemOffset += items.length;
         }
+        const exportRows: OrderExportRow[] = [];
+        for (const order of orders) {
+          const itemsForOrder = linesByOrder.get(order.id) ?? [];
+          if (itemsForOrder.length) {
+            for (const item of itemsForOrder) exportRows.push({ order, item });
+          } else exportRows.push({ order, item: null });
+        }
+        const csv = createCsv(
+          columns.map((column) => ({
+            key: column.key,
+            label: column.label,
+            read: (row: OrderExportRow) => column.read(row.order, row.item),
+          })),
+          exportRows,
+        );
+        downloadOrdersCsv(`don-hang-chi-tiet-${exportDateSuffix}.csv`, csv);
+        setDetailExportOpen(false);
+        toast.success(
+          `Đã xuất ${exportRows.length} dòng từ ${orders.length} đơn hàng.`,
+        );
+      } catch (caught) {
+        const message =
+          caught instanceof Error
+            ? caught.message
+            : "Không xuất được đơn hàng.";
+        setExportError(message);
+        toast.error(message);
+      } finally {
+        setExportBusy(false);
       }
-      const exportRows: OrderExportRow[] = [];
-      for (const order of orders) {
-        const itemsForOrder = linesByOrder.get(order.id) ?? [];
-        if (itemsForOrder.length) {
-          for (const item of itemsForOrder) exportRows.push({ order, item });
-        } else exportRows.push({ order, item: null });
-      }
-      const csv = createCsv(
-        columns.map((column) => ({
-          key: column.key,
-          label: column.label,
-          read: (row: OrderExportRow) => column.read(row.order, row.item),
-        })),
-        exportRows,
-      );
-      downloadOrdersCsv(`don-hang-chi-tiet-${exportDateSuffix()}.csv`, csv);
-      setDetailExportOpen(false);
-      toast.success(
-        `Đã xuất ${exportRows.length} dòng từ ${orders.length} đơn hàng.`,
-      );
-    } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Không xuất được đơn hàng.";
-      setExportError(message);
-      toast.error(message);
-    } finally {
-      setExportBusy(false);
-    }
-  }
+    },
+  );
+
+  const handleExportOverview = useStableCallback(() => {
+    void exportOverview();
+  });
+  const handleOpenDetailExport = useStableCallback(() => {
+    setExportError("");
+    setDetailExportOpen(true);
+  });
+  const handleCloseDetailExport = useStableCallback(() =>
+    setDetailExportOpen(false),
+  );
 
   return (
     <>
@@ -1175,11 +1189,8 @@ export function OrdersManagement({
         <DataExportMenu
           disabled={loading || visibleTableColumnKeys.length === 0}
           busy={exportBusy}
-          onOverview={() => void exportOverview()}
-          onDetails={() => {
-            setExportError("");
-            setDetailExportOpen(true);
-          }}
+          onOverview={handleExportOverview}
+          onDetails={handleOpenDetailExport}
         />
       </div>
       <div className="orders-workspace">
@@ -1834,7 +1845,7 @@ export function OrdersManagement({
           ]}
           busy={exportBusy}
           error={exportError}
-          onCancel={() => setDetailExportOpen(false)}
+          onCancel={handleCloseDetailExport}
           onExport={exportDetails}
         />
       )}

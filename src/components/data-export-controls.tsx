@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Download, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { useStableCallback } from "@/lib/use-stable-callback";
 
 export type DataExportFieldOption = { key: string; label: string };
 export type DataExportFieldGroup = {
@@ -25,6 +33,15 @@ export function DataExportMenu({
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const handleToggle = useStableCallback(() => setOpen((value) => !value));
+  const handleOverview = useStableCallback(() => {
+    setOpen(false);
+    onOverview();
+  });
+  const handleDetails = useStableCallback(() => {
+    setOpen(false);
+    onDetails();
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -50,7 +67,7 @@ export function DataExportMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || busy}
-        onClick={() => setOpen((value) => !value)}
+        onClick={handleToggle}
       >
         <Download size={15} /> {busy ? "Đang xuất…" : "Xuất dữ liệu"}
       </AppButton>
@@ -60,24 +77,10 @@ export function DataExportMenu({
           role="menu"
           aria-label="Tùy chọn xuất dữ liệu"
         >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onOverview();
-            }}
-          >
+          <button type="button" role="menuitem" onClick={handleOverview}>
             Tổng quan
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onDetails();
-            }}
-          >
+          <button type="button" role="menuitem" onClick={handleDetails}>
             Chi tiết
           </button>
         </div>
@@ -116,6 +119,13 @@ export function DataExportFieldModal({
   );
   const allSelected =
     allKeys.length > 0 && allKeys.every((key) => selectedKeys.includes(key));
+  const handleSubmit = useStableCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!busy && selectedKeys.length)
+        void onExport(selectedKeys.filter((key) => allKeys.includes(key)));
+    },
+  );
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
@@ -147,11 +157,7 @@ export function DataExportFieldModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy && selectedKeys.length)
-            void onExport(selectedKeys.filter((key) => allKeys.includes(key)));
-        }}
+        onSubmit={handleSubmit}
       >
         <div className="modal-title data-export-title">
           <div>

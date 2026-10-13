@@ -29,6 +29,7 @@ import {
 } from "@/components/data-export-controls";
 import type { DataColumn } from "@/components/data-table";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
+import { useStableCallback } from "@/lib/use-stable-callback";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
@@ -254,7 +255,7 @@ export function CustomerManagement({
     },
   ];
 
-  async function loadAllFilteredCustomers() {
+  const loadAllFilteredCustomers = useStableCallback(async () => {
     const customers: Customer[] = [];
     let totalRows = 0;
     let offset = 0;
@@ -278,47 +279,66 @@ export function CustomerManagement({
       offset += batch.length;
     } while (offset < totalRows);
     return customers;
-  }
+  });
 
-  async function exportCustomers(selectedKeys: string[], overview: boolean) {
-    if (exportBusy) return;
-    const columns = customerColumns
-      .filter(
-        (column) =>
-          column.key !== "actions" &&
-          selectedKeys.includes(column.key) &&
-          Boolean(column.value),
-      )
-      .map((column) => ({
-        key: column.key,
-        label: column.label,
-        read: (customer: Customer) => column.value?.(customer) ?? "",
-      }));
-    if (!columns.length) {
-      toast.error("Hãy chọn ít nhất một cột để xuất.");
-      return;
-    }
-    setExportBusy(true);
+  const exportCustomers = useStableCallback(
+    async (selectedKeys: string[], overview: boolean) => {
+      if (exportBusy) return;
+      const columns = customerColumns
+        .filter(
+          (column) =>
+            column.key !== "actions" &&
+            selectedKeys.includes(column.key) &&
+            Boolean(column.value),
+        )
+        .map((column) => ({
+          key: column.key,
+          label: column.label,
+          read: (customer: Customer) => column.value?.(customer) ?? "",
+        }));
+      if (!columns.length) {
+        toast.error("Hãy chọn ít nhất một cột để xuất.");
+        return;
+      }
+      setExportBusy(true);
+      setExportError("");
+      try {
+        const customers = await loadAllFilteredCustomers();
+        downloadCsvFile(
+          `khach-hang-${overview ? "tong-quan" : "chi-tiet"}.csv`,
+          createCsv(columns, customers),
+        );
+        setDetailExportOpen(false);
+        toast.success(`Đã xuất ${customers.length} khách hàng.`);
+      } catch (caught) {
+        const message =
+          caught instanceof Error
+            ? caught.message
+            : "Không xuất được danh sách khách hàng.";
+        setExportError(message);
+        toast.error(message);
+      } finally {
+        setExportBusy(false);
+      }
+    },
+  );
+
+  const handleExportOverview = useStableCallback(() =>
+    exportCustomers(
+      visibleColumnKeys.filter((key) => key !== "actions"),
+      true,
+    ),
+  );
+  const handleOpenDetailExport = useStableCallback(() => {
     setExportError("");
-    try {
-      const customers = await loadAllFilteredCustomers();
-      downloadCsvFile(
-        `khach-hang-${overview ? "tong-quan" : "chi-tiet"}.csv`,
-        createCsv(columns, customers),
-      );
-      setDetailExportOpen(false);
-      toast.success(`Đã xuất ${customers.length} khách hàng.`);
-    } catch (caught) {
-      const message =
-        caught instanceof Error
-          ? caught.message
-          : "Không xuất được danh sách khách hàng.";
-      setExportError(message);
-      toast.error(message);
-    } finally {
-      setExportBusy(false);
-    }
-  }
+    setDetailExportOpen(true);
+  });
+  const handleCloseDetailExport = useStableCallback(() =>
+    setDetailExportOpen(false),
+  );
+  const handleExportDetails = useStableCallback((selectedKeys: string[]) =>
+    exportCustomers(selectedKeys, false),
+  );
 
   return (
     <>
@@ -331,16 +351,8 @@ export function CustomerManagement({
           <DataExportMenu
             disabled={loading || visibleColumnKeys.length === 0}
             busy={exportBusy}
-            onOverview={() =>
-              void exportCustomers(
-                visibleColumnKeys.filter((key) => key !== "actions"),
-                true,
-              )
-            }
-            onDetails={() => {
-              setExportError("");
-              setDetailExportOpen(true);
-            }}
+            onOverview={handleExportOverview}
+            onDetails={handleOpenDetailExport}
           />
           {canCreate && (
             <AppButton
@@ -442,8 +454,8 @@ export function CustomerManagement({
           )}
           busy={exportBusy}
           error={exportError}
-          onCancel={() => setDetailExportOpen(false)}
-          onExport={(selectedKeys) => exportCustomers(selectedKeys, false)}
+          onCancel={handleCloseDetailExport}
+          onExport={handleExportDetails}
         />
       )}
       <ConfirmDialog

@@ -41,6 +41,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 import { attachProductBundleItems } from "@/lib/product-bundles";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
+import { useStableCallback } from "@/lib/use-stable-callback";
 import {
   DataExportFieldModal,
   DataExportMenu,
@@ -932,7 +933,7 @@ export function ProductManagement({
     }
   }
 
-  function exportInventoryHistory(product: Product) {
+  const exportInventoryHistory = useStableCallback((product: Product) => {
     if (!filteredMovements.length) {
       toast.info("Không có giao dịch tồn kho trong khoảng ngày đã chọn.");
       return;
@@ -976,7 +977,14 @@ export function ProductManagement({
       createCsv(columns, filteredMovements),
     );
     toast.success(`Đã xuất ${filteredMovements.length} giao dịch tồn kho.`);
-  }
+  });
+  const handleInventoryHistoryExport = useStableCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const productId = event.currentTarget.dataset.productId;
+      const product = rows.find((row) => row.id === productId);
+      if (product) exportInventoryHistory(product);
+    },
+  );
 
   async function loadSalesStats(productId: string, from: string, to: string) {
     if (!from || !to) return;
@@ -1221,7 +1229,7 @@ export function ProductManagement({
     updateUrl(page, size, search, stockFilter, nextSort);
   };
 
-  async function loadAllFilteredProducts() {
+  const loadAllFilteredProducts = useStableCallback(async () => {
     const ids: string[] = [];
     let matchCount = 0;
     for (let pageNumber = 1; ; pageNumber += 1) {
@@ -1269,9 +1277,9 @@ export function ProductManagement({
       );
     }
     return allProducts;
-  }
+  });
 
-  async function exportProductOverview() {
+  const exportProductOverview = useStableCallback(async () => {
     if (exportBusy || !visibleColumns.length) return;
     setExportBusy(true);
     setError("");
@@ -1295,69 +1303,90 @@ export function ProductManagement({
     } finally {
       setExportBusy(false);
     }
-  }
+  });
 
-  async function exportProducts(
-    values: ExportFormValues,
-    selectedFieldKeys: string[],
-  ) {
-    if (exportBusy || selectedFieldKeys.length === 0) return;
-    setExportBusy(true);
+  const exportProducts = useStableCallback(
+    async (values: ExportFormValues, selectedFieldKeys: string[]) => {
+      if (exportBusy || selectedFieldKeys.length === 0) return;
+      setExportBusy(true);
+      setError("");
+      const from = values.kind === "sales" ? values.from : null;
+      const to = values.kind === "sales" ? values.to : null;
+      try {
+        const [data, filteredProducts] = await Promise.all([
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["product-export", from, to, canViewCost],
+            async () => {
+              const result = await supabase.rpc("export_products", {
+                p_from: from,
+                p_to: to,
+              });
+              if (result.error) throw result.error;
+              return result.data;
+            },
+          ),
+          loadAllFilteredProducts(),
+        ]);
+        const byId = new Map(
+          ((data || []) as ExportProduct[]).map((product) => [
+            product.id,
+            product,
+          ]),
+        );
+        const exported = filteredProducts
+          .map((product) => byId.get(product.id))
+          .filter((product): product is ExportProduct => Boolean(product));
+        const fields = exportFields.filter((field) =>
+          selectedFieldKeys.includes(field.value),
+        );
+        const csv = createCsv(
+          fields.map((field) => ({
+            key: field.value,
+            label: field.label,
+            read: field.read,
+          })),
+          exported,
+        );
+        downloadCsvFile(
+          `hang-hoa-${values.kind}-${from || "hien-tai"}${to ? `-${to}` : ""}.csv`,
+          csv,
+        );
+        setExportOpen(false);
+        toast.success(`Đã xuất ${exported.length} hàng hóa.`);
+      } catch (caught) {
+        const message =
+          caught instanceof Error
+            ? caught.message
+            : "Không xuất được hàng hóa.";
+        setError(message);
+        toast.error(message);
+      } finally {
+        setExportBusy(false);
+      }
+    },
+  );
+
+  const handleExportProductOverview = useStableCallback(() => {
+    void exportProductOverview();
+  });
+  const handleOpenProductExport = useStableCallback(() => {
     setError("");
-    const from = values.kind === "sales" ? values.from : null;
-    const to = values.kind === "sales" ? values.to : null;
-    try {
-      const [data, filteredProducts] = await Promise.all([
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["product-export", from, to, canViewCost],
-          async () => {
-            const result = await supabase.rpc("export_products", {
-              p_from: from,
-              p_to: to,
-            });
-            if (result.error) throw result.error;
-            return result.data;
-          },
-        ),
-        loadAllFilteredProducts(),
-      ]);
-      const byId = new Map(
-        ((data || []) as ExportProduct[]).map((product) => [
-          product.id,
-          product,
-        ]),
-      );
-      const exported = filteredProducts
-        .map((product) => byId.get(product.id))
-        .filter((product): product is ExportProduct => Boolean(product));
-      const fields = exportFields.filter((field) =>
-        selectedFieldKeys.includes(field.value),
-      );
-      const csv = createCsv(
-        fields.map((field) => ({
-          key: field.value,
-          label: field.label,
-          read: field.read,
-        })),
-        exported,
-      );
-      downloadCsvFile(
-        `hang-hoa-${values.kind}-${from || "hien-tai"}${to ? `-${to}` : ""}.csv`,
-        csv,
-      );
-      setExportOpen(false);
-      toast.success(`Đã xuất ${exported.length} hàng hóa.`);
-    } catch (caught) {
-      const message =
-        caught instanceof Error ? caught.message : "Không xuất được hàng hóa.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setExportBusy(false);
-    }
-  }
+    exportForm.reset({
+      kind: "inventory",
+      from: todayLocal(),
+      to: todayLocal(),
+      fields: ["sku", "name", "unit", "stock"],
+    });
+    setExportOpen(true);
+  });
+  const handleCancelProductExport = useStableCallback(() =>
+    setExportOpen(false),
+  );
+  const handleExportProducts = useStableCallback((selectedKeys: string[]) =>
+    exportProducts(exportForm.getValues(), selectedKeys),
+  );
 
   return (
     <>
@@ -1370,17 +1399,8 @@ export function ProductManagement({
           <DataExportMenu
             disabled={loading || !columnOrderLoaded}
             busy={exportBusy}
-            onOverview={() => void exportProductOverview()}
-            onDetails={() => {
-              setError("");
-              exportForm.reset({
-                kind: "inventory",
-                from: todayLocal(),
-                to: todayLocal(),
-                fields: ["sku", "name", "unit", "stock"],
-              });
-              setExportOpen(true);
-            }}
+            onOverview={handleExportProductOverview}
+            onDetails={handleOpenProductExport}
           />
           {canCreate && (
             <div className="product-add-menu" ref={addMenuRef}>
@@ -1724,10 +1744,9 @@ export function ProductManagement({
                                       variant="default"
                                       type="button"
                                       disabled={historyBusy}
+                                      data-product-id={product.id}
                                       aria-label={`Xuất nhật ký tồn kho ${product.name}`}
-                                      onClick={() =>
-                                        exportInventoryHistory(product)
-                                      }
+                                      onClick={handleInventoryHistoryExport}
                                     >
                                       <Download size={15} /> Xuất
                                     </AppButton>
@@ -1985,10 +2004,8 @@ export function ProductManagement({
                 exportKind === "sales" && (!exportFrom || !exportTo)
               }
               error={error}
-              onCancel={() => setExportOpen(false)}
-              onExport={(selectedKeys) =>
-                exportProducts(exportForm.getValues(), selectedKeys)
-              }
+              onCancel={handleCancelProductExport}
+              onExport={handleExportProducts}
             >
               <div className="form-label">Loại dữ liệu</div>
               <div className="data-export-product-types">

@@ -37,6 +37,7 @@ import { AppTable } from "@/components/app-table";
 import { currentMonthDateRange, type DateRange } from "@/lib/debt-date-range";
 import { usePreference } from "@/lib/preferences";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
+import { useStableCallback } from "@/lib/use-stable-callback";
 
 type DebtRow = {
   id: string;
@@ -742,7 +743,7 @@ export function DebtManagement({
     },
   ];
 
-  async function loadAllFilteredDebts() {
+  const loadAllFilteredDebts = useStableCallback(async () => {
     const allRows: DebtRow[] = [];
     let offset = 0;
     let totalRows = 0;
@@ -767,55 +768,74 @@ export function DebtManagement({
       offset += batch.length;
     } while (offset < totalRows);
     return allRows;
-  }
+  });
 
-  async function exportDebts(selectedKeys: string[], overview: boolean) {
-    if (exportBusy || !canViewRows) return;
-    const exportColumns = columns
-      .filter(
-        (column) =>
-          column.key !== "actions" &&
-          selectedKeys.includes(column.key) &&
-          Boolean(column.value),
-      )
-      .map((column) => ({
-        key: column.key,
-        label: column.label,
-        read: (row: DebtRow) => {
-          if (column.key === "debt_date" || column.key === "paid_date")
-            return formatDebtDate(String(column.value?.(row) ?? ""));
-          if (column.key === "status")
-            return row.paid_date ? "Đã trả" : "Đang nợ";
-          if (column.key === "quantity") return formatQuantity(row.quantity);
-          return column.value?.(row) ?? "";
-        },
-      }));
-    if (!exportColumns.length) {
-      toast.error("Hãy chọn ít nhất một cột để xuất.");
-      return;
-    }
+  const exportDebts = useStableCallback(
+    async (selectedKeys: string[], overview: boolean) => {
+      if (exportBusy || !canViewRows) return;
+      const exportColumns = columns
+        .filter(
+          (column) =>
+            column.key !== "actions" &&
+            selectedKeys.includes(column.key) &&
+            Boolean(column.value),
+        )
+        .map((column) => ({
+          key: column.key,
+          label: column.label,
+          read: (row: DebtRow) => {
+            if (column.key === "debt_date" || column.key === "paid_date")
+              return formatDebtDate(String(column.value?.(row) ?? ""));
+            if (column.key === "status")
+              return row.paid_date ? "Đã trả" : "Đang nợ";
+            if (column.key === "quantity") return formatQuantity(row.quantity);
+            return column.value?.(row) ?? "";
+          },
+        }));
+      if (!exportColumns.length) {
+        toast.error("Hãy chọn ít nhất một cột để xuất.");
+        return;
+      }
 
-    setExportBusy(true);
+      setExportBusy(true);
+      setExportError("");
+      try {
+        const debtRows = await loadAllFilteredDebts();
+        downloadCsvFile(
+          `cong-no-${overview ? "tong-quan" : "chi-tiet"}.csv`,
+          createCsv(exportColumns, debtRows),
+        );
+        setDetailExportOpen(false);
+        toast.success(`Đã xuất ${debtRows.length} khoản nợ.`);
+      } catch (caught) {
+        const message =
+          caught instanceof Error
+            ? caught.message
+            : "Không xuất được danh sách nợ.";
+        setExportError(message);
+        toast.error(message);
+      } finally {
+        setExportBusy(false);
+      }
+    },
+  );
+
+  const handleExportOverview = useStableCallback(() => {
+    void exportDebts(
+      visibleColumnKeys.filter((key) => key !== "actions"),
+      true,
+    );
+  });
+  const handleOpenDetailExport = useStableCallback(() => {
     setExportError("");
-    try {
-      const debtRows = await loadAllFilteredDebts();
-      downloadCsvFile(
-        `cong-no-${overview ? "tong-quan" : "chi-tiet"}.csv`,
-        createCsv(exportColumns, debtRows),
-      );
-      setDetailExportOpen(false);
-      toast.success(`Đã xuất ${debtRows.length} khoản nợ.`);
-    } catch (caught) {
-      const message =
-        caught instanceof Error
-          ? caught.message
-          : "Không xuất được danh sách nợ.";
-      setExportError(message);
-      toast.error(message);
-    } finally {
-      setExportBusy(false);
-    }
-  }
+    setDetailExportOpen(true);
+  });
+  const handleCloseDetailExport = useStableCallback(() =>
+    setDetailExportOpen(false),
+  );
+  const handleExportDetails = useStableCallback((selectedKeys: string[]) =>
+    exportDebts(selectedKeys, false),
+  );
 
   function renderQuickAddRow(visibleColumns: DataColumn<DebtRow>[]) {
     if (!canCreate) return null;
@@ -936,16 +956,8 @@ export function DebtManagement({
               loading || !dateRangeReady || visibleColumnKeys.length === 0
             }
             busy={exportBusy}
-            onOverview={() =>
-              void exportDebts(
-                visibleColumnKeys.filter((key) => key !== "actions"),
-                true,
-              )
-            }
-            onDetails={() => {
-              setExportError("");
-              setDetailExportOpen(true);
-            }}
+            onOverview={handleExportOverview}
+            onDetails={handleOpenDetailExport}
           />
         )}
       </div>
@@ -1116,8 +1128,8 @@ export function DebtManagement({
           )}
           busy={exportBusy}
           error={exportError}
-          onCancel={() => setDetailExportOpen(false)}
-          onExport={(selectedKeys) => exportDebts(selectedKeys, false)}
+          onCancel={handleCloseDetailExport}
+          onExport={handleExportDetails}
         />
       )}
       <ConfirmDialog
