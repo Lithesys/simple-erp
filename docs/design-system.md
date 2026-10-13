@@ -72,6 +72,12 @@ import { ArrowRight, Save, Search } from "lucide-react";
 
 Tailwind cũng có semantic utilities như `bg-primary`, `bg-surface`, `text-text-primary`, `border-border`, `font-sans` qua `@theme inline`. Không dùng màu hex/RGB hoặc palette Tailwind cố định trong component; thêm token theo vai trò nếu token hiện tại chưa đủ. `transparent`, `inherit`, `currentColor` được phép vì không tạo palette riêng.
 
+## Giao diện mobile
+
+Ở màn hình rộng tối đa 720px, `AppFrame` dùng thanh trên gọn và thanh điều hướng dưới với tối đa bốn lối tắt cùng mục Thêm. Các trang và nhóm điều hướng trong thanh Thêm tiếp tục được lọc bằng quyền hiện có. Mục đang mở được đánh dấu; trang ngoài các lối tắt nhanh dùng trạng thái đang chọn ở mục Thêm.
+
+Thanh điều hướng và các vùng bấm dùng khoảng an toàn của thiết bị (`viewport-fit=cover`) cùng `--mobile-nav-height`. Nội dung trang chừa khoảng trống dưới thanh này; POS tính phần chiều cao còn lại để vùng sản phẩm và thanh thanh toán không bị che. Dùng `--control-height-touch` cho điều khiển cần chạm, `--radius-mobile-card` cho panel, `--radius-mobile-sheet` cho sheet và `--shadow-mobile-nav` cho thanh dưới. Modal chuyển thành sheet neo phía dưới; bảng vẫn giữ ngữ nghĩa bảng và cuộn ngang trong vùng riêng khi cần.
+
 ## Kiểm tra khi thay đổi
 
 Chạy `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Kiểm tra trực quan đăng nhập, POS, bảng quản lý, modal, focus, disabled, màn hình nhỏ và hóa đơn in. Kiểm tra trang được bảo vệ cần phiên đăng nhập; build thành công không thay thế việc kiểm tra các trạng thái này.

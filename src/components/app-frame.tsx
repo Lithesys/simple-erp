@@ -4,8 +4,18 @@ import { AppButton } from "@/components/app-button";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Boxes, LogOut, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Boxes,
+  LayoutDashboard,
+  LogOut,
+  MoreHorizontal,
+  Package,
+  ReceiptText,
+  ShoppingCart,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPermissions } from "@/lib/auth";
 import {
@@ -20,6 +30,12 @@ type NavChild = {
   href: string;
   label: string;
   page: PageAccessKey;
+};
+
+type MobileNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
 };
 
 const nav: { label: string; children: NavChild[] }[] = [
@@ -89,6 +105,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     Awaited<ReturnType<typeof getUserPermissions>> | undefined
   >();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMoreCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuWasOpenRef = useRef(false);
   const supabase = createClient();
 
   useEffect(() => {
@@ -129,13 +149,19 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   }, [router, supabase]);
 
   useEffect(() => {
-    if (!openMenu) return;
+    if (!openMenu && !mobileMenuOpen) return;
     function closeOutside(event: PointerEvent) {
-      if (!(event.target as Element | null)?.closest(".primary-nav-group"))
+      if (
+        openMenu &&
+        !(event.target as Element | null)?.closest(".primary-nav-group")
+      )
         setOpenMenu(null);
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenMenu(null);
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
     }
     window.addEventListener("pointerdown", closeOutside);
     window.addEventListener("keydown", closeOnEscape);
@@ -143,7 +169,16 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       window.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [openMenu]);
+  }, [openMenu, mobileMenuOpen]);
+
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      mobileMoreCloseRef.current?.focus();
+    } else if (mobileMenuWasOpenRef.current) {
+      mobileMoreButtonRef.current?.focus();
+    }
+    mobileMenuWasOpenRef.current = mobileMenuOpen;
+  }, [mobileMenuOpen]);
 
   if (!access)
     return (
@@ -163,16 +198,56 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     }))
     .filter((item) => item.children.length > 0);
   const managementHref = accessibleNav[0]?.children[0]?.href || "/account";
+  const allAccessibleLinks = accessibleNav.flatMap(({ children }) => children);
+  const findAccessiblePage = (page: PageAccessKey) =>
+    allAccessibleLinks.find((child) => child.page === page);
+  const mobileNavItems: MobileNavItem[] = [
+    ...(canSell
+      ? [{ href: "/pos", label: "Bán hàng", icon: ShoppingCart }]
+      : []),
+    ...(findAccessiblePage("dashboard")
+      ? [
+          {
+            href: "/dashboard",
+            label: "Tổng quan",
+            icon: LayoutDashboard,
+          },
+        ]
+      : []),
+    ...(findAccessiblePage("products")
+      ? [{ href: "/management/products", label: "Hàng hóa", icon: Package }]
+      : []),
+    ...(findAccessiblePage("orders")
+      ? [{ href: "/management/orders", label: "Đơn hàng", icon: ReceiptText }]
+      : []),
+  ].slice(0, 4);
+  const currentPageLabel =
+    (pathname === "/pos" && "Bán hàng") ||
+    (pathname === "/account" && "Tài khoản cá nhân") ||
+    allAccessibleLinks.find(
+      ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+    )?.label ||
+    "Lan Duy Linh";
+  const currentPageIsInMobileNav = mobileNavItems.some(
+    ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+  );
   return (
     <div className={`app-shell${isPos ? " pos-shell" : ""}`}>
-      <header className="topbar no-print">
+      <header className="topbar no-print" inert={mobileMenuOpen}>
         <div className="topbar-leading">
-          <Link href={canSell ? "/pos" : managementHref} className="brand">
+          <Link
+            href={canSell ? "/pos" : managementHref}
+            className="brand"
+            aria-label="Lan Duy Linh"
+          >
             <span className="brand-mark">
               <Boxes size={18} />
             </span>
             <span>LAN DUY LINH</span>
           </Link>
+          <span className="mobile-route-title" aria-hidden="true">
+            {currentPageLabel}
+          </span>
           {isPos && canSell && <PosOrderTabs />}
         </div>
         <nav className="workspace-switch" aria-label="Khu vực làm việc">
@@ -189,7 +264,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
         <div className="topbar-right">
-          <Link href="/account" className="header-account">
+          <Link
+            href="/account"
+            className="header-account"
+            aria-label={`Tài khoản của ${access.name}`}
+          >
             <UserRound size={16} />
             <span>{access.name}</span>
           </Link>
@@ -209,7 +288,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {!isPos && (
-        <nav className="primary-nav no-print" aria-label="Điều hướng chính">
+        <nav
+          className="primary-nav no-print"
+          aria-label="Điều hướng chính"
+          inert={mobileMenuOpen}
+        >
           {accessibleNav.map(({ label, children }) => {
             const active = children.some(
               ({ href }) =>
@@ -275,10 +358,152 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </nav>
       )}
       {pathname === "/pos" ? (
-        children
+        <div className="pos-content" inert={mobileMenuOpen}>
+          {children}
+        </div>
       ) : (
-        <main className="main">{children}</main>
+        <main className="main" inert={mobileMenuOpen}>
+          {children}
+        </main>
       )}
+      <div className="mobile-navigation no-print">
+        <button
+          type="button"
+          className="mobile-menu-backdrop"
+          aria-label="Đóng menu điều hướng"
+          tabIndex={-1}
+          hidden={!mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(false)}
+        />
+        <div
+          id="mobile-more-menu"
+          className="mobile-more-menu"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Điều hướng"
+          hidden={!mobileMenuOpen}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            const focusable = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>(
+                "a[href], button:not([disabled])",
+              ),
+            );
+            const first = focusable[0];
+            const last = focusable.at(-1);
+            if (event.shiftKey && first && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (
+              !event.shiftKey &&
+              last &&
+              document.activeElement === last
+            ) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }}
+        >
+          <div className="mobile-more-heading">
+            <div>
+              <strong>Điều hướng</strong>
+              <span>Truy cập nhanh các khu vực</span>
+            </div>
+            <button
+              type="button"
+              className="mobile-more-close"
+              ref={mobileMoreCloseRef}
+              aria-label="Đóng menu điều hướng"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          <nav className="mobile-more-groups" aria-label="Các khu vực">
+            {accessibleNav.map(({ label, children: links }) => (
+              <section className="mobile-more-group" key={label}>
+                <h2>{label}</h2>
+                {links.map(({ href, label: linkLabel }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={
+                      pathname === href || pathname.startsWith(`${href}/`)
+                        ? "page"
+                        : undefined
+                    }
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <span>{linkLabel}</span>
+                    <span className="mobile-more-chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </Link>
+                ))}
+              </section>
+            ))}
+            <section className="mobile-more-group mobile-more-account">
+              <h2>Tài khoản</h2>
+              <Link
+                href="/account"
+                aria-current={pathname === "/account" ? "page" : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span>Tài khoản cá nhân</span>
+                <span className="mobile-more-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMobileMenuOpen(false);
+                  await supabase.auth.signOut();
+                  router.replace("/login");
+                }}
+              >
+                <span>Đăng xuất</span>
+                <LogOut size={17} aria-hidden="true" />
+              </button>
+            </section>
+          </nav>
+        </div>
+        <nav
+          className="mobile-bottom-nav"
+          aria-label="Điều hướng chính"
+          inert={mobileMenuOpen}
+        >
+          {mobileNavItems.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || pathname.startsWith(`${href}/`);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`mobile-bottom-link${active ? " active" : ""}`}
+                aria-current={active ? "page" : undefined}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Icon size={20} strokeWidth={2} aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            ref={mobileMoreButtonRef}
+            className={`mobile-bottom-link${mobileMenuOpen || !currentPageIsInMobileNav ? " active" : ""}`}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-more-menu"
+            onClick={() => {
+              setOpenMenu(null);
+              setMobileMenuOpen((current) => !current);
+            }}
+          >
+            <MoreHorizontal size={20} strokeWidth={2} aria-hidden="true" />
+            <span>Thêm</span>
+          </button>
+        </nav>
+      </div>
     </div>
   );
 }

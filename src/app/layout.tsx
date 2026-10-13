@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Roboto } from "next/font/google";
 import "./globals.css";
 import "react-toastify/dist/ReactToastify.css";
@@ -16,6 +16,10 @@ const roboto = Roboto({
 export const metadata: Metadata = {
   title: "Lan Duy Linh",
   description: "Phần mềm bán hàng và quản lý hàng hóa Lan Duy Linh",
+};
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
