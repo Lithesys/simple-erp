@@ -32,7 +32,12 @@ import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { productDetailsHref } from "@/lib/management-navigation";
+import {
+  mobileDetailReturnHref,
+  mobileOrderDetailsHref,
+  mobileProductDetailsHref,
+  productDetailsHref,
+} from "@/lib/management-navigation";
 import {
   ConfirmDialog,
   type ConfirmRequest,
@@ -161,6 +166,7 @@ export function OrdersManagement({
   canEdit,
   canSearchCustomers,
   userId,
+  detailOrderId,
 }: {
   canReadAll: boolean;
   canViewProfit: boolean;
@@ -168,6 +174,7 @@ export function OrdersManagement({
   canEdit: boolean;
   canSearchCustomers: boolean;
   userId: string;
+  detailOrderId?: string;
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
@@ -215,6 +222,9 @@ export function OrdersManagement({
     safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
   const [selected, setSelected] = useState<Order | null>(null);
   const openedOrderIdRef = useRef<string | null>(null);
+  const loadedDetailOrderIdRef = useRef<string | null>(null);
+  const detailRequestIdRef = useRef(0);
+  const [detailLoading, setDetailLoading] = useState(Boolean(detailOrderId));
   const [error, setError] = useState("");
   const orderEditForm = useForm<OrderEditValues>({
     defaultValues: {
@@ -392,6 +402,11 @@ export function OrdersManagement({
         "orderId",
       );
       if (requestedOrderId) next.set("orderId", requestedOrderId);
+      const returnTo = new URLSearchParams(window.location.search).get(
+        "returnTo",
+      );
+      if (returnTo?.startsWith("/mobile/") && !returnTo.startsWith("//"))
+        next.set("returnTo", returnTo);
       if (urlFilters.statuses.length)
         for (const status of urlFilters.statuses) next.append("status", status);
       else next.set("status", "all");
@@ -402,7 +417,9 @@ export function OrdersManagement({
       window.history.replaceState(
         null,
         "",
-        "/management/orders" + (next.size ? "?" + next.toString() : ""),
+        window.location.pathname +
+          (next.size ? "?" + next.toString() : "") +
+          window.location.hash,
       );
     },
     [
@@ -630,9 +647,89 @@ export function OrdersManagement({
     void open(order);
   }, [open, rows]);
 
+  useEffect(() => {
+    if (!detailOrderId) {
+      if (loadedDetailOrderIdRef.current) {
+        loadedDetailOrderIdRef.current = null;
+        detailRequestIdRef.current += 1;
+        setSelected(null);
+        setEditing(false);
+        setDetailLoading(false);
+      }
+      return;
+    }
+    if (loadedDetailOrderIdRef.current === detailOrderId) return;
+    loadedDetailOrderIdRef.current = detailOrderId;
+    const requestId = ++detailRequestIdRef.current;
+    setDetailLoading(true);
+    setError("");
+    void (async () => {
+      try {
+        const profitJoin = canViewProfit
+          ? ",order_profit_snapshots(profit)"
+          : "";
+        const order = await queryClient.fetchQuery({
+          queryKey: ["order-detail", userId, detailOrderId, canViewProfit],
+          staleTime: 30_000,
+          queryFn: async () => {
+            const result = await supabase
+              .from("orders")
+              .select(
+                "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+                  profitJoin,
+              )
+              .eq("id", detailOrderId)
+              .maybeSingle();
+            if (result.error) throw result.error;
+            return result.data as Order | null;
+          },
+        });
+        if (detailRequestIdRef.current !== requestId) return;
+        if (!order) {
+          setError("Không tìm thấy đơn hàng hoặc bạn không có quyền xem.");
+          return;
+        }
+        await open({
+          ...order,
+          profit: order.order_profit_snapshots?.profit ?? null,
+        });
+      } catch (caught) {
+        if (detailRequestIdRef.current === requestId)
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được chi tiết đơn hàng.",
+          );
+      } finally {
+        if (detailRequestIdRef.current === requestId) setDetailLoading(false);
+      }
+    })();
+  }, [canViewProfit, detailOrderId, open, queryClient, supabase, userId]);
+
   function openOrderProduct(item: Line) {
     if (!item.product_id) return;
-    router.push(productDetailsHref(item.sku, item.product_id));
+    router.push(
+      isMobileRoute
+        ? mobileProductDetailsHref(
+            item.product_id,
+            window.location.pathname +
+              window.location.search +
+              window.location.hash,
+          )
+        : productDetailsHref(item.sku, item.product_id),
+    );
+  }
+
+  function closeOrderDetail() {
+    setSelected(null);
+    setEditing(false);
+    if (detailOrderId)
+      router.push(
+        mobileDetailReturnHref(
+          window.location.search,
+          "/mobile/management/orders",
+        ),
+      );
   }
 
   async function saveOrderEdit(values: OrderEditValues) {
@@ -727,6 +824,13 @@ export function OrdersManagement({
       toast.success(
         "Đã xóa " + removedOrder.order_no + " và hoàn số lượng về kho.",
       );
+      if (detailOrderId)
+        router.push(
+          mobileDetailReturnHref(
+            window.location.search,
+            "/mobile/management/orders",
+          ),
+        );
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
         queryKey: ["orders-summary-filtered"],
@@ -1182,10 +1286,34 @@ export function OrdersManagement({
   return (
     <>
       <div className="page-heading">
+        {detailOrderId ? (
+          <div className="mobile-record-detail-heading">
+            <AppButton
+              variant="ghost"
+              type="button"
+              aria-label="Quay lại danh sách đơn hàng"
+              onClick={closeOrderDetail}
+            >
+              <ChevronLeft size={18} />
+            </AppButton>
+            <div>
+              <h1>
+                {selected?.order_no
+                  ? `Đơn hàng ${selected.order_no}`
+                  : "Chi tiết đơn hàng"}
+              </h1>
+              <p>
+                {selected?.customer_name || "Thông tin hóa đơn và sản phẩm"}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
         <div>
           <h1>Đơn hàng</h1>
           <p>
-            Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách hàng.
+                Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách
+                hàng.
           </p>
         </div>
         <DataExportMenu
@@ -1194,8 +1322,13 @@ export function OrdersManagement({
           onOverview={handleExportOverview}
           onDetails={handleOpenDetailExport}
         />
+          </>
+        )}
       </div>
-      <div className="orders-workspace">
+      <div
+        className={`orders-workspace${detailOrderId ? " order-detail-workspace" : ""}`}
+      >
+        {!detailOrderId && (
         <aside
           ref={filterRootRef}
           className="product-filters card orders-filter"
@@ -1235,7 +1368,9 @@ export function OrdersManagement({
                           filters.statuses[0] !== "completed"
                         ? filters.statuses
                             .map((status) =>
-                              status === "completed" ? "Hoàn thành" : "Đã hủy",
+                                status === "completed"
+                                  ? "Hoàn thành"
+                                  : "Đã hủy",
                             )
                             .join(", ")
                         : "Hoàn thành",
@@ -1330,8 +1465,8 @@ export function OrdersManagement({
                         })
                       ) : (
                         <span className="muted">
-                          Không tìm thấy sản phẩm trong các hóa đơn bạn có quyền
-                          xem.
+                            Không tìm thấy sản phẩm trong các hóa đơn bạn có
+                            quyền xem.
                         </span>
                       )}
                     </div>
@@ -1347,8 +1482,9 @@ export function OrdersManagement({
                           title={`Bỏ ${sku}`}
                           onClick={() => toggleProduct(sku)}
                         >
-                          {productOptions.find((product) => product.sku === sku)
-                            ?.product_name || sku}
+                            {productOptions.find(
+                              (product) => product.sku === sku,
+                            )?.product_name || sku}
                           <X size={13} aria-hidden="true" />
                         </AppButton>
                       ))}
@@ -1411,7 +1547,8 @@ export function OrdersManagement({
             </div>
           )}
         </aside>
-        <div>
+        )}
+        <div className={detailOrderId ? "order-detail-list-hidden" : ""}>
           {error && (
             <div className="alert" style={{ marginBottom: 12 }}>
               {error}
@@ -1429,7 +1566,16 @@ export function OrdersManagement({
                         className="mobile-record-card order-mobile-card"
                         type="button"
                         key={order.id}
-                        onClick={() => void open(order)}
+                        onClick={() =>
+                          router.push(
+                            mobileOrderDetailsHref(
+                              order.id,
+                              window.location.pathname +
+                                window.location.search +
+                                window.location.hash,
+                            ),
+                          )
+                        }
                         aria-label={`Xem đơn ${order.order_no}, ${order.customer_name}, ${formatVnd(order.total)}`}
                       >
                         <span className="order-mobile-card-meta">
@@ -1532,24 +1678,33 @@ export function OrdersManagement({
           )}
         </div>
       </div>
+      {detailOrderId && !selected && (
+        <section className="card order-detail-loading">
+          {detailLoading || loading ? (
+            <LoadingSkeleton rows={3} />
+          ) : (
+            <p className={error ? "alert" : "muted"}>
+              {error || "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
+            </p>
+          )}
+        </section>
+      )}
       {selected && (
         <div
-          className="modal-backdrop no-print"
+          className={`modal-backdrop no-print${detailOrderId ? " order-detail-page-backdrop" : ""}`}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setSelected(null);
-              setEditing(false);
+              closeOrderDetail();
             }
           }}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              setSelected(null);
-              setEditing(false);
+              closeOrderDetail();
             }
           }}
         >
           <form
-            className="modal card"
+            className={`modal card${detailOrderId ? " order-detail-page" : ""}`}
             onSubmit={orderEditForm.handleSubmit(saveOrderEdit)}
             onTouchStart={(event) => {
               (event.currentTarget as HTMLElement).dataset.touchY = String(
@@ -1561,7 +1716,7 @@ export function OrdersManagement({
               const deltaY =
                 event.changedTouches[0].clientY -
                 Number(element.dataset.touchY || 0);
-              if (Math.abs(deltaY) < 60 || editing) return;
+              if (Math.abs(deltaY) < 60 || editing || detailOrderId) return;
               const index = rows.findIndex((row) => row.id === selected.id);
               const next = rows[index + (deltaY < 0 ? 1 : -1)];
               if (next) void open(next);
@@ -1587,18 +1742,26 @@ export function OrdersManagement({
                     <Pencil size={16} />
                   </AppButton>
                 )}
+                {detailOrderId ? (
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    aria-label="Quay lại danh sách đơn hàng"
+                    onClick={closeOrderDetail}
+                  >
+                    <ChevronLeft size={18} />
+                  </AppButton>
+                ) : (
                 <AppButton
                   variant="ghost"
                   type="button"
 
                   aria-label="Đóng chi tiết"
-                  onClick={() => {
-                    setSelected(null);
-                    setEditing(false);
-                  }}
+                    onClick={closeOrderDetail}
                 >
                   <X size={18} />
                 </AppButton>
+                )}
               </div>
             </div>
             {editing ? (
@@ -1632,6 +1795,107 @@ export function OrdersManagement({
                 Địa chỉ: {selected.customer_address || "—"}
               </p>
             )}
+            {detailOrderId ? (
+              <section
+                className="order-detail-items"
+                aria-label="Sản phẩm trong đơn"
+              >
+                <div className="order-detail-items-summary">
+                  <strong>{items.length} sản phẩm</strong>
+                  <span>
+                    Tổng số lượng{" "}
+                    <b>
+                      {formatQuantity(
+                        items.reduce(
+                          (sum, item) => sum + Number(item.quantity || 0),
+                          0,
+                        ),
+                      )}
+                    </b>
+                  </span>
+                </div>
+                {items.map((item, index) => (
+                  <article className="order-detail-line" key={item.id}>
+                    {!editing && item.product_id ? (
+                      <button
+                        type="button"
+                        className="order-detail-product"
+                        aria-label={`Mở hàng hóa ${item.product_name}`}
+                        onClick={() => openOrderProduct(item)}
+                      >
+                        <strong>{item.product_name}</strong>
+                        <span>{item.sku}</span>
+                        {item.components?.map((component) => (
+                          <small key={component.sku}>
+                            ↳ {component.product_name}:{" "}
+                            {formatQuantity(
+                              Number(item.quantity) *
+                                component.quantity_per_bundle,
+                            )}{" "}
+                            {component.unit}
+                          </small>
+                        ))}
+                      </button>
+                    ) : (
+                      <div className="order-detail-product">
+                        <strong>{item.product_name}</strong>
+                        <span>{item.sku}</span>
+                        {item.components?.map((component) => (
+                          <small key={component.sku}>
+                            ↳ {component.product_name}:{" "}
+                            {formatQuantity(
+                              Number(item.quantity) *
+                                component.quantity_per_bundle,
+                            )}{" "}
+                            {component.unit}
+                          </small>
+                        ))}
+                      </div>
+                    )}
+                    <div className="order-detail-line-metrics">
+                      <div>
+                        <span>Số lượng</span>
+                        {editing ? (
+                          <Controller
+                            control={orderEditForm.control}
+                            name={`items.${index}.quantity`}
+                            rules={{ required: true, min: 0 }}
+                            render={({ field }) => (
+                              <NumberInputField
+                                min={0}
+                                step={DECIMAL_INPUT_STEP}
+                                value={field.value}
+                                onChange={(value) =>
+                                  field.onChange(Number(value))
+                                }
+                              />
+                            )}
+                          />
+                        ) : (
+                          <strong>
+                            {formatQuantity(item.quantity)} {item.unit}
+                          </strong>
+                        )}
+                      </div>
+                      <div>
+                        <span>Đơn giá</span>
+                        <strong>{formatVnd(item.unit_price)}</strong>
+                      </div>
+                      <div>
+                        <span>Thành tiền</span>
+                        <strong>
+                          {formatVnd(
+                            editing
+                              ? Number(item.unit_price) * Number(item.quantity)
+                              : item.line_total,
+                          )}
+                        </strong>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </section>
+            ) : (
             <AppTable style={{ minWidth: 0 }}>
               <thead>
                 <tr>
@@ -1658,7 +1922,8 @@ export function OrdersManagement({
                             (sum, item) =>
                               sum +
                               Math.round(
-                                Number(item.unit_price) * Number(item.quantity),
+                                  Number(item.unit_price) *
+                                    Number(item.quantity),
                               ),
                             0,
                           )
@@ -1747,6 +2012,7 @@ export function OrdersManagement({
                 ))}
               </tbody>
             </AppTable>
+            )}
             <div style={{ display: "grid", gap: 8, marginTop: 15 }}>
               <div className="summary-row">
                 <span>Tổng tiền hàng</span>

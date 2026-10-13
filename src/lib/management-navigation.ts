@@ -6,6 +6,39 @@ export function productDetailsHref(productSku: string, productId: string) {
   return `/management/products?${params.toString()}`;
 }
 
+function mobileDetailsHref(
+  kind: "product" | "order",
+  id: string,
+  returnTo?: string,
+) {
+  const params = new URLSearchParams();
+  if (returnTo?.startsWith("/mobile/") && !returnTo.startsWith("//"))
+    params.set("returnTo", returnTo);
+  const query = params.toString();
+  return `/mobile/${kind}/${encodeURIComponent(id)}${query ? `?${query}` : ""}`;
+}
+
+export function mobileProductDetailsHref(productId: string, returnTo?: string) {
+  return mobileDetailsHref("product", productId, returnTo);
+}
+
+export function mobileOrderDetailsHref(orderId: string, returnTo?: string) {
+  return mobileDetailsHref("order", orderId, returnTo);
+}
+
+export function mobileDetailReturnHref(search: string, fallback: string) {
+  const returnTo = new URLSearchParams(search).get("returnTo");
+  if (!returnTo?.startsWith("/mobile/") || returnTo.startsWith("//"))
+    return fallback;
+  const parsed = new URL(returnTo, "https://mobile.invalid");
+  if (
+    parsed.origin !== "https://mobile.invalid" ||
+    !parsed.pathname.startsWith("/mobile/")
+  )
+    return fallback;
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+}
+
 export function orderDetailsHref(
   orderId: string,
   orderNo: string | null,

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  mobileDetailReturnHref,
+  mobileOrderDetailsHref,
+  mobileProductDetailsHref,
   orderDetailsHref,
   productDetailsHref,
   purchaseOrderDetailsHref,
@@ -22,5 +25,29 @@ describe("management detail navigation", () => {
     expect(purchaseOrderDetailsHref("purchase-id", "PN-10")).toBe(
       "/management/purchase?purchaseOrderId=purchase-id&status=all&q=PN-10",
     );
+  });
+});
+
+describe("mobile management detail routes", () => {
+  it("builds product and order detail paths from encoded ids", () => {
+    expect(mobileProductDetailsHref("product-1")).toBe(
+      "/mobile/product/product-1",
+    );
+    expect(mobileOrderDetailsHref("order/1")).toBe("/mobile/order/order%2F1");
+  });
+
+  it("retains only same-app mobile return paths", () => {
+    expect(
+      mobileDetailReturnHref(
+        "?returnTo=%2Fmobile%2Fmanagement%2Fproducts%3Fq%3Dtea",
+        "/mobile/management/products",
+      ),
+    ).toBe("/mobile/management/products?q=tea");
+    expect(
+      mobileDetailReturnHref(
+        "?returnTo=https%3A%2F%2Fevil.invalid",
+        "/fallback",
+      ),
+    ).toBe("/fallback");
   });
 });

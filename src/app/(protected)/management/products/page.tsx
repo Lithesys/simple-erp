@@ -6,7 +6,9 @@ import { getUserPermissions } from "@/lib/auth";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { canAccessPage, canPerformAction } from "@/lib/access-control";
 
-export default function ProductsPage() {
+export function ProductsPage({
+  detailProductId,
+}: { detailProductId?: string } = {}) {
   const [access, setAccess] =
     useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
   useEffect(() => {
@@ -25,6 +27,9 @@ export default function ProductsPage() {
       )}
       canViewCost={canPerformAction("products.viewCost", access.permissions)}
       canArchive={canPerformAction("products.archive", access.permissions)}
+      detailProductId={detailProductId}
     />
   );
 }
+
+export default ProductsPage;

@@ -14,6 +14,7 @@ import {
   X,
   Boxes,
   Download,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
@@ -49,7 +50,10 @@ import {
 } from "@/components/data-export-controls";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  mobileDetailReturnHref,
   orderDetailsHref,
+  mobileOrderDetailsHref,
+  mobileProductDetailsHref,
   purchaseOrderDetailsHref,
 } from "@/lib/management-navigation";
 
@@ -122,12 +126,14 @@ export function ProductManagement({
   canUpdateCost,
   canViewCost,
   canArchive,
+  detailProductId,
 }: {
   canCreate: boolean;
   canUpdate: boolean;
   canUpdateCost: boolean;
   canViewCost: boolean;
   canArchive: boolean;
+  detailProductId?: string;
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
@@ -301,8 +307,27 @@ export function ProductManagement({
               initialSort?.key,
               initialSort?.direction,
               canViewCost,
+              detailProductId || null,
             ],
             async () => {
+              if (detailProductId) {
+                const detailResult = await supabase
+                  .from("products")
+                  .select(
+                    "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+                      (canViewCost ? ",product_costs(cost)" : ""),
+                  )
+                  .eq("id", detailProductId)
+                  .maybeSingle();
+                if (detailResult.error) throw detailResult.error;
+                const detailProducts = detailResult.data
+                  ? await attachProductBundleItems(supabase, [
+                      detailResult.data as unknown as Product,
+                    ])
+                  : [];
+                return { data: detailProducts, count: detailProducts.length };
+              }
+
               const pageResult = await supabase.rpc("get_products_page", {
                 p_query: initialSearch,
                 p_stock_filter: initialStockFilter,
@@ -415,7 +440,14 @@ export function ProductManagement({
       );
     }
     finishInitialLoad();
-  }, [canViewCost, finishInitialLoad, queryClient, setSort, supabase]);
+  }, [
+    canViewCost,
+    detailProductId,
+    finishInitialLoad,
+    queryClient,
+    setSort,
+    supabase,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -913,10 +945,39 @@ export function ProductManagement({
     window.history.replaceState(window.history.state, "", next);
   }, [rows, toggleExpanded]);
 
+  useEffect(() => {
+    if (!detailProductId || expandedId === detailProductId) return;
+    const product = rows.find((row) => row.id === detailProductId);
+    if (product) void toggleExpanded(product);
+  }, [detailProductId, expandedId, rows, toggleExpanded]);
+
+  function openProduct(product: Product) {
+    if (detailProductId) return;
+    if (isMobileRoute) {
+      router.push(
+        mobileProductDetailsHref(
+          product.id,
+          window.location.pathname +
+            window.location.search +
+            window.location.hash,
+        ),
+      );
+      return;
+    }
+    void toggleExpanded(product);
+  }
+
   function openMovementSource(movement: Movement) {
     if (movement.order_id) {
       router.push(
-        orderDetailsHref(
+        isMobileRoute
+          ? mobileOrderDetailsHref(
+              movement.order_id,
+              window.location.pathname +
+                window.location.search +
+                window.location.hash,
+            )
+          : orderDetailsHref(
           movement.order_id,
           movement.order_no,
           movement.source_date,
@@ -1393,6 +1454,36 @@ export function ProductManagement({
   return (
     <>
       <div className="page-heading">
+        {detailProductId ? (
+          <div className="mobile-record-detail-heading">
+            <AppButton
+              variant="ghost"
+              type="button"
+              aria-label="Quay lại danh sách hàng hóa"
+              onClick={() =>
+                router.push(
+                  mobileDetailReturnHref(
+                    window.location.search,
+                    "/mobile/management/products",
+                  ),
+                )
+              }
+            >
+              <ArrowLeft size={18} />
+            </AppButton>
+            <div>
+              <h1>
+                {rows.find((product) => product.id === detailProductId)?.name ||
+                  "Chi tiết hàng hóa"}
+              </h1>
+              <p>
+                {rows.find((product) => product.id === detailProductId)?.sku ||
+                  "Thông tin và nhật ký tồn kho"}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
         <div>
           <h1>Hàng hóa</h1>
           <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
@@ -1444,13 +1535,18 @@ export function ProductManagement({
             </div>
           )}
         </div>
+          </>
+        )}
       </div>
       {error && !draft && (
         <div className="alert" style={{ marginBottom: 12 }}>
           {error}
         </div>
       )}
-      <div className="product-workspace">
+      <div
+        className={`product-workspace${detailProductId ? " mobile-product-detail-page" : ""}`}
+      >
+        {!detailProductId && (
         <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
           <div className="filter-panel-title">
             <Boxes size={17} />
@@ -1508,16 +1604,27 @@ export function ProductManagement({
             Xóa bộ lọc
           </AppButton>
         </aside>
+        )}
         <div
           className={`product-results${isMobileRoute ? " mobile-product-list" : ""}`}
         >
           {loading ? (
             <LoadingSkeleton rows={8} />
+          ) : detailProductId &&
+            !rows.some((product) => product.id === detailProductId) ? (
+            <section className="card product-detail-empty">
+              <p className="muted">
+                Không tìm thấy hàng hóa hoặc tài khoản không có quyền xem.
+              </p>
+            </section>
           ) : (
-            <section className="card table-wrap">
+            <section
+              className={`card table-wrap${detailProductId ? " product-detail-card" : ""}`}
+            >
               <AppTable
                 className="product-list-mobile-table"
                 toolbarSummary={
+                  detailProductId ? undefined : (
                   <div className="product-table-tools-summary">
                     <span>
                       <b>{total}</b> mặt hàng
@@ -1532,8 +1639,10 @@ export function ProductManagement({
                       </span>
                     )}
                   </div>
+                  )
                 }
                 tools={
+                  detailProductId ? undefined : (
                   <div className="data-table-tools-actions">
                     <AppButton
                       variant="default"
@@ -1573,8 +1682,10 @@ export function ProductManagement({
                       </div>
                     )}
                   </div>
+                  )
                 }
               >
+                {!detailProductId && (
                 <AppTable.Header
                   columns={visibleColumns.map((column) => ({
                     ...column,
@@ -1591,20 +1702,30 @@ export function ProductManagement({
                   totalRows={total}
                   trailingHeaderCell={<th />}
                 />
+                )}
                 <tbody>
                   {visibleProducts.map((product) => (
                     <Fragment key={product.id}>
                       <tr
                         className="product-row"
-                        onClick={() => void toggleExpanded(product)}
+                        onClick={() => openProduct(product)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            void toggleExpanded(product);
+                            openProduct(product);
                           }
                         }}
                         tabIndex={0}
-                        aria-expanded={expandedId === product.id}
+                        aria-label={
+                          isMobileRoute
+                            ? `Xem chi tiết ${product.name}`
+                            : undefined
+                        }
+                        aria-expanded={
+                          !isMobileRoute && expandedId === product.id
+                            ? true
+                            : undefined
+                        }
                       >
                         {visibleColumns.some(
                           (column) => column.key === "sku",
@@ -1779,6 +1900,128 @@ export function ProductManagement({
                                       <Download size={15} /> Xuất
                                     </AppButton>
                                   </div>
+                                  {isMobileRoute ? (
+                                    <div className="inventory-history-mobile">
+                                      <div className="inventory-history-summary">
+                                        <span>
+                                          <strong>
+                                            {displayedMovementSummary.count}
+                                          </strong>{" "}
+                                          giao dịch
+                                        </span>
+                                        <span>
+                                          Thay đổi{" "}
+                                          <strong>
+                                            {formatQuantity(
+                                              displayedMovementSummary.quantityChange,
+                                            )}
+                                          </strong>
+                                        </span>
+                                      </div>
+                                      <div className="inventory-history-cards">
+                                        {filteredMovements.map((movement) => {
+                                          const hasSource = Boolean(
+                                            movement.order_id ||
+                                            movement.purchase_order_id,
+                                          );
+                                          return (
+                                            <article
+                                              key={movement.id}
+                                              className={`inventory-history-card${hasSource ? " inventory-history-card--interactive" : ""}`}
+                                              role={
+                                                hasSource ? "button" : undefined
+                                              }
+                                              tabIndex={
+                                                hasSource ? 0 : undefined
+                                              }
+                                              title={
+                                                hasSource
+                                                  ? "Mở chứng từ liên quan"
+                                                  : undefined
+                                              }
+                                              onClick={() => {
+                                                if (hasSource)
+                                                  openMovementSource(movement);
+                                              }}
+                                              onKeyDown={(event) => {
+                                                if (
+                                                  !hasSource ||
+                                                  (event.key !== "Enter" &&
+                                                    event.key !== " ")
+                                                )
+                                                  return;
+                                                event.preventDefault();
+                                                openMovementSource(movement);
+                                              }}
+                                            >
+                                              <div className="inventory-history-card-heading">
+                                                <time
+                                                  dateTime={movement.created_at}
+                                                >
+                                                  {formatDateTime(
+                                                    movement.created_at,
+                                                  )}
+                                                </time>
+                                                {hasSource && (
+                                                  <span className="inventory-history-source-hint">
+                                                    Mở chứng từ
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <strong className="inventory-history-counterparty">
+                                                {movement.counterparty}
+                                              </strong>
+                                              <div className="inventory-history-metrics">
+                                                <div>
+                                                  <span>Thay đổi</span>
+                                                  <strong>
+                                                    {formatQuantity(
+                                                      Number(
+                                                        movement.quantity_change,
+                                                      ),
+                                                    )}
+                                                  </strong>
+                                                </div>
+                                                <div>
+                                                  <span>Tồn sau giao dịch</span>
+                                                  <strong>
+                                                    {movement.stock_after ==
+                                                    null
+                                                      ? "—"
+                                                      : formatQuantity(
+                                                          Number(
+                                                            movement.stock_after,
+                                                          ),
+                                                        )}
+                                                  </strong>
+                                                </div>
+                                              </div>
+                                              <div className="inventory-history-detail">
+                                                <span>Lý do</span>
+                                                <span>{movement.reason}</span>
+                                              </div>
+                                              <div className="inventory-history-detail">
+                                                <span>Người thực hiện</span>
+                                                <span>
+                                                  {movement.actor_name}
+                                                </span>
+                                              </div>
+                                            </article>
+                                          );
+                                        })}
+                                        {!filteredMovements.length && (
+                                          <p className="muted inventory-history-empty">
+                                            {historyBusy
+                                              ? "Đang tải nhật ký…"
+                                              : movementDateRange.from ||
+                                                  movementDateRange.to
+                                                ? "Không có giao dịch trong khoảng ngày đã chọn."
+                                                : "Chưa có giao dịch tồn kho."}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
                                   <div className="table-wrap">
                                     <AppTable style={{ minWidth: 600 }}>
                                       <thead>
@@ -1834,7 +2077,9 @@ export function ProductManagement({
                                               }
                                               onClick={() => {
                                                 if (hasSource)
-                                                  openMovementSource(movement);
+                                                    openMovementSource(
+                                                      movement,
+                                                    );
                                               }}
                                               onKeyDown={(event) => {
                                                 if (
@@ -1893,6 +2138,7 @@ export function ProductManagement({
                                       </tbody>
                                     </AppTable>
                                   </div>
+                                  )}
                                 </>
                               ) : (
                                 <div style={{ display: "grid", gap: 12 }}>
@@ -1970,11 +2216,14 @@ export function ProductManagement({
                   )}
                 </tbody>
               </AppTable>
+              {!detailProductId && (
               <div className="pagination">
                 <div>
                   Trang {page} · {total} kết quả
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 9 }}
+                  >
                   <div style={{ width: 120 }}>
                     <AppSelect
                       ariaLabel="Số hàng hóa trên trang"
@@ -2006,6 +2255,7 @@ export function ProductManagement({
                   </AppButton>
                 </div>
               </div>
+              )}
             </section>
           )}
           <ConfirmDialog

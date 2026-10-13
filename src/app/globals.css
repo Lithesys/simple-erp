@@ -3991,6 +3991,174 @@ svg.lucide {
     background: var(--surface);
   }
 
+  .mobile-product-detail-page .product-results {
+    min-width: 0;
+  }
+
+  .mobile-product-detail-page .product-detail-empty {
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-product-detail-page .product-detail-card {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .mobile-product-detail-page .app-table-shell {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .mobile-product-detail-page .product-list-mobile-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .mobile-product-detail-page .product-expanded {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-product-detail-page .product-mobile-expanded-row > td {
+    max-width: 100%;
+  }
+
+  .orders-workspace.order-detail-workspace {
+    display: block;
+    min-width: 0;
+  }
+
+  .order-detail-list-hidden {
+    display: none;
+  }
+
+  .order-detail-loading {
+    min-width: 0;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .order-detail-items {
+    display: grid;
+    min-width: 0;
+    gap: 9px;
+    margin-top: 12px;
+  }
+
+  .order-detail-items-summary {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 9px 11px;
+    border-radius: var(--radius-panel-subtle);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  .order-detail-items-summary strong,
+  .order-detail-items-summary b {
+    color: var(--text-primary);
+  }
+
+  .order-detail-line {
+    display: grid;
+    min-width: 0;
+    gap: 10px;
+    padding: 11px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-mobile-card);
+    background: var(--surface);
+  }
+
+  .order-detail-product {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+    justify-items: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  button.order-detail-product {
+    cursor: pointer;
+  }
+
+  button.order-detail-product:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: 3px;
+  }
+
+  .order-detail-product span,
+  .order-detail-product small {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .order-detail-line-metrics {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .order-detail-line-metrics > div {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .order-detail-line-metrics > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .order-detail-line-metrics span {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .order-detail-line-metrics strong {
+    min-width: 0;
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-record-detail-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-record-detail-heading > div {
+    min-width: 0;
+  }
+
+  .mobile-record-detail-heading h1,
+  .mobile-record-detail-heading p {
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-record-detail-heading .app-button {
+    flex: 0 0 auto;
+  }
+
   .mobile-product-list .stock-tabs {
     order: 1;
     flex-wrap: wrap;
@@ -3998,6 +4166,157 @@ svg.lucide {
     border-top: 1px solid var(--border-subtle);
     border-bottom: 0;
     padding-top: 9px;
+  }
+
+  .app-shell.mobile-route .product-history-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .app-shell.mobile-route .product-history-toolbar .date-range-field {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-shell.mobile-route .inventory-history-mobile {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .inventory-history-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-panel-subtle);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  .inventory-history-summary strong {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inventory-history-cards {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .inventory-history-card {
+    display: grid;
+    min-width: 0;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-mobile-card);
+    background: var(--surface);
+    color: var(--text-primary);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-history-card--interactive {
+    cursor: pointer;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease;
+  }
+
+  .inventory-history-card--interactive:hover {
+    border-color: var(--primary-border);
+    background: var(--surface-subtle);
+  }
+
+  .inventory-history-card--interactive:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  .inventory-history-card-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px 10px;
+    min-width: 0;
+  }
+
+  .inventory-history-card-heading time {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inventory-history-source-hint {
+    color: var(--primary);
+    font-size: var(--font-size-xs);
+    font-weight: var(--weight-medium);
+  }
+
+  .inventory-history-counterparty {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-history-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .inventory-history-metrics > div {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+    padding: 9px;
+    border-radius: var(--radius-panel-subtle);
+    background: var(--surface-subtle);
+  }
+
+  .inventory-history-metrics span,
+  .inventory-history-detail > span:first-child {
+    color: var(--text-secondary);
+    font-size: var(--font-size-xs);
+  }
+
+  .inventory-history-metrics strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .inventory-history-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    min-width: 0;
+    font-size: var(--font-size-sm);
+  }
+
+  .inventory-history-detail > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+
+  .inventory-history-empty {
+    margin: 0;
+    padding: 16px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-mobile-card);
+    background: var(--surface);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .modal-backdrop {
@@ -4011,6 +4330,40 @@ svg.lucide {
     max-height: 90dvh;
     padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px));
     border-radius: var(--radius-mobile-sheet) var(--radius-mobile-sheet) 0 0;
+  }
+
+  .order-detail-page-backdrop {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 0 0 calc(var(--mobile-nav-height) + 16px);
+    overflow: visible;
+    background: transparent;
+  }
+
+  .modal.order-detail-page {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    min-width: 0;
+    margin: 0;
+    padding: 14px 12px 20px;
+    overflow: visible;
+    border-radius: var(--radius-mobile-card);
+  }
+
+  .order-detail-page .app-table-shell {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .order-detail-page .app-table {
+    min-width: 480px !important;
   }
 
   .modal-title {
