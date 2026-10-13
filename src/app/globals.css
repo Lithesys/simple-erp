@@ -4079,6 +4079,15 @@ svg.lucide {
     background: var(--surface);
   }
 
+  .order-detail-line[role="button"] {
+    cursor: pointer;
+  }
+
+  .order-detail-line[role="button"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
   .order-detail-product {
     display: grid;
     min-width: 0;
@@ -4090,16 +4099,6 @@ svg.lucide {
     color: var(--text-primary);
     text-align: left;
     overflow-wrap: anywhere;
-  }
-
-  button.order-detail-product {
-    cursor: pointer;
-  }
-
-  button.order-detail-product:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 3px;
   }
 
   .order-detail-product span,

@@ -1815,14 +1815,33 @@ export function OrdersManagement({
                   </span>
                 </div>
                 {items.map((item, index) => (
-                  <article className="order-detail-line" key={item.id}>
+                  <article
+                    className="order-detail-line"
+                    key={item.id}
+                    role={!editing && item.product_id ? "button" : undefined}
+                    aria-label={
+                      !editing && item.product_id
+                        ? `Mở hàng hóa ${item.product_name}`
+                        : undefined
+                    }
+                    tabIndex={!editing && item.product_id ? 0 : undefined}
+                    onClick={() => {
+                      if (!editing) openOrderProduct(item);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        editing ||
+                        !item.product_id ||
+                        (event.key !== "Enter" && event.key !== " ")
+                      ) {
+                        return;
+                      }
+                      event.preventDefault();
+                      openOrderProduct(item);
+                    }}
+                  >
                     {!editing && item.product_id ? (
-                      <button
-                        type="button"
-                        className="order-detail-product"
-                        aria-label={`Mở hàng hóa ${item.product_name}`}
-                        onClick={() => openOrderProduct(item)}
-                      >
+                      <div className="order-detail-product">
                         <strong>{item.product_name}</strong>
                         <span>{item.sku}</span>
                         {item.components?.map((component) => (
@@ -1835,7 +1854,7 @@ export function OrdersManagement({
                             {component.unit}
                           </small>
                         ))}
-                      </button>
+                      </div>
                     ) : (
                       <div className="order-detail-product">
                         <strong>{item.product_name}</strong>
