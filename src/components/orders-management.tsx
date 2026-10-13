@@ -30,7 +30,7 @@ import {
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { productDetailsHref } from "@/lib/management-navigation";
 import {
@@ -169,6 +169,8 @@ export function OrdersManagement({
   canSearchCustomers: boolean;
   userId: string;
 }) {
+  const pathname = usePathname();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -1419,42 +1421,77 @@ export function OrdersManagement({
             <LoadingSkeleton rows={7} />
           ) : (
             <section className="card table-wrap">
-              <DataTable
-                storageKey="orders"
-                onRowClick={(order) => void open(order)}
-                onVisibleColumnsChange={setVisibleTableColumnKeys}
-                serverSort={{
-                  value:
-                    !canViewProfit && sort.key === "profit"
-                      ? { key: "created_at", direction: "desc" }
-                      : sort,
-                  onChange: (nextSort) => {
-                    setSort(nextSort);
-                    void load(1, size, filters, nextSort);
-                  },
-                }}
-                rows={rows}
-                rowKey={(order) => order.id}
-                totalRows={total}
-                empty="Chưa có đơn hàng phù hợp."
-                toolbarSummary={
-                  <>
-                    <span>
-                      Tổng số đơn: <b>{summary.count}</b>
-                    </span>
-                    <span> · </span>
-                    <span>
-                      Tổng tiền hàng: <b>{formatVnd(summary.subtotal)}</b>
-                    </span>
-                    <span> · </span>
-                    <span>
-                      Tổng tiền khách phải trả:{" "}
-                      <b>{formatVnd(summary.total)}</b>
-                    </span>
-                  </>
-                }
-                columns={tableColumns}
-              />
+              {isMobileRoute && (
+                <div className="mobile-record-list order-mobile-list">
+                  {rows.length ? (
+                    rows.map((order) => (
+                      <button
+                        className="mobile-record-card order-mobile-card"
+                        type="button"
+                        key={order.id}
+                        onClick={() => void open(order)}
+                        aria-label={`Xem đơn ${order.order_no}, ${order.customer_name}, ${formatVnd(order.total)}`}
+                      >
+                        <span className="order-mobile-card-meta">
+                          <strong>{order.order_no}</strong>
+                          <time dateTime={order.created_at}>
+                            {formatDateTime(order.created_at)}
+                          </time>
+                        </span>
+                        <strong className="order-mobile-customer">
+                          {order.customer_name || "Khách lẻ"}
+                        </strong>
+                        <span className="order-mobile-total">
+                          <strong>{formatVnd(order.total)}</strong>
+                          <small>Giảm {formatVnd(order.discount)}</small>
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="muted mobile-record-empty">
+                      Chưa có đơn hàng phù hợp.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="desktop-record-table">
+                <DataTable
+                  storageKey="orders"
+                  onRowClick={(order) => void open(order)}
+                  onVisibleColumnsChange={setVisibleTableColumnKeys}
+                  serverSort={{
+                    value:
+                      !canViewProfit && sort.key === "profit"
+                        ? { key: "created_at", direction: "desc" }
+                        : sort,
+                    onChange: (nextSort) => {
+                      setSort(nextSort);
+                      void load(1, size, filters, nextSort);
+                    },
+                  }}
+                  rows={rows}
+                  rowKey={(order) => order.id}
+                  totalRows={total}
+                  empty="Chưa có đơn hàng phù hợp."
+                  toolbarSummary={
+                    <>
+                      <span>
+                        Tổng số đơn: <b>{summary.count}</b>
+                      </span>
+                      <span> · </span>
+                      <span>
+                        Tổng tiền hàng: <b>{formatVnd(summary.subtotal)}</b>
+                      </span>
+                      <span> · </span>
+                      <span>
+                        Tổng tiền khách phải trả:{" "}
+                        <b>{formatVnd(summary.total)}</b>
+                      </span>
+                    </>
+                  }
+                  columns={tableColumns}
+                />
+              </div>
               <div className="pagination">
                 <span>
                   Trang {page} · {total} đơn hàng

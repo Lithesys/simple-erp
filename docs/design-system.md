@@ -74,7 +74,9 @@ Tailwind cũng có semantic utilities như `bg-primary`, `bg-surface`, `text-tex
 
 ## Giao diện mobile
 
-Ở màn hình rộng tối đa 720px, `AppFrame` dùng thanh trên gọn và thanh điều hướng dưới với tối đa bốn lối tắt cùng mục Thêm. Các trang và nhóm điều hướng trong thanh Thêm tiếp tục được lọc bằng quyền hiện có. Mục đang mở được đánh dấu; trang ngoài các lối tắt nhanh dùng trạng thái đang chọn ở mục Thêm.
+Ở màn hình rộng tối đa 720px, `AppFrame` dùng thanh trên gọn với nút burger ở góc phải và thanh điều hướng dưới với tối đa bốn lối tắt cùng mục Thêm. Burger và mục Thêm mở menu route được lọc theo quyền hiện có. Mục đang mở được đánh dấu; trang ngoài các lối tắt nhanh dùng trạng thái đang chọn ở mục Thêm.
+
+Trang protected có route desktop và route tương ứng dưới `/mobile/...`; `AppFrame` đổi route theo chiều rộng và menu mobile giữ nguyên kiểm tra quyền. Khi thêm hoặc sửa trang, cập nhật cả route mobile và bố cục mobile theo [quy tắc trải nghiệm mobile](./mobile-experience.md). Danh sách khách hàng, hàng hóa và đơn hàng dùng thẻ trên mobile; các danh sách khác tiếp tục dùng bảng cuộn ngang.
 
 Thanh điều hướng và các vùng bấm dùng khoảng an toàn của thiết bị (`viewport-fit=cover`) cùng `--mobile-nav-height`. Nội dung trang chừa khoảng trống dưới thanh này; POS tính phần chiều cao còn lại để vùng sản phẩm và thanh thanh toán không bị che. Dùng `--control-height-touch` cho điều khiển cần chạm, `--radius-mobile-card` cho panel, `--radius-mobile-sheet` cho sheet và `--shadow-mobile-nav` cho thanh dưới. Modal chuyển thành sheet neo phía dưới; bảng vẫn giữ ngữ nghĩa bảng và cuộn ngang trong vùng riêng khi cần.
 

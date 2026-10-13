@@ -63,13 +63,18 @@ export function DataExportMenu({
     <div className="data-export-menu-wrap" ref={menuRef}>
       <AppButton
         variant="default"
+        className="data-export-menu-trigger"
         type="button"
+        aria-label={busy ? "Đang xuất dữ liệu" : "Xuất dữ liệu"}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled || busy}
         onClick={handleToggle}
       >
-        <Download size={15} /> {busy ? "Đang xuất…" : "Xuất dữ liệu"}
+        <Download size={15} />
+        <span className="mobile-button-label">
+          {busy ? "Đang xuất…" : "Xuất dữ liệu"}
+        </span>
       </AppButton>
       {open && (
         <div

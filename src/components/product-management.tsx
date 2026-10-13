@@ -47,7 +47,7 @@ import {
   DataExportMenu,
   type DataExportFieldGroup,
 } from "@/components/data-export-controls";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   orderDetailsHref,
   purchaseOrderDetailsHref,
@@ -129,6 +129,8 @@ export function ProductManagement({
   canViewCost: boolean;
   canArchive: boolean;
 }) {
+  const pathname = usePathname();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -1406,11 +1408,14 @@ export function ProductManagement({
             <div className="product-add-menu" ref={addMenuRef}>
               <AppButton
                 variant="default"
+                aria-label="Thêm hàng hóa"
                 aria-haspopup="menu"
                 aria-expanded={addMenuOpen}
                 onClick={() => setAddMenuOpen((open) => !open)}
               >
-                <Plus size={16} /> Thêm <ChevronDown size={14} />
+                <Plus size={16} />
+                <span className="mobile-button-label">Thêm</span>
+                <ChevronDown size={14} />
               </AppButton>
               {addMenuOpen && (
                 <div className="product-add-menu__items" role="menu">
@@ -1503,12 +1508,15 @@ export function ProductManagement({
             Xóa bộ lọc
           </AppButton>
         </aside>
-        <div className="product-results">
+        <div
+          className={`product-results${isMobileRoute ? " mobile-product-list" : ""}`}
+        >
           {loading ? (
             <LoadingSkeleton rows={8} />
           ) : (
             <section className="card table-wrap">
               <AppTable
+                className="product-list-mobile-table"
                 toolbarSummary={
                   <div className="product-table-tools-summary">
                     <span>
@@ -1600,11 +1608,19 @@ export function ProductManagement({
                       >
                         {visibleColumns.some(
                           (column) => column.key === "sku",
-                        ) && <td className="muted">{product.sku}</td>}
-                        {visibleColumns.some(
-                          (column) => column.key === "name",
                         ) && (
-                          <td style={{ fontWeight: 600 }}>
+                          <td className="muted product-mobile-hidden">
+                            {product.sku}
+                          </td>
+                        )}
+                        {(visibleColumns.some(
+                          (column) => column.key === "name",
+                        ) ||
+                          isMobileRoute) && (
+                          <td
+                            className="product-mobile-name"
+                            style={{ fontWeight: 600 }}
+                          >
                             {product.name}
                             {product.kind === "combo" && (
                               <span className="product-kind-badge">Combo</span>
@@ -1613,17 +1629,29 @@ export function ProductManagement({
                         )}
                         {visibleColumns.some(
                           (column) => column.key === "unit",
-                        ) && <td>{product.unit}</td>}
-                        {visibleColumns.some(
+                        ) && (
+                          <td className="product-mobile-hidden">
+                            {product.unit}
+                          </td>
+                        )}
+                        {(visibleColumns.some(
                           (column) => column.key === "stock",
-                        ) && <td>{formatQuantity(product.stock)}</td>}
+                        ) ||
+                          isMobileRoute) && (
+                          <td className="product-mobile-stock">
+                            {formatQuantity(product.stock)}
+                          </td>
+                        )}
                         {lists
                           .filter(
                             (list) =>
                               !hiddenColumns.includes("price:" + list.id),
                           )
                           .map((list) => (
-                            <td key={list.id} className="money-cell">
+                            <td
+                              key={list.id}
+                              className="money-cell product-mobile-hidden"
+                            >
                               {inlineMoneyCell(
                                 product,
                                 list.id,
@@ -1636,7 +1664,7 @@ export function ProductManagement({
                             </td>
                           ))}
                         {canViewCost && !hiddenColumns.includes("cost") && (
-                          <td className="money-cell">
+                          <td className="money-cell product-mobile-hidden">
                             {inlineMoneyCell(
                               product,
                               null,
@@ -1646,11 +1674,11 @@ export function ProductManagement({
                         )}
                         {canViewCost &&
                           !hiddenColumns.includes("inventoryCapital") && (
-                            <td className="money-cell">
+                            <td className="money-cell product-mobile-hidden">
                               {formatVnd(inventoryCapital(product))}
                             </td>
                           )}
-                        <td>
+                        <td className="product-mobile-actions">
                           <div className="action-list">
                             {canUpdate && (
                               <AppButton
@@ -1684,7 +1712,7 @@ export function ProductManagement({
                         </td>
                       </tr>
                       {expandedId === product.id && (
-                        <tr>
+                        <tr className="product-mobile-expanded-row">
                           <td
                             colSpan={visibleColumns.length + 1}
                             style={{ padding: 0 }}

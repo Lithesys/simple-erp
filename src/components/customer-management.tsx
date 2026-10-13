@@ -4,7 +4,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { customerValues, type Customer } from "@/lib/customers";
@@ -30,6 +30,7 @@ import {
 import type { DataColumn } from "@/components/data-table";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
+import { usePathname } from "next/navigation";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
@@ -42,6 +43,8 @@ export function CustomerManagement({
   canUpdate: boolean;
   canDelete: boolean;
 }) {
+  const pathname = usePathname();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Customer[]>([]);
@@ -60,6 +63,7 @@ export function CustomerManagement({
   const [total, setTotal] = useState(0);
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<Customer | null>(null);
+  const [viewingCustomer, setViewingCustomer] = useState<Customer | null>(null);
   const { register, handleSubmit, reset } = useForm<Customer>({
     defaultValues: { id: "", name: "", phone: "", address: "" },
   });
@@ -357,6 +361,7 @@ export function CustomerManagement({
           {canCreate && (
             <AppButton
               variant="primary"
+              aria-label="Thêm khách hàng"
               onClick={() => {
                 setError("");
                 const blank = { id: "", name: "", phone: "", address: "" };
@@ -364,7 +369,8 @@ export function CustomerManagement({
                 setEditing(blank);
               }}
             >
-              <Plus size={16} /> Thêm khách hàng
+              <Plus size={16} />
+              <span className="mobile-button-label">Thêm khách hàng</span>
             </AppButton>
           )}
         </div>
@@ -396,27 +402,85 @@ export function CustomerManagement({
             <LoadingSkeleton rows={6} />
           ) : (
             <section className="card table-wrap">
-              <DataTable
-                storageKey="customers"
-                onVisibleColumnsChange={setVisibleColumnKeys}
-                serverSort={{
-                  value: sort,
-                  onChange: (nextSort) => {
-                    setSort(nextSort);
-                    setPage(0);
-                  },
-                }}
-                rows={rows}
-                rowKey={(row) => row.id}
-                totalRows={total}
-                empty="Không tìm thấy khách hàng."
-                toolbarSummary={
-                  <span>
-                    Tổng khách hàng: <b>{total}</b>
-                  </span>
-                }
-                columns={customerColumns}
-              />
+              {isMobileRoute && (
+                <div className="mobile-record-list customer-mobile-list">
+                  {rows.length ? (
+                    rows.map((customer) => (
+                      <article
+                        className="mobile-record-card-shell"
+                        key={customer.id}
+                      >
+                        <button
+                          className="mobile-record-card customer-mobile-card"
+                          type="button"
+                          onClick={() => setViewingCustomer(customer)}
+                          aria-label={`Xem thông tin khách hàng ${customer.name}`}
+                        >
+                          <strong>{customer.name}</strong>
+                          <span>
+                            {customer.phone || "Chưa có số điện thoại"}
+                          </span>
+                          <span>{customer.address || "Chưa có địa chỉ"}</span>
+                        </button>
+                        {(canUpdate || canDelete) && (
+                          <div className="mobile-record-card-actions">
+                            {canUpdate && (
+                              <AppButton
+                                variant="ghost"
+                                aria-label={`Sửa ${customer.name}`}
+                                onClick={() => {
+                                  setError("");
+                                  reset(customer);
+                                  setEditing(customer);
+                                }}
+                              >
+                                <Pencil size={16} />
+                              </AppButton>
+                            )}
+                            {canDelete && (
+                              <AppButton
+                                variant="ghost"
+                                disabled={busy}
+                                aria-label={`Xóa ${customer.name}`}
+                                onClick={() => remove(customer)}
+                              >
+                                <Trash2 size={16} />
+                              </AppButton>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    ))
+                  ) : (
+                    <p className="muted mobile-record-empty">
+                      Không tìm thấy khách hàng.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="desktop-record-table">
+                <DataTable
+                  storageKey="customers"
+                  onVisibleColumnsChange={setVisibleColumnKeys}
+                  serverSort={{
+                    value: sort,
+                    onChange: (nextSort) => {
+                      setSort(nextSort);
+                      setPage(0);
+                    },
+                  }}
+                  rows={rows}
+                  rowKey={(row) => row.id}
+                  totalRows={total}
+                  empty="Không tìm thấy khách hàng."
+                  toolbarSummary={
+                    <span>
+                      Tổng khách hàng: <b>{total}</b>
+                    </span>
+                  }
+                  columns={customerColumns}
+                />
+              </div>
               <div className="pagination">
                 <span>
                   Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}
@@ -457,6 +521,86 @@ export function CustomerManagement({
           onCancel={handleCloseDetailExport}
           onExport={handleExportDetails}
         />
+      )}
+      {viewingCustomer && (
+        <div
+          className="modal-backdrop no-print"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setViewingCustomer(null);
+          }}
+        >
+          <section
+            className="modal card mobile-customer-detail"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Thông tin khách hàng ${viewingCustomer.name}`}
+          >
+            <div className="modal-title">
+              <div>
+                <h2>{viewingCustomer.name}</h2>
+                <p className="muted">Thông tin khách hàng</p>
+              </div>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng thông tin khách hàng"
+                onClick={() => setViewingCustomer(null)}
+              >
+                <X size={18} />
+              </AppButton>
+            </div>
+            <dl className="mobile-detail-list">
+              <div>
+                <dt>Số điện thoại</dt>
+                <dd>
+                  {viewingCustomer.phone ? (
+                    <a href={`tel:${viewingCustomer.phone}`}>
+                      {viewingCustomer.phone}
+                    </a>
+                  ) : (
+                    "Chưa có"
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Địa chỉ</dt>
+                <dd>{viewingCustomer.address || "Chưa có"}</dd>
+              </div>
+            </dl>
+            {(canUpdate || canDelete) && (
+              <div className="form-actions">
+                {canDelete && (
+                  <AppButton
+                    variant="danger"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const customer = viewingCustomer;
+                      setViewingCustomer(null);
+                      remove(customer);
+                    }}
+                  >
+                    Xóa khách hàng
+                  </AppButton>
+                )}
+                {canUpdate && (
+                  <AppButton
+                    variant="primary"
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      reset(viewingCustomer);
+                      setEditing(viewingCustomer);
+                      setViewingCustomer(null);
+                    }}
+                  >
+                    <Pencil size={16} /> Sửa thông tin
+                  </AppButton>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
       )}
       <ConfirmDialog
         request={confirmRequest}

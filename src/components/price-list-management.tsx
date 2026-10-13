@@ -230,8 +230,9 @@ export function PriceListManagement() {
           placeholder="Tên bảng giá mới"
           {...createForm.register("name", { required: true })}
         />
-        <AppButton variant="primary"  disabled={busy}>
-          <Plus size={15} /> Tạo bảng giá
+        <AppButton variant="primary" aria-label="Tạo bảng giá" disabled={busy}>
+          <Plus size={15} />
+          <span className="mobile-button-label">Tạo bảng giá</span>
         </AppButton>
       </form>
       {loading ? (
@@ -278,14 +279,16 @@ export function PriceListManagement() {
                 </div>
               </div>
               {!list.is_default && list.is_active && (
-                <AppButton variant="secondary"
+                <AppButton
+                  variant="secondary"
 
                   onClick={() => setDefault(list)}
                 >
                   Chọn mặc định
                 </AppButton>
               )}
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
 
                 onClick={() => {
                   renameForm.reset({ name: list.name });
@@ -294,14 +297,16 @@ export function PriceListManagement() {
               >
                 Đổi tên
               </AppButton>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
 
                 title={list.is_active ? "Ngừng sử dụng" : "Kích hoạt"}
                 onClick={() => toggle(list)}
               >
                 {list.is_active ? <Power size={16} /> : <Check size={16} />}
               </AppButton>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
 
                 title={
                   list.is_default
@@ -354,14 +359,15 @@ export function PriceListManagement() {
               />
             </label>
             <div className="form-actions">
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
                 type="button"
 
                 onClick={() => setRenaming(null)}
               >
                 Hủy
               </AppButton>
-              <AppButton variant="primary"  disabled={busy}>
+              <AppButton variant="primary" disabled={busy}>
                 Lưu
               </AppButton>
             </div>

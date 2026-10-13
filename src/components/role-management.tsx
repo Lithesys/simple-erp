@@ -215,8 +215,9 @@ export function RoleManagement() {
           <h1>Vai trò & quyền</h1>
           <p>Gán quyền theo nhóm chức năng cho tài khoản.</p>
         </div>
-        <AppButton variant="primary"
-
+        <AppButton
+          variant="primary"
+          aria-label="Tạo vai trò"
           onClick={() => {
             const blank = {
               id: "",
@@ -229,7 +230,8 @@ export function RoleManagement() {
             setEditing(blank);
           }}
         >
-          <Plus size={16} /> Tạo vai trò
+          <Plus size={16} />
+          <span className="mobile-button-label">Tạo vai trò</span>
         </AppButton>
       </div>
       {error && (
@@ -285,7 +287,8 @@ export function RoleManagement() {
                         .join(" · ") || "Chưa được cấp quyền"}
                 </div>
               </div>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
 
                 title="Chỉnh sửa quyền"
                 disabled={role.is_system}
@@ -296,7 +299,8 @@ export function RoleManagement() {
               >
                 <Pencil size={16} />
               </AppButton>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
 
                 title="Xóa vai trò"
                 disabled={role.is_system}
@@ -326,7 +330,8 @@ export function RoleManagement() {
           <form className="modal card" onSubmit={handleSubmit(save)}>
             <div className="modal-title">
               <h2>{editing.id ? "Sửa vai trò" : "Tạo vai trò"}</h2>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
                 type="button"
 
                 onClick={() => setEditing(null)}
@@ -397,14 +402,15 @@ export function RoleManagement() {
               </div>
             )}
             <div className="form-actions">
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
                 type="button"
 
                 onClick={() => setEditing(null)}
               >
                 Hủy
               </AppButton>
-              <AppButton variant="primary"  disabled={busy}>
+              <AppButton variant="primary" disabled={busy}>
                 {busy ? "Đang lưu…" : "Lưu vai trò"}
               </AppButton>
             </div>

@@ -969,8 +969,13 @@ export function PurchaseManagement({
             />
           )}
           {canCreate && (
-            <AppButton variant="primary" onClick={startCreate}>
-              <Plus size={16} /> Tạo đơn nhập
+            <AppButton
+              variant="primary"
+              aria-label="Tạo đơn nhập"
+              onClick={startCreate}
+            >
+              <Plus size={16} />
+              <span className="mobile-button-label">Tạo đơn nhập</span>
             </AppButton>
           )}
         </div>

@@ -151,7 +151,15 @@ export function AccountManagement() {
         finishInitialLoad();
       }
     },
-    [page, size, sort, debouncedQuery, finishInitialLoad, queryClient, supabase],
+    [
+      page,
+      size,
+      sort,
+      debouncedQuery,
+      finishInitialLoad,
+      queryClient,
+      supabase,
+    ],
   );
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -243,8 +251,13 @@ export function AccountManagement() {
           <h1>Tài khoản</h1>
           <p>Tạo người dùng và gán vai trò truy cập.</p>
         </div>
-        <AppButton variant="primary"  onClick={() => start()}>
-          <Plus size={16} /> Tạo tài khoản
+        <AppButton
+          variant="primary"
+          aria-label="Tạo tài khoản"
+          onClick={() => start()}
+        >
+          <Plus size={16} />
+          <span className="mobile-button-label">Tạo tài khoản</span>
         </AppButton>
       </div>
       {error && !draft && (
@@ -286,9 +299,13 @@ export function AccountManagement() {
                 empty="Không có tài khoản phù hợp trong trang này."
                 toolbarSummary={
                   <>
-                    <span>Tổng tài khoản: <b>{total}</b></span>
+                    <span>
+                      Tổng tài khoản: <b>{total}</b>
+                    </span>
                     <span> · </span>
-                    <span>Đang hoạt động: <b>{activeTotal}</b></span>
+                    <span>
+                      Đang hoạt động: <b>{activeTotal}</b>
+                    </span>
                   </>
                 }
                 columns={[
@@ -352,14 +369,16 @@ export function AccountManagement() {
                     hideable: false,
                     render: (user: Account) => (
                       <>
-                        <AppButton variant="ghost"
+                        <AppButton
+                          variant="ghost"
 
                           title="Chỉnh sửa"
                           onClick={() => start(user)}
                         >
                           <Pencil size={15} />
                         </AppButton>
-                        <AppButton variant="ghost"
+                        <AppButton
+                          variant="ghost"
 
                           title="Xóa"
                           onClick={() => void remove(user)}
@@ -387,7 +406,8 @@ export function AccountManagement() {
                       onChange={(value) => void load(1, Number(value))}
                     />
                   </div>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={page <= 1}
@@ -395,7 +415,8 @@ export function AccountManagement() {
                   >
                     <ChevronLeft size={15} />
                   </AppButton>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     style={{ minHeight: 32, padding: "0 8px" }}
                     disabled={!hasMore}
@@ -414,7 +435,8 @@ export function AccountManagement() {
           <section className="modal card">
             <div className="modal-title">
               <h2>{draft.id ? "Cập nhật tài khoản" : "Tạo tài khoản"}</h2>
-              <AppButton variant="ghost"
+              <AppButton
+                variant="ghost"
                 type="button"
 
                 onClick={() => setDraft(null)}
@@ -501,14 +523,15 @@ export function AccountManagement() {
                 </div>
               )}
               <div className="form-actions">
-                <AppButton variant="secondary"
+                <AppButton
+                  variant="secondary"
                   type="button"
 
                   onClick={() => setDraft(null)}
                 >
                   Hủy
                 </AppButton>
-                <AppButton variant="primary"  disabled={busy}>
+                <AppButton variant="primary" disabled={busy}>
                   {busy ? "Đang lưu…" : "Lưu tài khoản"}
                 </AppButton>
               </div>

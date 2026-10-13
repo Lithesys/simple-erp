@@ -9,6 +9,7 @@ import {
   Boxes,
   LayoutDashboard,
   LogOut,
+  Menu,
   MoreHorizontal,
   Package,
   ReceiptText,
@@ -25,6 +26,11 @@ import {
 } from "@/lib/access-control";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { PosOrderTabs } from "@/components/pos-order-tabs";
+import {
+  getResponsiveRoute,
+  toDesktopRoute,
+  toMobileRoute,
+} from "@/lib/mobile-routes";
 
 type NavChild = {
   href: string;
@@ -106,25 +112,46 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   >();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
   const mobileMoreCloseRef = useRef<HTMLButtonElement>(null);
   const mobileMenuWasOpenRef = useRef(false);
+  const mobileMenuRestoreRef = useRef<HTMLButtonElement | null>(null);
   const supabase = createClient();
+  const isMobileRoute = pathname.startsWith("/mobile/");
+  const desktopPathname = toDesktopRoute(pathname);
 
   useEffect(() => {
     const pageTitle =
-      pathname === "/pos"
+      desktopPathname === "/pos"
         ? "Bán hàng"
-        : pathname === "/account"
+        : desktopPathname === "/account"
           ? "Tài khoản cá nhân"
           : nav
               .flatMap((item) => item.children)
               .find(
                 ({ href }) =>
-                  pathname === href || pathname.startsWith(`${href}/`),
+                  desktopPathname === href ||
+                  desktopPathname.startsWith(`${href}/`),
               )?.label;
     document.title = pageTitle ? `${pageTitle} · Lan Duy Linh` : "Lan Duy Linh";
-  }, [pathname]);
+  }, [desktopPathname]);
+
+  useEffect(() => {
+    const viewport = window.matchMedia("(max-width: 720px)");
+    const synchronizeRoute = () => {
+      const nextPath = getResponsiveRoute(pathname, viewport.matches);
+      if (nextPath && nextPath !== pathname) {
+        router.replace(
+          `${nextPath}${window.location.search}${window.location.hash}`,
+        );
+      }
+    };
+
+    synchronizeRoute();
+    viewport.addEventListener("change", synchronizeRoute);
+    return () => viewport.removeEventListener("change", synchronizeRoute);
+  }, [pathname, router]);
 
   useEffect(() => {
     let active = true;
@@ -175,7 +202,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     if (mobileMenuOpen) {
       mobileMoreCloseRef.current?.focus();
     } else if (mobileMenuWasOpenRef.current) {
-      mobileMoreButtonRef.current?.focus();
+      mobileMenuRestoreRef.current?.focus();
     }
     mobileMenuWasOpenRef.current = mobileMenuOpen;
   }, [mobileMenuOpen]);
@@ -187,7 +214,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       </div>
     );
 
-  const isPos = pathname === "/pos";
+  const isPos = desktopPathname === "/pos";
   const canSell = canPerformAction("pos.sell", access.permissions);
   const accessibleNav = nav
     .map((item) => ({
@@ -222,21 +249,31 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       : []),
   ].slice(0, 4);
   const currentPageLabel =
-    (pathname === "/pos" && "Bán hàng") ||
-    (pathname === "/account" && "Tài khoản cá nhân") ||
+    (desktopPathname === "/pos" && "Bán hàng") ||
+    (desktopPathname === "/account" && "Tài khoản cá nhân") ||
     allAccessibleLinks.find(
-      ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+      ({ href }) =>
+        desktopPathname === href || desktopPathname.startsWith(`${href}/`),
     )?.label ||
     "Lan Duy Linh";
   const currentPageIsInMobileNav = mobileNavItems.some(
-    ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
+    ({ href }) =>
+      desktopPathname === href || desktopPathname.startsWith(`${href}/`),
   );
   return (
-    <div className={`app-shell${isPos ? " pos-shell" : ""}`}>
+    <div
+      className={`app-shell${isPos ? " pos-shell" : ""}${isMobileRoute ? " mobile-route" : ""}`}
+    >
       <header className="topbar no-print" inert={mobileMenuOpen}>
         <div className="topbar-leading">
           <Link
-            href={canSell ? "/pos" : managementHref}
+            href={
+              isMobileRoute
+                ? toMobileRoute(canSell ? "/pos" : managementHref)!
+                : canSell
+                  ? "/pos"
+                  : managementHref
+            }
             className="brand"
             aria-label="Lan Duy Linh"
           >
@@ -252,20 +289,43 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="workspace-switch" aria-label="Khu vực làm việc">
           {canSell && (
-            <Link href="/pos" aria-current={isPos ? "page" : undefined}>
+            <Link
+              href={isMobileRoute ? toMobileRoute("/pos")! : "/pos"}
+              aria-current={isPos ? "page" : undefined}
+            >
               Bán hàng
             </Link>
           )}
           <Link
-            href={managementHref}
+            href={
+              isMobileRoute ? toMobileRoute(managementHref)! : managementHref
+            }
             aria-current={!isPos ? "page" : undefined}
           >
             Quản lý
           </Link>
         </nav>
         <div className="topbar-right">
+          <AppButton
+            variant="ghost"
+            type="button"
+            className="mobile-menu-trigger"
+            ref={mobileMenuTriggerRef}
+            aria-label={
+              mobileMenuOpen ? "Đóng điều hướng chính" : "Mở điều hướng chính"
+            }
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-more-menu"
+            onClick={() => {
+              mobileMenuRestoreRef.current = mobileMenuTriggerRef.current;
+              setOpenMenu(null);
+              setMobileMenuOpen((current) => !current);
+            }}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </AppButton>
           <Link
-            href="/account"
+            href={isMobileRoute ? toMobileRoute("/account")! : "/account"}
             className="header-account"
             aria-label={`Tài khoản của ${access.name}`}
           >
@@ -296,7 +356,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           {accessibleNav.map(({ label, children }) => {
             const active = children.some(
               ({ href }) =>
-                pathname === href || pathname.startsWith(href + "/"),
+                desktopPathname === href ||
+                desktopPathname.startsWith(href + "/"),
             );
             const menuId = `primary-nav-menu-${label.replace(/\W+/g, "-").toLowerCase()}`;
             const expanded = openMenu === label;
@@ -335,11 +396,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                         {children.map(({ href, label: childLabel }) => (
                           <Link
                             key={href}
-                            href={href}
+                            href={isMobileRoute ? toMobileRoute(href)! : href}
                             role="menuitem"
                             aria-current={
-                              pathname === href ||
-                              pathname.startsWith(href + "/")
+                              desktopPathname === href ||
+                              desktopPathname.startsWith(href + "/")
                                 ? "page"
                                 : undefined
                             }
@@ -357,7 +418,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       )}
-      {pathname === "/pos" ? (
+      {isPos ? (
         <div className="pos-content" inert={mobileMenuOpen}>
           {children}
         </div>
@@ -426,12 +487,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 {links.map(({ href, label: linkLabel }) => (
                   <Link
                     key={href}
-                    href={href}
                     aria-current={
-                      pathname === href || pathname.startsWith(`${href}/`)
+                      desktopPathname === href ||
+                      desktopPathname.startsWith(`${href}/`)
                         ? "page"
                         : undefined
                     }
+                    href={isMobileRoute ? toMobileRoute(href)! : href}
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <span>{linkLabel}</span>
@@ -445,8 +507,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <section className="mobile-more-group mobile-more-account">
               <h2>Tài khoản</h2>
               <Link
-                href="/account"
-                aria-current={pathname === "/account" ? "page" : undefined}
+                href={isMobileRoute ? toMobileRoute("/account")! : "/account"}
+                aria-current={
+                  desktopPathname === "/account" ? "page" : undefined
+                }
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <span>Tài khoản cá nhân</span>
@@ -474,11 +538,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           inert={mobileMenuOpen}
         >
           {mobileNavItems.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
+            const active =
+              desktopPathname === href ||
+              desktopPathname.startsWith(`${href}/`);
             return (
               <Link
                 key={href}
-                href={href}
+                href={isMobileRoute ? toMobileRoute(href)! : href}
                 className={`mobile-bottom-link${active ? " active" : ""}`}
                 aria-current={active ? "page" : undefined}
                 onClick={() => setMobileMenuOpen(false)}
@@ -495,6 +561,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-more-menu"
             onClick={() => {
+              mobileMenuRestoreRef.current = mobileMoreButtonRef.current;
               setOpenMenu(null);
               setMobileMenuOpen((current) => !current);
             }}
