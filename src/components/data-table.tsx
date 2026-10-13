@@ -144,6 +144,7 @@ export function DataTable<T>({
   serverSort,
   totalRows,
   onRowClick,
+  onVisibleColumnsChange,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -160,6 +161,7 @@ export function DataTable<T>({
   serverSort: DataTableServerSort;
   totalRows: number;
   onRowClick?: (row: T) => void;
+  onVisibleColumnsChange?: (columnKeys: string[]) => void;
 }) {
   const sort = serverSort.value;
   const [visible, setVisible] = useState(initialVisible);
@@ -228,6 +230,15 @@ export function DataTable<T>({
     .map((column) =>
       column.key === "actions" ? { ...column, draggable: false } : column,
     );
+  const displayColumnSignature = displayColumns
+    .map((column) => column.key)
+    .join("|");
+  useEffect(() => {
+    if (preferencesLoaded)
+      onVisibleColumnsChange?.(
+        displayColumnSignature ? displayColumnSignature.split("|") : [],
+      );
+  }, [displayColumnSignature, onVisibleColumnsChange, preferencesLoaded]);
   function moveColumn(
     source: string,
     target: string,

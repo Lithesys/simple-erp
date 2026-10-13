@@ -7,9 +7,11 @@ import { ReceiptPrint } from "@/components/receipt-print";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ChevronDown,
   Check,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   Pencil,
   SlidersHorizontal,
@@ -22,7 +24,11 @@ import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { AppSelect } from "@/components/app-select";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateRangeInput } from "@/components/date-range-input";
-import { DataTable, type DataTableSort } from "@/components/data-table";
+import {
+  DataTable,
+  type DataColumn,
+  type DataTableSort,
+} from "@/components/data-table";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +44,7 @@ import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { Controller, useForm } from "react-hook-form";
+import { createCsv } from "@/lib/csv-export";
 
 type OrderStatus = "completed" | "cancelled";
 type Order = {
@@ -95,6 +102,22 @@ type OrderSummary = {
   profit: number;
 };
 type ProductFilterOption = { sku: string; product_name: string };
+type OrderExportField = {
+  key: string;
+  label: string;
+  read: (order: Order, item: OrderExportLine | null) => unknown;
+};
+type OrderExportLine = {
+  id: string;
+  order_id: string;
+  sku: string;
+  product_name: string;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+};
+type OrderExportRow = { order: Order; item: OrderExportLine | null };
 const todayBangkok = () =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok",
@@ -151,6 +174,24 @@ export function OrdersManagement({
     defaultOrderFilters(),
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [detailExportOpen, setDetailExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [visibleTableColumnKeys, setVisibleTableColumnKeys] = useState<
+    string[]
+  >([]);
+  const [selectedDetailFields, setSelectedDetailFields] = useState<string[]>([
+    "order_no",
+    "created_at",
+    "customer_name",
+    "sku",
+    "product_name",
+    "unit",
+    "quantity",
+    "unit_price",
+    "line_total",
+  ]);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [productOptions, setProductOptions] = useState<ProductFilterOption[]>(
@@ -186,6 +227,7 @@ export function OrdersManagement({
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const filterRootRef = useRef<HTMLElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
   const [summary, setSummary] = useState<OrderSummary>({
     count: 0,
@@ -758,6 +800,417 @@ export function OrdersManagement({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selected, rows, editing, open]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    function closeOnOutsidePointer(event: PointerEvent) {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      )
+        setExportMenuOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    }
+    window.addEventListener("pointerdown", closeOnOutsidePointer);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("pointerdown", closeOnOutsidePointer);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!detailExportOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !exportBusy) setDetailExportOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [detailExportOpen, exportBusy]);
+
+  const tableColumns: DataColumn<Order>[] = [
+    {
+      key: "order_no",
+      label: "Mã đơn",
+      value: (order) => order.order_no,
+      summary: `Tổng ${total} đơn`,
+      render: (order) => <strong>{order.order_no}</strong>,
+    },
+    {
+      key: "created_at",
+      label: "Thời gian",
+      value: (order) => order.created_at,
+      render: (order) => formatDateTime(order.created_at),
+    },
+    {
+      key: "customer",
+      label: "Khách hàng",
+      value: (order) => order.customer_name,
+      render: (order) => order.customer_name,
+    },
+    {
+      key: "status",
+      label: "Trạng thái",
+      value: (order) => order.status,
+      render: (order) =>
+        order.status === "cancelled" ? "Đã hủy" : "Hoàn thành",
+    },
+    {
+      key: "price_list",
+      label: "Bảng giá",
+      value: (order) => order.price_list_name,
+      render: (order) => order.price_list_name,
+    },
+    {
+      key: "discount",
+      label: "Giảm giá",
+      value: (order) => Number(order.discount),
+      summary: formatVnd(summary.discount),
+      render: (order) => formatVnd(order.discount),
+    },
+    {
+      key: "total",
+      label: "Tổng tiền",
+      value: (order) => Number(order.total),
+      summary: formatVnd(summary.total),
+      render: (order) => <strong>{formatVnd(order.total)}</strong>,
+    },
+    ...(canViewProfit
+      ? [
+          {
+            key: "profit",
+            label: "Tiền lời",
+            value: (order: Order) => Number(order.profit),
+            summary: formatVnd(summary.profit),
+            render: (order: Order) => formatVnd(Number(order.profit ?? 0)),
+          },
+        ]
+      : []),
+    {
+      key: "actions",
+      label: "",
+      hideable: false,
+      render: (order: Order) => (
+        <AppButton
+          variant="ghost"
+          title="Xem chi tiết"
+          onClick={(event) => {
+            event.stopPropagation();
+            void open(order);
+          }}
+        >
+          <Eye size={16} />
+        </AppButton>
+      ),
+    },
+  ];
+
+  const detailExportGroups: {
+    key: string;
+    label: string;
+    fields: OrderExportField[];
+  }[] = [
+    {
+      key: "order",
+      label: "Đơn hàng",
+      fields: [
+        { key: "order_no", label: "Mã đơn", read: (order) => order.order_no },
+        {
+          key: "created_at",
+          label: "Thời gian",
+          read: (order) => formatDateTime(order.created_at),
+        },
+        {
+          key: "customer_name",
+          label: "Khách hàng",
+          read: (order) => order.customer_name,
+        },
+        {
+          key: "customer_phone",
+          label: "Số điện thoại",
+          read: (order) => order.customer_phone,
+        },
+        {
+          key: "customer_address",
+          label: "Địa chỉ",
+          read: (order) => order.customer_address,
+        },
+        {
+          key: "price_list_name",
+          label: "Bảng giá",
+          read: (order) => order.price_list_name,
+        },
+        {
+          key: "status",
+          label: "Trạng thái",
+          read: (order) =>
+            order.status === "cancelled" ? "Đã hủy" : "Hoàn thành",
+        },
+        {
+          key: "subtotal",
+          label: "Tổng tiền hàng",
+          read: (order) => Number(order.subtotal),
+        },
+        {
+          key: "discount",
+          label: "Giảm giá",
+          read: (order) => Number(order.discount),
+        },
+        {
+          key: "total",
+          label: "Khách cần trả",
+          read: (order) => Number(order.total),
+        },
+        ...(canViewProfit
+          ? [
+              {
+                key: "profit",
+                label: "Tiền lời",
+                read: (order: Order) => Number(order.profit ?? 0),
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      key: "products",
+      label: "Sản phẩm",
+      fields: [
+        { key: "sku", label: "Mã hàng", read: (_order, item) => item?.sku },
+        {
+          key: "product_name",
+          label: "Tên hàng",
+          read: (_order, item) => item?.product_name,
+        },
+        {
+          key: "unit",
+          label: "Đơn vị",
+          read: (_order, item) => item?.unit,
+        },
+        {
+          key: "quantity",
+          label: "Số lượng",
+          read: (_order, item) => Number(item?.quantity ?? 0),
+        },
+        {
+          key: "unit_price",
+          label: "Đơn giá",
+          read: (_order, item) => Number(item?.unit_price ?? 0),
+        },
+        {
+          key: "line_total",
+          label: "Thành tiền",
+          read: (_order, item) => Number(item?.line_total ?? 0),
+        },
+      ],
+    },
+  ];
+
+  function downloadOrdersCsv(filename: string, csv: string) {
+    const blobUrl = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = filename;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  }
+
+  async function loadAllFilteredOrderIds() {
+    const effectiveSort =
+      !canViewProfit && sort.key === "profit"
+        ? { key: "created_at", direction: "desc" as const }
+        : sort;
+    const invoice = safeFilterText(filters.invoice);
+    const customer = safeFilterText(filters.customer);
+    const ids: string[] = [];
+    const pageLimit = 100;
+    let totalRows = 0;
+    do {
+      const result = await supabase.rpc("orders_page_filtered", {
+        p_invoice_query: invoice,
+        p_customer_query: customer,
+        p_product_skus: [...filters.productSkus].sort(),
+        p_statuses: filters.statuses,
+        p_from: filters.from || null,
+        p_to: filters.to || null,
+        p_sort: effectiveSort.key,
+        p_direction: effectiveSort.direction,
+        p_offset: ids.length,
+        p_limit: pageLimit,
+      });
+      if (result.error) throw result.error;
+      const pageResult = result.data as {
+        ids?: string[];
+        total?: number;
+      } | null;
+      const nextIds = pageResult?.ids ?? [];
+      totalRows = Number(pageResult?.total ?? 0);
+      if (!nextIds.length) break;
+      ids.push(...nextIds);
+    } while (ids.length < totalRows);
+    return ids;
+  }
+
+  async function loadOrdersByIds(ids: string[]) {
+    const exportedOrders: Order[] = [];
+    const columns =
+      "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+      (canViewProfit ? ",order_profit_snapshots(profit)" : "");
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const batch = ids.slice(offset, offset + 100);
+      const result = await supabase
+        .from("orders")
+        .select(columns)
+        .in("id", batch);
+      if (result.error) throw result.error;
+      const byId = new Map<string, Order>(
+        ((result.data || []) as Order[]).map(
+          (order) =>
+            [
+              order.id,
+              {
+                ...order,
+                profit: order.order_profit_snapshots?.profit ?? null,
+              } satisfies Order,
+            ] as const,
+        ),
+      );
+      exportedOrders.push(
+        ...batch
+          .map((id) => byId.get(id))
+          .filter((order): order is Order => order !== undefined),
+      );
+    }
+    return exportedOrders;
+  }
+
+  function exportDateSuffix() {
+    return `${filters.from || "tat-ca"}-${filters.to || "tat-ca"}`;
+  }
+
+  async function exportOverview() {
+    const visibleKeys = visibleTableColumnKeys.filter(
+      (key) => key !== "actions",
+    );
+    const columnsByKey = new Map(
+      tableColumns.map((column) => [column.key, column] as const),
+    );
+    const visibleColumns = visibleKeys.flatMap((key) => {
+      const column = columnsByKey.get(key);
+      return column ? [column] : [];
+    });
+    if (!visibleColumns.length) {
+      toast.error("Hãy chọn ít nhất một cột để xuất.");
+      return;
+    }
+    setExportBusy(true);
+    try {
+      const ids = await loadAllFilteredOrderIds();
+      const orders = await loadOrdersByIds(ids);
+      const csv = createCsv(
+        visibleColumns.map((column) => ({
+          key: column.key,
+          label: column.label,
+          read: (order: Order) => {
+            if (column.key === "created_at")
+              return formatDateTime(order.created_at);
+            if (column.key === "status")
+              return order.status === "cancelled" ? "Đã hủy" : "Hoàn thành";
+            return column.value?.(order) ?? "";
+          },
+        })),
+        orders,
+      );
+      downloadOrdersCsv(`don-hang-tong-quan-${exportDateSuffix()}.csv`, csv);
+      toast.success(`Đã xuất ${orders.length} đơn hàng.`);
+    } catch (caught) {
+      toast.error(
+        caught instanceof Error ? caught.message : "Không xuất được đơn hàng.",
+      );
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function exportDetails() {
+    const columns = detailExportGroups
+      .flatMap((group) => group.fields)
+      .filter((field) => selectedDetailFields.includes(field.key));
+    if (!columns.length || exportBusy) return;
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const ids = await loadAllFilteredOrderIds();
+      const orders = await loadOrdersByIds(ids);
+      const linesByOrder = new Map<string, OrderExportLine[]>();
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const batch = ids.slice(offset, offset + 100);
+        let itemOffset = 0;
+        while (true) {
+          const result = await supabase
+            .from("order_items")
+            .select(
+              "id,order_id,sku,product_name,unit,quantity,unit_price,line_total",
+            )
+            .in("order_id", batch)
+            .order("order_id")
+            .order("id")
+            .range(itemOffset, itemOffset + 499);
+          if (result.error) throw result.error;
+          const items = (result.data || []) as OrderExportLine[];
+          if (!items.length) break;
+          for (const item of items) {
+            const lines = linesByOrder.get(item.order_id) ?? [];
+            lines.push(item);
+            linesByOrder.set(item.order_id, lines);
+          }
+          itemOffset += items.length;
+        }
+      }
+      const exportRows: OrderExportRow[] = [];
+      for (const order of orders) {
+        const itemsForOrder = linesByOrder.get(order.id) ?? [];
+        if (itemsForOrder.length) {
+          for (const item of itemsForOrder) exportRows.push({ order, item });
+        } else exportRows.push({ order, item: null });
+      }
+      const csv = createCsv(
+        columns.map((column) => ({
+          key: column.key,
+          label: column.label,
+          read: (row: OrderExportRow) => column.read(row.order, row.item),
+        })),
+        exportRows,
+      );
+      downloadOrdersCsv(`don-hang-chi-tiet-${exportDateSuffix()}.csv`, csv);
+      setDetailExportOpen(false);
+      toast.success(
+        `Đã xuất ${exportRows.length} dòng từ ${orders.length} đơn hàng.`,
+      );
+    } catch (caught) {
+      const message =
+        caught instanceof Error ? caught.message : "Không xuất được đơn hàng.";
+      setExportError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  function toggleDetailExportField(key: string, checked: boolean) {
+    setSelectedDetailFields((current) =>
+      checked
+        ? current.includes(key)
+          ? current
+          : [...current, key]
+        : current.filter((value) => value !== key),
+    );
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -997,6 +1450,56 @@ export function OrdersManagement({
               <DataTable
                 storageKey="orders"
                 onRowClick={(order) => void open(order)}
+                onVisibleColumnsChange={setVisibleTableColumnKeys}
+                tools={
+                  <div className="orders-export-menu-wrap" ref={exportMenuRef}>
+                    <AppButton
+                      variant="secondary"
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={exportMenuOpen}
+                      disabled={
+                        exportBusy || visibleTableColumnKeys.length === 0
+                      }
+                      onClick={() => setExportMenuOpen((current) => !current)}
+                    >
+                      <Download size={15} />
+                      {exportBusy ? "Đang xuất…" : "Xuất"}
+                      <ChevronDown size={14} />
+                    </AppButton>
+                    {exportMenuOpen && (
+                      <div
+                        className="orders-export-menu"
+                        role="menu"
+                        aria-label="Tùy chọn xuất đơn hàng"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            void exportOverview();
+                          }}
+                        >
+                          <strong>Tổng quan</strong>
+                          <span>Các cột đang hiển thị</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExportError("");
+                            setExportMenuOpen(false);
+                            setDetailExportOpen(true);
+                          }}
+                        >
+                          <strong>Chi tiết</strong>
+                          <span>Mỗi sản phẩm một dòng</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                }
                 serverSort={{
                   value:
                     !canViewProfit && sort.key === "profit"
@@ -1027,86 +1530,7 @@ export function OrdersManagement({
                     </span>
                   </>
                 }
-                columns={[
-                  {
-                    key: "order_no",
-                    label: "Mã đơn",
-                    value: (order) => order.order_no,
-                    summary: `Tổng ${total} đơn`,
-                    render: (order) => <strong>{order.order_no}</strong>,
-                  },
-                  {
-                    key: "created_at",
-                    label: "Thời gian",
-                    value: (order) => order.created_at,
-                    render: (order) => formatDateTime(order.created_at),
-                  },
-                  {
-                    key: "customer",
-                    label: "Khách hàng",
-                    value: (order) => order.customer_name,
-                    render: (order) => order.customer_name,
-                  },
-                  {
-                    key: "status",
-                    label: "Trạng thái",
-                    value: (order) => order.status,
-                    render: (order) =>
-                      order.status === "cancelled" ? "Đã hủy" : "Hoàn thành",
-                  },
-                  {
-                    key: "price_list",
-                    label: "Bảng giá",
-                    value: (order) => order.price_list_name,
-                    render: (order) => order.price_list_name,
-                  },
-                  {
-                    key: "discount",
-                    label: "Giảm giá",
-                    value: (order) => Number(order.discount),
-                    summary: formatVnd(summary.discount),
-                    render: (order) => formatVnd(order.discount),
-                  },
-                  {
-                    key: "total",
-                    label: "Tổng tiền",
-                    value: (order) => Number(order.total),
-                    summary: formatVnd(summary.total),
-                    render: (order) => (
-                      <strong>{formatVnd(order.total)}</strong>
-                    ),
-                  },
-                  ...(canViewProfit
-                    ? [
-                        {
-                          key: "profit",
-                          label: "Tiền lời",
-                          value: (order: Order) => Number(order.profit),
-                          summary: formatVnd(summary.profit),
-                          render: (order: Order) =>
-                            formatVnd(Number(order.profit ?? 0)),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: "actions",
-                    label: "",
-                    hideable: false,
-                    render: (order: Order) => (
-                      <AppButton
-                        variant="ghost"
-
-                        title="Xem chi tiết"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void open(order);
-                        }}
-                      >
-                        <Eye size={16} />
-                      </AppButton>
-                    ),
-                  },
-                ]}
+                columns={tableColumns}
               />
               <div className="pagination">
                 <span>
@@ -1476,6 +1900,129 @@ export function OrdersManagement({
                   </AppButton>
                 </>
               )}
+            </div>
+          </form>
+        </div>
+      )}
+      {detailExportOpen && (
+        <div
+          className="modal-backdrop no-print"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !exportBusy)
+              setDetailExportOpen(false);
+          }}
+        >
+          <form
+            className="modal card orders-export-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="orders-export-title"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void exportDetails();
+            }}
+          >
+            <div className="modal-title orders-export-title">
+              <div>
+                <h2 id="orders-export-title">Tùy chọn cột xuất file</h2>
+                <p className="muted">
+                  Chọn ít nhất 1 cột. Mỗi sản phẩm trong đơn hàng sẽ thành một
+                  dòng.
+                </p>
+              </div>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng tùy chọn xuất"
+                disabled={exportBusy}
+                onClick={() => setDetailExportOpen(false)}
+              >
+                <X size={18} />
+              </AppButton>
+            </div>
+            <div className="orders-export-scroll">
+              {detailExportGroups.map((group) => {
+                const selectedCount = group.fields.filter((field) =>
+                  selectedDetailFields.includes(field.key),
+                ).length;
+                return (
+                  <section
+                    className="orders-export-section"
+                    key={group.key}
+                    aria-label={group.label}
+                  >
+                    <div className="orders-export-section-title">
+                      <h3>{group.label}</h3>
+                      <span>
+                        {selectedCount}/{group.fields.length}
+                      </span>
+                    </div>
+                    <div className="orders-export-fields">
+                      {group.fields.map((field) => (
+                        <label key={field.key} className="orders-export-field">
+                          <AppInput
+                            type="checkbox"
+                            checked={selectedDetailFields.includes(field.key)}
+                            disabled={exportBusy}
+                            onChange={(event) =>
+                              toggleDetailExportField(
+                                field.key,
+                                event.target.checked,
+                              )
+                            }
+                          />
+                          {field.label}
+                        </label>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
+              {exportError && (
+                <div className="alert" role="alert">
+                  {exportError}
+                </div>
+              )}
+            </div>
+            <div className="orders-export-footer">
+              <button
+                className="orders-export-select-all"
+                type="button"
+                disabled={exportBusy}
+                onClick={() => {
+                  const allKeys = detailExportGroups.flatMap((group) =>
+                    group.fields.map((field) => field.key),
+                  );
+                  setSelectedDetailFields((current) =>
+                    current.length === allKeys.length ? [] : allKeys,
+                  );
+                }}
+              >
+                {selectedDetailFields.length ===
+                detailExportGroups.reduce(
+                  (count, group) => count + group.fields.length,
+                  0,
+                )
+                  ? "Bỏ chọn tất cả"
+                  : "Chọn tất cả"}
+              </button>
+              <div className="form-actions">
+                <AppButton
+                  variant="secondary"
+                  type="button"
+                  disabled={exportBusy}
+                  onClick={() => setDetailExportOpen(false)}
+                >
+                  Bỏ qua
+                </AppButton>
+                <AppButton
+                  variant="primary"
+                  type="submit"
+                  disabled={exportBusy || selectedDetailFields.length === 0}
+                >
+                  {exportBusy ? "Đang xuất…" : "Xuất file"}
+                </AppButton>
+              </div>
             </div>
           </form>
         </div>
