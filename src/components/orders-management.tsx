@@ -26,7 +26,9 @@ import { DataTable, type DataTableSort } from "@/components/data-table";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { productDetailsHref } from "@/lib/management-navigation";
 import {
   ConfirmDialog,
   type ConfirmRequest,
@@ -56,6 +58,7 @@ type Order = {
 };
 type Line = {
   id: string;
+  product_id: string | null;
   sku: string;
   product_name: string;
   unit: string;
@@ -129,6 +132,7 @@ export function OrdersManagement({
   canSearchCustomers: boolean;
   userId: string;
 }) {
+  const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]);
@@ -165,6 +169,7 @@ export function OrdersManagement({
     loadedProductSearch !== safeFilterText(debouncedProductSearch) ||
     safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
   const [selected, setSelected] = useState<Order | null>(null);
+  const openedOrderIdRef = useRef<string | null>(null);
   const [error, setError] = useState("");
   const orderEditForm = useForm<OrderEditValues>({
     defaultValues: {
@@ -338,6 +343,10 @@ export function OrdersManagement({
       if (urlFilters.invoice) next.set("invoice", urlFilters.invoice);
       if (urlFilters.customer) next.set("customer", urlFilters.customer);
       for (const sku of urlFilters.productSkus) next.append("sku", sku);
+      const requestedOrderId = new URLSearchParams(window.location.search).get(
+        "orderId",
+      );
+      if (requestedOrderId) next.set("orderId", requestedOrderId);
       if (urlFilters.statuses.length)
         for (const status of urlFilters.statuses) next.append("status", status);
       else next.set("status", "all");
@@ -502,7 +511,7 @@ export function OrdersManagement({
           async () => {
             const result = await supabase
               .from("order_items")
-              .select("id,sku,product_name,unit,quantity,unit_price,line_total")
+              .select("id,product_id,sku,product_name,unit,quantity,unit_price,line_total")
               .eq("order_id", order.id);
             if (result.error) throw result.error;
             const lines = (result.data ?? []) as Omit<Line, "components">[];
@@ -556,6 +565,29 @@ export function OrdersManagement({
     },
     [queryClient, supabase, orderEditForm],
   );
+
+  useEffect(() => {
+    const orderId = new URLSearchParams(window.location.search).get("orderId");
+    if (!orderId || openedOrderIdRef.current === orderId) return;
+    const order = rows.find((row) => row.id === orderId);
+    if (!order) return;
+
+    openedOrderIdRef.current = orderId;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("orderId");
+    const next =
+      window.location.pathname +
+      (params.size ? `?${params.toString()}` : "") +
+      window.location.hash;
+    window.history.replaceState(window.history.state, "", next);
+    void open(order);
+  }, [open, rows]);
+
+  function openOrderProduct(item: Line) {
+    if (!item.product_id) return;
+    router.push(productDetailsHref(item.sku, item.product_id));
+  }
+
   async function saveOrderEdit(values: OrderEditValues) {
     if (!selected || savingEdit || !editing) return;
     setSavingEdit(true);
@@ -964,6 +996,7 @@ export function OrdersManagement({
             <section className="card table-wrap">
               <DataTable
                 storageKey="orders"
+                onRowClick={(order) => void open(order)}
                 serverSort={{
                   value:
                     !canViewProfit && sort.key === "profit"
@@ -1064,7 +1097,10 @@ export function OrdersManagement({
                         variant="ghost"
 
                         title="Xem chi tiết"
-                        onClick={() => void open(order)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void open(order);
+                        }}
                       >
                         <Eye size={16} />
                       </AppButton>
@@ -1249,7 +1285,33 @@ export function OrdersManagement({
               </thead>
               <tbody>
                 {items.map((item, index) => (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    aria-label={
+                      !editing && item.product_id
+                        ? `Mở hàng hóa ${item.product_name}`
+                        : undefined
+                    }
+                    tabIndex={!editing && item.product_id ? 0 : undefined}
+                    style={
+                      !editing && item.product_id
+                        ? { cursor: "pointer" }
+                        : undefined
+                    }
+                    onClick={() => {
+                      if (!editing) openOrderProduct(item);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        editing ||
+                        !item.product_id ||
+                        (event.key !== "Enter" && event.key !== " ")
+                      )
+                        return;
+                      event.preventDefault();
+                      openOrderProduct(item);
+                    }}
+                  >
                     <td>
                       {item.product_name}
                       <div className="muted" style={{ fontSize: 10 }}>

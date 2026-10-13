@@ -352,6 +352,7 @@ export function AppTableBody<T>({
   empty,
   leadingRows,
   rowClassName,
+  onRowClick,
   renderCell,
   renderRow,
 }: {
@@ -361,6 +362,7 @@ export function AppTableBody<T>({
   empty?: ReactNode;
   leadingRows?: ReactNode;
   rowClassName?: (row: T, index: number) => string | undefined;
+  onRowClick?: (row: T) => void;
   renderCell?: (column: AppTableColumn<T>, row: T) => ReactNode;
   renderRow?: (
     row: T,
@@ -379,8 +381,42 @@ export function AppTableBody<T>({
         ) : (
           <AppTableRow
             key={rowKey(row)}
-            className={rowClassName?.(row, index)}
+            className={[
+              rowClassName?.(row, index),
+              onRowClick ? "app-table-row--clickable" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             index={index}
+            onClick={
+              onRowClick
+                ? (event) => {
+                    if (
+                      event.target instanceof Element &&
+                      event.target.closest(
+                        "button, a, input, select, textarea, [role='button'], [role='menuitem']",
+                      )
+                    )
+                      return;
+                    onRowClick(row);
+                  }
+                : undefined
+            }
+            onKeyDown={
+              onRowClick
+                ? (event) => {
+                    if (
+                      event.target !== event.currentTarget ||
+                      (event.key !== "Enter" && event.key !== " ")
+                    )
+                      return;
+                    event.preventDefault();
+                    onRowClick(row);
+                  }
+                : undefined
+            }
+            tabIndex={onRowClick ? 0 : undefined}
+            style={onRowClick ? { cursor: "pointer" } : undefined}
           >
             {columns.map((column) => (
               <AppTableCell

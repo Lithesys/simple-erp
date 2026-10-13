@@ -2965,6 +2965,10 @@ svg.lucide {
 .app-table--striped tbody > tr:hover > td {
   background-color: var(--primary-subtle);
 }
+.app-table-row--clickable:hover > td,
+.app-table-row--clickable:focus-visible > td {
+  background-color: var(--primary-subtle);
+}
 .app-table--striped tbody > .app-table-empty-row > td {
   background: transparent;
   padding: 35px 12px;

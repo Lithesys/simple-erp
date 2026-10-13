@@ -143,6 +143,7 @@ export function DataTable<T>({
   leadingRows,
   serverSort,
   totalRows,
+  onRowClick,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -158,6 +159,7 @@ export function DataTable<T>({
   leadingRows?: (columns: DataColumn<T>[]) => React.ReactNode;
   serverSort: DataTableServerSort;
   totalRows: number;
+  onRowClick?: (row: T) => void;
 }) {
   const sort = serverSort.value;
   const [visible, setVisible] = useState(initialVisible);
@@ -306,6 +308,7 @@ export function DataTable<T>({
         rows={rows}
         columns={displayColumns}
         rowKey={rowKey}
+        onRowClick={onRowClick}
         empty={empty}
         leadingRows={leadingRows?.(displayColumns)}
         renderCell={(column, row) =>

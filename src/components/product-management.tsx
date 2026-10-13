@@ -40,6 +40,11 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 import { attachProductBundleItems } from "@/lib/product-bundles";
+import { useRouter } from "next/navigation";
+import {
+  orderDetailsHref,
+  purchaseOrderDetailsHref,
+} from "@/lib/management-navigation";
 
 type Draft = {
   id?: string;
@@ -59,6 +64,11 @@ type Movement = {
   stock_after: number | null;
   counterparty: string;
   actor_name: string;
+  order_id: string | null;
+  purchase_order_id: string | null;
+  order_no: string | null;
+  purchase_no: string | null;
+  source_date: string | null;
 };
 type ExportProduct = {
   id: string;
@@ -112,6 +122,7 @@ export function ProductManagement({
   canViewCost: boolean;
   canArchive: boolean;
 }) {
+  const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Product[]>([]);
@@ -158,6 +169,7 @@ export function ProductManagement({
   } | null>(null);
   const expandedProductRef = useRef<string | null>(null);
   const historyRequestRef = useRef(0);
+  const openedProductIdRef = useRef<string | null>(null);
   const salesRequestRef = useRef(0);
   const [statsFrom, setStatsFrom] = useState(todayLocal());
   const [statsTo, setStatsTo] = useState(todayLocal());
@@ -770,85 +782,130 @@ export function ProductManagement({
     );
   }
 
-  async function toggleExpanded(product: Product) {
-    if (expandedId === product.id) {
-      expandedProductRef.current = null;
-      historyRequestRef.current += 1;
+  const toggleExpanded = useCallback(
+    async (product: Product) => {
+      if (expandedId === product.id) {
+        expandedProductRef.current = null;
+        historyRequestRef.current += 1;
+        salesRequestRef.current += 1;
+        setExpandedId(null);
+        setHistoryBusy(false);
+        setStatsBusy(false);
+        return;
+      }
+      expandedProductRef.current = product.id;
+      const historyRequest = ++historyRequestRef.current;
       salesRequestRef.current += 1;
-      setExpandedId(null);
-      setHistoryBusy(false);
+      setExpandedId(product.id);
+      setActiveTab("history");
+      setMovements([]);
+      setMovementSummary({ count: 0, quantityChange: 0 });
+      setSalesStats(null);
+      setError("");
+      setStatsFrom(todayLocal());
+      setStatsTo(todayLocal());
+      setHistoryBusy(true);
       setStatsBusy(false);
+      let historyRows: unknown[] | null = null;
+      let historySummary: {
+        count: number;
+        quantity_change_total: number;
+      } | null = null;
+      let historyError: Error | null = null;
+      try {
+        [historyRows, historySummary] = await Promise.all([
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["product-inventory-history", product.id],
+            async () => {
+              const result = await supabase.rpc(
+                "get_product_inventory_history",
+                {
+                  p_product_id: product.id,
+                },
+              );
+              if (result.error) throw result.error;
+              return result.data as unknown as unknown[];
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["product-inventory-history-summary", product.id],
+            async () => {
+              const result = await supabase.rpc(
+                "get_product_inventory_history_summary",
+                { p_product_id: product.id },
+              );
+              if (result.error) throw result.error;
+              return result.data as {
+                count: number;
+                quantity_change_total: number;
+              };
+            },
+          ),
+        ]);
+      } catch (caught) {
+        historyError =
+          caught instanceof Error
+            ? caught
+            : new Error("Không tải được nhật ký tồn kho.");
+      }
+      if (
+        historyRequestRef.current !== historyRequest ||
+        expandedProductRef.current !== product.id
+      )
+        return;
+      setHistoryBusy(false);
+      if (historyError) setError(historyError.message);
+      else {
+        setMovements((historyRows || []) as Movement[]);
+        setMovementSummary({
+          count: Number(historySummary?.count || 0),
+          quantityChange: Number(historySummary?.quantity_change_total || 0),
+        });
+      }
+    },
+    [expandedId, queryClient, supabase],
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const productId = params.get("openProduct");
+    if (!productId || openedProductIdRef.current === productId) return;
+    const product = rows.find((row) => row.id === productId);
+    if (!product) return;
+
+    openedProductIdRef.current = productId;
+    void toggleExpanded(product);
+    params.delete("openProduct");
+    const next =
+      window.location.pathname +
+      (params.size ? `?${params.toString()}` : "") +
+      window.location.hash;
+    window.history.replaceState(window.history.state, "", next);
+  }, [rows, toggleExpanded]);
+
+  function openMovementSource(movement: Movement) {
+    if (movement.order_id) {
+      router.push(
+        orderDetailsHref(
+          movement.order_id,
+          movement.order_no,
+          movement.source_date,
+        ),
+      );
       return;
     }
-    expandedProductRef.current = product.id;
-    const historyRequest = ++historyRequestRef.current;
-    salesRequestRef.current += 1;
-    setExpandedId(product.id);
-    setActiveTab("history");
-    setMovements([]);
-    setMovementSummary({ count: 0, quantityChange: 0 });
-    setSalesStats(null);
-    setError("");
-    setStatsFrom(todayLocal());
-    setStatsTo(todayLocal());
-    setHistoryBusy(true);
-    setStatsBusy(false);
-    let historyRows: unknown[] | null = null;
-    let historySummary: {
-      count: number;
-      quantity_change_total: number;
-    } | null = null;
-    let historyError: Error | null = null;
-    try {
-      [historyRows, historySummary] = await Promise.all([
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["product-inventory-history", product.id],
-          async () => {
-            const result = await supabase.rpc("get_product_inventory_history", {
-              p_product_id: product.id,
-            });
-            if (result.error) throw result.error;
-            return result.data as unknown as unknown[];
-          },
+
+    if (movement.purchase_order_id) {
+      router.push(
+        purchaseOrderDetailsHref(
+          movement.purchase_order_id,
+          movement.purchase_no,
         ),
-        fetchCachedQuery(
-          queryClient,
-          supabase,
-          ["product-inventory-history-summary", product.id],
-          async () => {
-            const result = await supabase.rpc(
-              "get_product_inventory_history_summary",
-              { p_product_id: product.id },
-            );
-            if (result.error) throw result.error;
-            return result.data as {
-              count: number;
-              quantity_change_total: number;
-            };
-          },
-        ),
-      ]);
-    } catch (caught) {
-      historyError =
-        caught instanceof Error
-          ? caught
-          : new Error("Không tải được nhật ký tồn kho.");
-    }
-    if (
-      historyRequestRef.current !== historyRequest ||
-      expandedProductRef.current !== product.id
-    )
-      return;
-    setHistoryBusy(false);
-    if (historyError) setError(historyError.message);
-    else {
-      setMovements((historyRows || []) as Movement[]);
-      setMovementSummary({
-        count: Number(historySummary?.count || 0),
-        quantityChange: Number(historySummary?.quantity_change_total || 0),
-      });
+      );
     }
   }
 
@@ -1495,30 +1552,72 @@ export function ProductManagement({
                                       </tr>
                                     </thead>
                                     <tbody>
-                                      {movements.map((movement) => (
-                                        <tr key={movement.id}>
-                                          <td>
-                                            {formatDateTime(
-                                              movement.created_at,
-                                            )}
-                                          </td>
-                                          <td>{movement.counterparty}</td>
-                                          <td>
-                                            {formatQuantity(
-                                              Number(movement.quantity_change),
-                                            )}{" "}
-                                            · {movement.reason}
-                                          </td>
-                                          <td>
-                                            {movement.stock_after == null
-                                              ? "—"
-                                              : formatQuantity(
-                                                  Number(movement.stock_after),
-                                                )}
-                                          </td>
-                                          <td>{movement.actor_name}</td>
-                                        </tr>
-                                      ))}
+                                      {movements.map((movement) => {
+                                        const hasSource = Boolean(
+                                          movement.order_id ||
+                                          movement.purchase_order_id,
+                                        );
+                                        return (
+                                          <tr
+                                            key={movement.id}
+                                            aria-label={
+                                              hasSource
+                                                ? "Mở chứng từ liên quan"
+                                                : undefined
+                                            }
+                                            tabIndex={hasSource ? 0 : undefined}
+                                            title={
+                                              hasSource
+                                                ? "Mở chứng từ liên quan"
+                                                : undefined
+                                            }
+                                            style={
+                                              hasSource
+                                                ? { cursor: "pointer" }
+                                                : undefined
+                                            }
+                                            onClick={() => {
+                                              if (hasSource)
+                                                openMovementSource(movement);
+                                            }}
+                                            onKeyDown={(event) => {
+                                              if (
+                                                !hasSource ||
+                                                (event.key !== "Enter" &&
+                                                  event.key !== " ")
+                                              )
+                                                return;
+                                              event.preventDefault();
+                                              openMovementSource(movement);
+                                            }}
+                                          >
+                                            <td>
+                                              {formatDateTime(
+                                                movement.created_at,
+                                              )}
+                                            </td>
+                                            <td>{movement.counterparty}</td>
+                                            <td>
+                                              {formatQuantity(
+                                                Number(
+                                                  movement.quantity_change,
+                                                ),
+                                              )}{" "}
+                                              · {movement.reason}
+                                            </td>
+                                            <td>
+                                              {movement.stock_after == null
+                                                ? "—"
+                                                : formatQuantity(
+                                                    Number(
+                                                      movement.stock_after,
+                                                    ),
+                                                  )}
+                                            </td>
+                                            <td>{movement.actor_name}</td>
+                                          </tr>
+                                        );
+                                      })}
                                       {!movements.length && (
                                         <tr>
                                           <td

@@ -123,6 +123,7 @@ export function PurchaseManagement({
   const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(
     null,
   );
+  const openedPurchaseOrderIdRef = useRef<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<PurchaseItem[]>([]);
   const editLines = lines;
   const priceWrites = useRef(new Map<string, Promise<unknown>>());
@@ -481,44 +482,71 @@ export function PurchaseManagement({
     await refreshAfterWrite();
   }
 
-  async function openOrder(order: PurchaseOrder) {
+  const openOrder = useCallback(
+    async (order: PurchaseOrder) => {
+      if (!canRead) return;
+      setSelectedOrder(order);
+      setSelectedItems([]);
+      setError("");
+      try {
+        const data = await fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["purchase-order-items", order.id, canViewCost],
+          async () => {
+            const result = await supabase.rpc("get_purchase_order_items", {
+              p_purchase_order_id: order.id,
+            });
+            if (result.error) throw result.error;
+            return result.data;
+          },
+        );
+        setSelectedItems(
+          (
+            (data || []) as (Omit<PurchaseItem, "unit_cost" | "line_total"> & {
+              unit_cost: number | null;
+              line_total: number | null;
+            })[]
+          ).map((item) => ({
+            ...item,
+            unit_cost: Number(item.unit_cost || 0),
+            line_total: Number(item.line_total || 0),
+          })),
+        );
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Không tải được chi tiết đơn nhập.",
+        );
+      }
+    },
+    [canRead, canViewCost, queryClient, supabase],
+  );
+
+  useEffect(() => {
     if (!canRead) return;
-    setSelectedOrder(order);
-    setSelectedItems([]);
-    setError("");
-    try {
-      const data = await fetchCachedQuery(
-        queryClient,
-        supabase,
-        ["purchase-order-items", order.id, canViewCost],
-        async () => {
-          const result = await supabase.rpc("get_purchase_order_items", {
-            p_purchase_order_id: order.id,
-          });
-          if (result.error) throw result.error;
-          return result.data;
-        },
-      );
-      setSelectedItems(
-        (
-          (data || []) as (Omit<PurchaseItem, "unit_cost" | "line_total"> & {
-            unit_cost: number | null;
-            line_total: number | null;
-          })[]
-        ).map((item) => ({
-          ...item,
-          unit_cost: Number(item.unit_cost || 0),
-          line_total: Number(item.line_total || 0),
-        })),
-      );
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Không tải được chi tiết đơn nhập.",
-      );
-    }
-  }
+    const purchaseOrderId = new URLSearchParams(window.location.search).get(
+      "purchaseOrderId",
+    );
+    if (
+      !purchaseOrderId ||
+      openedPurchaseOrderIdRef.current === purchaseOrderId
+    )
+      return;
+    const order = orders.find((row) => row.id === purchaseOrderId);
+    if (!order) return;
+
+    openedPurchaseOrderIdRef.current = purchaseOrderId;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("purchaseOrderId");
+    const next =
+      window.location.pathname +
+      (params.size ? `?${params.toString()}` : "") +
+      window.location.hash;
+    window.history.replaceState(window.history.state, "", next);
+    void openOrder(order);
+  }, [canRead, openOrder, orders]);
 
   async function editOrder(order: PurchaseOrder) {
     if (order.status === "cancelled" || !canEditOrder) return;
