@@ -22,3 +22,14 @@ export function createCsv<Row>(columns: CsvExportColumn<Row>[], rows: Row[]) {
     ].join("\r\n")
   );
 }
+
+export function downloadCsvFile(filename: string, csv: string) {
+  const blobUrl = URL.createObjectURL(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+}

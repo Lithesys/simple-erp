@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Download,
   Pencil,
   Plus,
   X,
@@ -40,6 +39,12 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 import { attachProductBundleItems } from "@/lib/product-bundles";
+import { createCsv, downloadCsvFile } from "@/lib/csv-export";
+import {
+  DataExportFieldModal,
+  DataExportMenu,
+  type DataExportFieldGroup,
+} from "@/components/data-export-controls";
 import { useRouter } from "next/navigation";
 import {
   orderDetailsHref,
@@ -183,12 +188,7 @@ export function ProductManagement({
     },
   });
   const exportValues = exportForm.watch();
-  const {
-    kind: exportKind,
-    from: exportFrom,
-    to: exportTo,
-    fields: selectedExportFields,
-  } = exportValues;
+  const { kind: exportKind, from: exportFrom, to: exportTo } = exportValues;
   const [exportBusy, setExportBusy] = useState(false);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const [hiddenColumns, setHiddenColumns] = usePreference<string[]>(
@@ -974,6 +974,12 @@ export function ProductManagement({
             label: "Giá vốn",
             read: (item: ExportProduct) => item.cost,
           },
+          {
+            value: "inventoryCapital",
+            label: "Vốn tồn kho",
+            read: (item: ExportProduct) =>
+              Number(item.stock || 0) * Number(item.cost || 0),
+          },
         ]
       : []),
     ...lists.map((list) => ({
@@ -991,6 +997,42 @@ export function ProductManagement({
         ]
       : []),
   ];
+  const exportFieldByKey = new Map(
+    exportFields.map((field) => [field.value, field] as const),
+  );
+  const productDetailGroups: DataExportFieldGroup[] = [
+    {
+      key: "product",
+      label: "Hàng hóa",
+      fields: ["sku", "name", "unit", "stock", "status"].flatMap((key) => {
+        const field = exportFieldByKey.get(key);
+        return field ? [{ key, label: field.label }] : [];
+      }),
+    },
+    {
+      key: "cost",
+      label: "Giá vốn",
+      fields: ["cost", "inventoryCapital"].flatMap((key) => {
+        const field = exportFieldByKey.get(key);
+        return field ? [{ key, label: field.label }] : [];
+      }),
+    },
+    {
+      key: "prices",
+      label: "Giá bán",
+      fields: exportFields
+        .filter((field) => field.value.startsWith("price:"))
+        .map((field) => ({ key: field.value, label: field.label })),
+    },
+    {
+      key: "sales",
+      label: "Bán hàng",
+      fields: ["quantity_sold"].flatMap((key) => {
+        const field = exportFieldByKey.get(key);
+        return field ? [{ key, label: field.label }] : [];
+      }),
+    },
+  ].filter((group) => group.fields.length > 0);
   const tableColumns: DataColumn<Product>[] = [
     {
       key: "sku",
@@ -1110,68 +1152,142 @@ export function ProductManagement({
     updateUrl(page, size, search, stockFilter, nextSort);
   };
 
-  async function exportProducts(values: ExportFormValues) {
-    if (exportBusy || values.fields.length === 0) return;
+  async function loadAllFilteredProducts() {
+    const ids: string[] = [];
+    let matchCount = 0;
+    for (let pageNumber = 1; ; pageNumber += 1) {
+      const result = await supabase.rpc("get_products_page", {
+        p_query: debouncedSearch,
+        p_stock_filter: stockFilter,
+        p_page: pageNumber,
+        p_page_size: 100,
+        p_sort: sort?.key || "name",
+        p_direction: sort?.direction || "asc",
+      });
+      if (result.error) throw result.error;
+      const pageData = result.data as {
+        ids?: string[];
+        total?: number;
+      } | null;
+      const nextIds = pageData?.ids ?? [];
+      matchCount = Number(pageData?.total ?? 0);
+      if (!nextIds.length) break;
+      ids.push(...nextIds);
+      if (ids.length >= matchCount) break;
+    }
+
+    const allProducts: Product[] = [];
+    const select =
+      "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+      (canViewCost ? ",product_costs(cost)" : "");
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const batch = ids.slice(offset, offset + 100);
+      const result = await supabase
+        .from("products")
+        .select(select)
+        .in("id", batch);
+      if (result.error) throw result.error;
+      const byId = new Map<string, Product>(
+        ((result.data || []) as unknown as Product[]).map((product) => [
+          product.id,
+          product,
+        ]),
+      );
+      allProducts.push(
+        ...batch
+          .map((id) => byId.get(id))
+          .filter((product): product is Product => Boolean(product)),
+      );
+    }
+    return allProducts;
+  }
+
+  async function exportProductOverview() {
+    if (exportBusy || !visibleColumns.length) return;
+    setExportBusy(true);
+    setError("");
+    try {
+      const products = await loadAllFilteredProducts();
+      const csv = createCsv(
+        visibleColumns.map((column) => ({
+          key: column.key,
+          label: column.label,
+          read: (product: Product) => column.value?.(product) ?? "",
+        })),
+        products,
+      );
+      downloadCsvFile(`hang-hoa-tong-quan-${todayLocal()}.csv`, csv);
+      toast.success(`Đã xuất ${products.length} hàng hóa.`);
+    } catch (caught) {
+      const message =
+        caught instanceof Error ? caught.message : "Không xuất được hàng hóa.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function exportProducts(
+    values: ExportFormValues,
+    selectedFieldKeys: string[],
+  ) {
+    if (exportBusy || selectedFieldKeys.length === 0) return;
     setExportBusy(true);
     setError("");
     const from = values.kind === "sales" ? values.from : null;
     const to = values.kind === "sales" ? values.to : null;
-    let data: unknown = null;
-    let exportError: Error | null = null;
     try {
-      data = await fetchCachedQuery(
-        queryClient,
-        supabase,
-        ["product-export", from, to, canViewCost],
-        async () => {
-          const result = await supabase.rpc("export_products", {
-            p_from: from,
-            p_to: to,
-          });
-          if (result.error) throw result.error;
-          return result.data;
-        },
+      const [data, filteredProducts] = await Promise.all([
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["product-export", from, to, canViewCost],
+          async () => {
+            const result = await supabase.rpc("export_products", {
+              p_from: from,
+              p_to: to,
+            });
+            if (result.error) throw result.error;
+            return result.data;
+          },
+        ),
+        loadAllFilteredProducts(),
+      ]);
+      const byId = new Map(
+        ((data || []) as ExportProduct[]).map((product) => [
+          product.id,
+          product,
+        ]),
       );
+      const exported = filteredProducts
+        .map((product) => byId.get(product.id))
+        .filter((product): product is ExportProduct => Boolean(product));
+      const fields = exportFields.filter((field) =>
+        selectedFieldKeys.includes(field.value),
+      );
+      const csv = createCsv(
+        fields.map((field) => ({
+          key: field.value,
+          label: field.label,
+          read: field.read,
+        })),
+        exported,
+      );
+      downloadCsvFile(
+        `hang-hoa-${values.kind}-${from || "hien-tai"}${to ? `-${to}` : ""}.csv`,
+        csv,
+      );
+      setExportOpen(false);
+      toast.success(`Đã xuất ${exported.length} hàng hóa.`);
     } catch (caught) {
-      exportError =
-        caught instanceof Error
-          ? caught
-          : new Error("Không xuất được hàng hóa.");
+      const message =
+        caught instanceof Error ? caught.message : "Không xuất được hàng hóa.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
     }
-    setExportBusy(false);
-    if (exportError) {
-      setError(exportError.message);
-      toast.error("Không xuất được hàng hóa.");
-      return;
-    }
-    const exported = (data || []) as ExportProduct[];
-    const fields = exportFields.filter((field) =>
-      values.fields.includes(field.value),
-    );
-    const cell = (value: unknown) =>
-      '"' + String(value ?? "").replace(/"/g, '""') + '"';
-    const content = [
-      fields.map((field) => cell(field.label)).join(","),
-      ...exported.map((item) =>
-        fields.map((field) => cell(field.read(item))).join(","),
-      ),
-    ].join("\r\n");
-    const blobUrl = URL.createObjectURL(
-      new Blob(["\ufeff" + content], { type: "text/csv;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    link.download =
-      "hang-hoa-" +
-      values.kind +
-      "-" +
-      (from || "hien-tai") +
-      (to ? "-" + to : "") +
-      ".csv";
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-    setExportOpen(false);
-    toast.success("Đã xuất " + exported.length + " hàng hóa.");
   }
 
   return (
@@ -1182,10 +1298,11 @@ export function ProductManagement({
           <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <AppButton
-            variant="default"
-
-            onClick={() => {
+          <DataExportMenu
+            disabled={loading || !columnOrderLoaded}
+            busy={exportBusy}
+            onOverview={() => void exportProductOverview()}
+            onDetails={() => {
               setError("");
               exportForm.reset({
                 kind: "inventory",
@@ -1195,9 +1312,7 @@ export function ProductManagement({
               });
               setExportOpen(true);
             }}
-          >
-            <Download size={15} /> Xuất dữ liệu
-          </AppButton>
+          />
           {canCreate && (
             <div className="product-add-menu" ref={addMenuRef}>
               <AppButton
@@ -1762,110 +1877,50 @@ export function ProductManagement({
             }}
           />
           {exportOpen && (
-            <div className="modal-backdrop">
-              <form
-                className="modal card"
-                onSubmit={exportForm.handleSubmit(exportProducts)}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Cấu hình xuất hàng hóa"
-              >
-                <div className="modal-title">
-                  <h2>Xuất hàng hóa</h2>
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-
-                    onClick={() => setExportOpen(false)}
-                  >
-                    <X size={18} />
-                  </AppButton>
-                </div>
-                <div className="form-label">Loại dữ liệu</div>
-                <div style={{ display: "flex", gap: 8, margin: "7px 0 14px" }}>
-                  <AppButton
-                    variant={
-                      exportKind === "inventory" ? "primary" : "secondary"
-                    }
-                    type="button"
-                    onClick={() => exportForm.setValue("kind", "inventory")}
-                  >
-                    Tồn kho hiện tại
-                  </AppButton>
-                  <AppButton
-                    variant={exportKind === "sales" ? "primary" : "secondary"}
-                    type="button"
-                    onClick={() => exportForm.setValue("kind", "sales")}
-                  >
-                    Số lượng đã bán
-                  </AppButton>
-                </div>
-                {exportKind === "sales" && (
-                  <div style={{ marginBottom: 14 }}>
-                    <DateRangeInput
-                      start={exportFrom}
-                      end={exportTo}
-                      ariaLabel="Khoảng thời gian xuất số lượng bán"
-                      onChange={(from, to) => {
-                        exportForm.setValue("from", from);
-                        exportForm.setValue("to", to);
-                      }}
-                    />
-                  </div>
-                )}
-                <div className="form-label" style={{ marginBottom: 8 }}>
-                  Chọn cột xuất
-                </div>
-                <div className="permission-grid">
-                  {exportFields.map((field) => (
-                    <label key={field.value} className="permission-option">
-                      <AppInput
-                        type="checkbox"
-                        checked={selectedExportFields.includes(field.value)}
-                        onChange={(event) =>
-                          exportForm.setValue(
-                            "fields",
-                            event.target.checked
-                              ? [...selectedExportFields, field.value]
-                              : selectedExportFields.filter(
-                                  (value) => value !== field.value,
-                                ),
-                          )
-                        }
-                      />
-                      {field.label}
-                    </label>
-                  ))}
-                </div>
-                {error && (
-                  <div className="alert" style={{ marginTop: 12 }}>
-                    {error}
-                  </div>
-                )}
-                <div className="form-actions">
-                  <AppButton
-                    variant="secondary"
-                    type="button"
-
-                    onClick={() => setExportOpen(false)}
-                  >
-                    Hủy
-                  </AppButton>
-                  <AppButton
-                    variant="primary"
-                    type="submit"
-
-                    disabled={
-                      exportBusy ||
-                      selectedExportFields.length === 0 ||
-                      (exportKind === "sales" && (!exportFrom || !exportTo))
-                    }
-                  >
-                    {exportBusy ? "Đang xuất…" : "Tải CSV"}
-                  </AppButton>
-                </div>
-              </form>
-            </div>
+            <DataExportFieldModal
+              title="Xuất hàng hóa"
+              description="Chọn loại dữ liệu và các cột cần tải xuống."
+              groups={productDetailGroups}
+              defaultSelectedKeys={exportForm.getValues().fields}
+              busy={exportBusy}
+              submitDisabled={
+                exportKind === "sales" && (!exportFrom || !exportTo)
+              }
+              error={error}
+              onCancel={() => setExportOpen(false)}
+              onExport={(selectedKeys) =>
+                exportProducts(exportForm.getValues(), selectedKeys)
+              }
+            >
+              <div className="form-label">Loại dữ liệu</div>
+              <div className="data-export-product-types">
+                <AppButton
+                  variant={exportKind === "inventory" ? "primary" : "secondary"}
+                  type="button"
+                  onClick={() => exportForm.setValue("kind", "inventory")}
+                >
+                  Tồn kho hiện tại
+                </AppButton>
+                <AppButton
+                  variant={exportKind === "sales" ? "primary" : "secondary"}
+                  type="button"
+                  onClick={() => exportForm.setValue("kind", "sales")}
+                >
+                  Số lượng đã bán
+                </AppButton>
+              </div>
+              {exportKind === "sales" && (
+                <DateRangeInput
+                  start={exportFrom}
+                  end={exportTo}
+                  ariaLabel="Khoảng thời gian xuất số lượng bán"
+                  onChange={(from, to) => {
+                    exportForm.setValue("from", from);
+                    exportForm.setValue("to", to);
+                  }}
+                />
+              )}
+            </DataExportFieldModal>
           )}
         </div>
       </div>

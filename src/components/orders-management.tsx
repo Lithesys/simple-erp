@@ -7,11 +7,9 @@ import { ReceiptPrint } from "@/components/receipt-print";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ChevronDown,
   Check,
   ChevronLeft,
   ChevronRight,
-  Download,
   Eye,
   Pencil,
   SlidersHorizontal,
@@ -45,6 +43,10 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
+import {
+  DataExportFieldModal,
+  DataExportMenu,
+} from "@/components/data-export-controls";
 
 type OrderStatus = "completed" | "cancelled";
 type Order = {
@@ -174,24 +176,12 @@ export function OrdersManagement({
     defaultOrderFilters(),
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
   const [visibleTableColumnKeys, setVisibleTableColumnKeys] = useState<
     string[]
   >([]);
-  const [selectedDetailFields, setSelectedDetailFields] = useState<string[]>([
-    "order_no",
-    "created_at",
-    "customer_name",
-    "sku",
-    "product_name",
-    "unit",
-    "quantity",
-    "unit_price",
-    "line_total",
-  ]);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [productOptions, setProductOptions] = useState<ProductFilterOption[]>(
@@ -227,7 +217,6 @@ export function OrdersManagement({
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const filterRootRef = useRef<HTMLElement>(null);
-  const exportMenuRef = useRef<HTMLDivElement>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
   const [summary, setSummary] = useState<OrderSummary>({
     count: 0,
@@ -553,7 +542,9 @@ export function OrdersManagement({
           async () => {
             const result = await supabase
               .from("order_items")
-              .select("id,product_id,sku,product_name,unit,quantity,unit_price,line_total")
+              .select(
+                "id,product_id,sku,product_name,unit,quantity,unit_price,line_total",
+              )
               .eq("order_id", order.id);
             if (result.error) throw result.error;
             const lines = (result.data ?? []) as Omit<Line, "components">[];
@@ -800,35 +791,6 @@ export function OrdersManagement({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selected, rows, editing, open]);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    function closeOnOutsidePointer(event: PointerEvent) {
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(event.target as Node)
-      )
-        setExportMenuOpen(false);
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setExportMenuOpen(false);
-    }
-    window.addEventListener("pointerdown", closeOnOutsidePointer);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeOnOutsidePointer);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [exportMenuOpen]);
-
-  useEffect(() => {
-    if (!detailExportOpen) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !exportBusy) setDetailExportOpen(false);
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [detailExportOpen, exportBusy]);
 
   const tableColumns: DataColumn<Order>[] = [
     {
@@ -1136,10 +1098,10 @@ export function OrdersManagement({
     }
   }
 
-  async function exportDetails() {
+  async function exportDetails(selectedFieldKeys: string[]) {
     const columns = detailExportGroups
       .flatMap((group) => group.fields)
-      .filter((field) => selectedDetailFields.includes(field.key));
+      .filter((field) => selectedFieldKeys.includes(field.key));
     if (!columns.length || exportBusy) return;
     setExportBusy(true);
     setExportError("");
@@ -1201,16 +1163,6 @@ export function OrdersManagement({
     }
   }
 
-  function toggleDetailExportField(key: string, checked: boolean) {
-    setSelectedDetailFields((current) =>
-      checked
-        ? current.includes(key)
-          ? current
-          : [...current, key]
-        : current.filter((value) => value !== key),
-    );
-  }
-
   return (
     <>
       <div className="page-heading">
@@ -1220,6 +1172,15 @@ export function OrdersManagement({
             Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách hàng.
           </p>
         </div>
+        <DataExportMenu
+          disabled={loading || visibleTableColumnKeys.length === 0}
+          busy={exportBusy}
+          onOverview={() => void exportOverview()}
+          onDetails={() => {
+            setExportError("");
+            setDetailExportOpen(true);
+          }}
+        />
       </div>
       <div className="orders-workspace">
         <aside
@@ -1451,55 +1412,6 @@ export function OrdersManagement({
                 storageKey="orders"
                 onRowClick={(order) => void open(order)}
                 onVisibleColumnsChange={setVisibleTableColumnKeys}
-                tools={
-                  <div className="orders-export-menu-wrap" ref={exportMenuRef}>
-                    <AppButton
-                      variant="secondary"
-                      type="button"
-                      aria-haspopup="menu"
-                      aria-expanded={exportMenuOpen}
-                      disabled={
-                        exportBusy || visibleTableColumnKeys.length === 0
-                      }
-                      onClick={() => setExportMenuOpen((current) => !current)}
-                    >
-                      <Download size={15} />
-                      {exportBusy ? "Đang xuất…" : "Xuất"}
-                      <ChevronDown size={14} />
-                    </AppButton>
-                    {exportMenuOpen && (
-                      <div
-                        className="orders-export-menu"
-                        role="menu"
-                        aria-label="Tùy chọn xuất đơn hàng"
-                      >
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            void exportOverview();
-                          }}
-                        >
-                          <strong>Tổng quan</strong>
-                          <span>Các cột đang hiển thị</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportError("");
-                            setExportMenuOpen(false);
-                            setDetailExportOpen(true);
-                          }}
-                        >
-                          <strong>Chi tiết</strong>
-                          <span>Mỗi sản phẩm một dòng</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                }
                 serverSort={{
                   value:
                     !canViewProfit && sort.key === "profit"
@@ -1905,127 +1817,26 @@ export function OrdersManagement({
         </div>
       )}
       {detailExportOpen && (
-        <div
-          className="modal-backdrop no-print"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !exportBusy)
-              setDetailExportOpen(false);
-          }}
-        >
-          <form
-            className="modal card orders-export-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="orders-export-title"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void exportDetails();
-            }}
-          >
-            <div className="modal-title orders-export-title">
-              <div>
-                <h2 id="orders-export-title">Tùy chọn cột xuất file</h2>
-                <p className="muted">
-                  Chọn ít nhất 1 cột. Mỗi sản phẩm trong đơn hàng sẽ thành một
-                  dòng.
-                </p>
-              </div>
-              <AppButton
-                variant="ghost"
-                type="button"
-                aria-label="Đóng tùy chọn xuất"
-                disabled={exportBusy}
-                onClick={() => setDetailExportOpen(false)}
-              >
-                <X size={18} />
-              </AppButton>
-            </div>
-            <div className="orders-export-scroll">
-              {detailExportGroups.map((group) => {
-                const selectedCount = group.fields.filter((field) =>
-                  selectedDetailFields.includes(field.key),
-                ).length;
-                return (
-                  <section
-                    className="orders-export-section"
-                    key={group.key}
-                    aria-label={group.label}
-                  >
-                    <div className="orders-export-section-title">
-                      <h3>{group.label}</h3>
-                      <span>
-                        {selectedCount}/{group.fields.length}
-                      </span>
-                    </div>
-                    <div className="orders-export-fields">
-                      {group.fields.map((field) => (
-                        <label key={field.key} className="orders-export-field">
-                          <AppInput
-                            type="checkbox"
-                            checked={selectedDetailFields.includes(field.key)}
-                            disabled={exportBusy}
-                            onChange={(event) =>
-                              toggleDetailExportField(
-                                field.key,
-                                event.target.checked,
-                              )
-                            }
-                          />
-                          {field.label}
-                        </label>
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-              {exportError && (
-                <div className="alert" role="alert">
-                  {exportError}
-                </div>
-              )}
-            </div>
-            <div className="orders-export-footer">
-              <button
-                className="orders-export-select-all"
-                type="button"
-                disabled={exportBusy}
-                onClick={() => {
-                  const allKeys = detailExportGroups.flatMap((group) =>
-                    group.fields.map((field) => field.key),
-                  );
-                  setSelectedDetailFields((current) =>
-                    current.length === allKeys.length ? [] : allKeys,
-                  );
-                }}
-              >
-                {selectedDetailFields.length ===
-                detailExportGroups.reduce(
-                  (count, group) => count + group.fields.length,
-                  0,
-                )
-                  ? "Bỏ chọn tất cả"
-                  : "Chọn tất cả"}
-              </button>
-              <div className="form-actions">
-                <AppButton
-                  variant="secondary"
-                  type="button"
-                  disabled={exportBusy}
-                  onClick={() => setDetailExportOpen(false)}
-                >
-                  Bỏ qua
-                </AppButton>
-                <AppButton
-                  variant="primary"
-                  type="submit"
-                  disabled={exportBusy || selectedDetailFields.length === 0}
-                >
-                  {exportBusy ? "Đang xuất…" : "Xuất file"}
-                </AppButton>
-              </div>
-            </div>
-          </form>
-        </div>
+        <DataExportFieldModal
+          title="Tùy chọn cột xuất file"
+          description="Chọn ít nhất 1 cột. Mỗi sản phẩm trong đơn hàng sẽ thành một dòng."
+          groups={detailExportGroups}
+          defaultSelectedKeys={[
+            "order_no",
+            "created_at",
+            "customer_name",
+            "sku",
+            "product_name",
+            "unit",
+            "quantity",
+            "unit_price",
+            "line_total",
+          ]}
+          busy={exportBusy}
+          error={exportError}
+          onCancel={() => setDetailExportOpen(false)}
+          onExport={exportDetails}
+        />
       )}
       <ConfirmDialog
         request={confirmRequest}

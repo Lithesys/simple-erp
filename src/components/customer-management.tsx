@@ -5,6 +5,7 @@ import { AppInput } from "@/components/app-input";
 
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { customerValues, type Customer } from "@/lib/customers";
 import { DataTable, type DataTableSort } from "@/components/data-table";
@@ -21,6 +22,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useForm } from "react-hook-form";
+import {
+  DataExportFieldModal,
+  DataExportMenu,
+  type DataExportFieldGroup,
+} from "@/components/data-export-controls";
+import type { DataColumn } from "@/components/data-table";
+import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
@@ -55,6 +63,10 @@ export function CustomerManagement({
     defaultValues: { id: "", name: "", phone: "", address: "" },
   });
   const [busy, setBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [detailExportOpen, setDetailExportOpen] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -97,7 +109,15 @@ export function CustomerManagement({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [supabase, queryClient, debouncedQuery, finishInitialLoad, page, revision, sort]);
+  }, [
+    supabase,
+    queryClient,
+    debouncedQuery,
+    finishInitialLoad,
+    page,
+    revision,
+    sort,
+  ]);
 
   async function save(values: Customer) {
     if (!editing || busy) return;
@@ -157,6 +177,149 @@ export function CustomerManagement({
       confirmLabel: "Xóa khách hàng",
     });
   }
+
+  const customerColumns: DataColumn<Customer>[] = [
+    {
+      key: "name",
+      label: "Tên khách hàng",
+      value: (row) => row.name,
+      summary: `Tổng ${total} khách hàng`,
+      render: (row) => row.name,
+    },
+    {
+      key: "phone",
+      label: "Số điện thoại",
+      value: (row) => row.phone,
+      render: (row) => row.phone || "—",
+    },
+    {
+      key: "address",
+      label: "Địa chỉ",
+      value: (row) => row.address,
+      render: (row) => (
+        <span
+          style={{
+            whiteSpace: "normal",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {row.address || "—"}
+        </span>
+      ),
+    },
+    ...(canUpdate || canDelete
+      ? [
+          {
+            key: "actions",
+            label: "Thao tác",
+            hideable: false,
+            render: (row: Customer) => (
+              <>
+                {canUpdate && (
+                  <AppButton
+                    variant="ghost"
+                    aria-label={`Sửa ${row.name}`}
+                    onClick={() => {
+                      setError("");
+                      reset(row);
+                      setEditing(row);
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </AppButton>
+                )}
+                {canDelete && (
+                  <AppButton
+                    variant="ghost"
+                    disabled={busy}
+                    aria-label={`Xóa ${row.name}`}
+                    onClick={() => remove(row)}
+                  >
+                    <Trash2 size={16} />
+                  </AppButton>
+                )}
+              </>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const customerExportGroups: DataExportFieldGroup[] = [
+    {
+      key: "customer",
+      label: "Khách hàng",
+      fields: customerColumns
+        .filter((column) => column.key !== "actions")
+        .map((column) => ({ key: column.key, label: column.label })),
+    },
+  ];
+
+  async function loadAllFilteredCustomers() {
+    const customers: Customer[] = [];
+    let totalRows = 0;
+    let offset = 0;
+    do {
+      const response = await supabase.rpc("search_customers", {
+        p_query: debouncedQuery,
+        p_offset: offset,
+        p_limit: 100,
+        p_sort: sort.key,
+        p_direction: sort.direction,
+      });
+      if (response.error) throw response.error;
+      const data = response.data as {
+        rows?: Customer[];
+        total?: number;
+      } | null;
+      const batch = data?.rows ?? [];
+      totalRows = Number(data?.total ?? 0);
+      if (!batch.length) break;
+      customers.push(...batch);
+      offset += batch.length;
+    } while (offset < totalRows);
+    return customers;
+  }
+
+  async function exportCustomers(selectedKeys: string[], overview: boolean) {
+    if (exportBusy) return;
+    const columns = customerColumns
+      .filter(
+        (column) =>
+          column.key !== "actions" &&
+          selectedKeys.includes(column.key) &&
+          Boolean(column.value),
+      )
+      .map((column) => ({
+        key: column.key,
+        label: column.label,
+        read: (customer: Customer) => column.value?.(customer) ?? "",
+      }));
+    if (!columns.length) {
+      toast.error("Hãy chọn ít nhất một cột để xuất.");
+      return;
+    }
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const customers = await loadAllFilteredCustomers();
+      downloadCsvFile(
+        `khach-hang-${overview ? "tong-quan" : "chi-tiet"}.csv`,
+        createCsv(columns, customers),
+      );
+      setDetailExportOpen(false);
+      toast.success(`Đã xuất ${customers.length} khách hàng.`);
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không xuất được danh sách khách hàng.";
+      setExportError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   return (
     <>
       <div className="page-heading">
@@ -164,19 +327,35 @@ export function CustomerManagement({
           <h1>Khách hàng</h1>
           <p>{total} khách hàng · Tìm theo tên, số điện thoại hoặc địa chỉ.</p>
         </div>
-        {canCreate && (
-          <AppButton variant="primary"
-
-            onClick={() => {
-              setError("");
-              const blank = { id: "", name: "", phone: "", address: "" };
-              reset(blank);
-              setEditing(blank);
+        <div style={{ display: "flex", gap: 8 }}>
+          <DataExportMenu
+            disabled={loading || visibleColumnKeys.length === 0}
+            busy={exportBusy}
+            onOverview={() =>
+              void exportCustomers(
+                visibleColumnKeys.filter((key) => key !== "actions"),
+                true,
+              )
+            }
+            onDetails={() => {
+              setExportError("");
+              setDetailExportOpen(true);
             }}
-          >
-            <Plus size={16} /> Thêm khách hàng
-          </AppButton>
-        )}
+          />
+          {canCreate && (
+            <AppButton
+              variant="primary"
+              onClick={() => {
+                setError("");
+                const blank = { id: "", name: "", phone: "", address: "" };
+                reset(blank);
+                setEditing(blank);
+              }}
+            >
+              <Plus size={16} /> Thêm khách hàng
+            </AppButton>
+          )}
+        </div>
       </div>
       <div className="customer-table-workspace">
         <aside className="product-filters card">
@@ -207,6 +386,7 @@ export function CustomerManagement({
             <section className="card table-wrap">
               <DataTable
                 storageKey="customers"
+                onVisibleColumnsChange={setVisibleColumnKeys}
                 serverSort={{
                   value: sort,
                   onChange: (nextSort) => {
@@ -223,86 +403,23 @@ export function CustomerManagement({
                     Tổng khách hàng: <b>{total}</b>
                   </span>
                 }
-                columns={[
-                  {
-                    key: "name",
-                    label: "Tên khách hàng",
-                    value: (row) => row.name,
-                    summary: `Tổng ${total} khách hàng`,
-                    render: (row) => row.name,
-                  },
-                  {
-                    key: "phone",
-                    label: "Số điện thoại",
-                    value: (row) => row.phone,
-                    render: (row) => row.phone || "—",
-                  },
-                  {
-                    key: "address",
-                    label: "Địa chỉ",
-                    value: (row) => row.address,
-                    render: (row) => (
-                      <span
-                        style={{
-                          whiteSpace: "normal",
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {row.address || "—"}
-                      </span>
-                    ),
-                  },
-                  ...(canUpdate || canDelete
-                    ? [
-                        {
-                          key: "actions",
-                          label: "Thao tác",
-                          hideable: false,
-                          render: (row: Customer) => (
-                            <>
-                              {canUpdate && (
-                                <AppButton
-                                  variant="ghost"
-                                  aria-label={`Sửa ${row.name}`}
-                                  onClick={() => {
-                                    setError("");
-                                    reset(row);
-                                    setEditing(row);
-                                  }}
-                                >
-                                  <Pencil size={16} />
-                                </AppButton>
-                              )}
-                              {canDelete && (
-                                <AppButton
-                                  variant="ghost"
-                                  disabled={busy}
-                                  aria-label={`Xóa ${row.name}`}
-                                  onClick={() => remove(row)}
-                                >
-                                  <Trash2 size={16} />
-                                </AppButton>
-                              )}
-                            </>
-                          ),
-                        },
-                      ]
-                    : []),
-                ]}
+                columns={customerColumns}
               />
               <div className="pagination">
                 <span>
                   Trang {page + 1} / {Math.max(1, Math.ceil(total / 20))}
                 </span>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     disabled={page === 0}
                     onClick={() => setPage(page - 1)}
                   >
                     Trước
                   </AppButton>
-                  <AppButton variant="secondary"
+                  <AppButton
+                    variant="secondary"
 
                     disabled={(page + 1) * 20 >= total}
                     onClick={() => setPage(page + 1)}
@@ -315,6 +432,20 @@ export function CustomerManagement({
           )}
         </div>
       </div>
+      {detailExportOpen && (
+        <DataExportFieldModal
+          title="Tùy chọn cột xuất file"
+          description="Chọn các thông tin khách hàng cần tải xuống."
+          groups={customerExportGroups}
+          defaultSelectedKeys={customerExportGroups.flatMap((group) =>
+            group.fields.map((field) => field.key),
+          )}
+          busy={exportBusy}
+          error={exportError}
+          onCancel={() => setDetailExportOpen(false)}
+          onExport={(selectedKeys) => exportCustomers(selectedKeys, false)}
+        />
+      )}
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => {
@@ -373,7 +504,8 @@ export function CustomerManagement({
               </div>
             )}
             <div className="form-actions">
-              <AppButton variant="secondary"
+              <AppButton
+                variant="secondary"
                 type="button"
 
                 disabled={busy}
@@ -381,7 +513,7 @@ export function CustomerManagement({
               >
                 Hủy
               </AppButton>
-              <AppButton variant="primary"  disabled={busy}>
+              <AppButton variant="primary" disabled={busy}>
                 {busy ? "Đang lưu…" : "Lưu khách hàng"}
               </AppButton>
             </div>

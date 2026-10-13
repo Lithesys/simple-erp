@@ -40,6 +40,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useForm } from "react-hook-form";
+import {
+  DataExportFieldModal,
+  DataExportMenu,
+  type DataExportFieldGroup,
+} from "@/components/data-export-controls";
+import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 
 type PurchaseProduct = {
   id: string;
@@ -74,6 +80,10 @@ type PurchaseItem = {
   quantity: number;
   unit_cost: number;
   line_total: number;
+};
+type PurchaseExportRow = {
+  order: PurchaseOrder;
+  item: PurchaseItem | null;
 };
 type PurchaseAccess = {
   canRead: boolean;
@@ -113,6 +123,10 @@ export function PurchaseManagement({
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<PurchaseProduct[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [detailExportOpen, setDetailExportOpen] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
   const [orderTotal, setOrderTotal] = useState(0);
   const [payableTotal, setPayableTotal] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -376,6 +390,191 @@ export function PurchaseManagement({
       ),
     [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters],
   );
+  const purchaseExportColumns = [
+    {
+      key: "purchase_no",
+      label: "Mã đơn nhập",
+      read: (order: PurchaseOrder) => order.purchase_no,
+    },
+    {
+      key: "purchased_at",
+      label: "Thời gian",
+      read: (order: PurchaseOrder) => formatDateTime(order.purchased_at),
+    },
+    ...(canViewCost
+      ? [
+          {
+            key: "total",
+            label: "Số tiền phải trả cho NCC",
+            read: (order: PurchaseOrder) => Number(order.total ?? 0),
+          },
+        ]
+      : []),
+    {
+      key: "status",
+      label: "Trạng thái",
+      read: (order: PurchaseOrder) =>
+        order.status === "received"
+          ? "Đã nhập hàng"
+          : order.status === "cancelled"
+            ? "Đã hủy"
+            : "Đợi duyệt",
+    },
+  ];
+  const purchaseDetailGroups: DataExportFieldGroup[] = [
+    {
+      key: "purchase",
+      label: "Đơn nhập",
+      fields: [
+        { key: "purchase_no", label: "Mã đơn nhập" },
+        { key: "purchased_at", label: "Thời gian nhập" },
+        { key: "created_at", label: "Thời gian tạo" },
+        { key: "received_at", label: "Thời gian nhận hàng" },
+        { key: "status", label: "Trạng thái" },
+        ...(canViewCost ? [{ key: "total", label: "Tổng tiền nhập" }] : []),
+      ],
+    },
+    {
+      key: "products",
+      label: "Sản phẩm",
+      fields: [
+        { key: "sku", label: "Mã hàng" },
+        { key: "product_name", label: "Tên hàng" },
+        { key: "unit", label: "Đơn vị" },
+        { key: "quantity", label: "Số lượng" },
+        ...(canViewCost
+          ? [
+              { key: "unit_cost", label: "Đơn giá nhập" },
+              { key: "line_total", label: "Thành tiền" },
+            ]
+          : []),
+      ],
+    },
+  ];
+
+  async function exportPurchaseOverview() {
+    const columns = visibleColumnKeys
+      .filter((key) => key !== "actions")
+      .flatMap((key) => {
+        const column = purchaseExportColumns.find((item) => item.key === key);
+        return column ? [column] : [];
+      });
+    if (!columns.length || exportBusy) return;
+    setExportBusy(true);
+    setExportError("");
+    try {
+      downloadCsvFile(
+        "don-nhap-tong-quan.csv",
+        createCsv(columns, visibleOrders),
+      );
+      toast.success(`Đã xuất ${visibleOrders.length} đơn nhập.`);
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không xuất được danh sách đơn nhập.";
+      setExportError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function exportPurchaseDetails(selectedKeys: string[]) {
+    if (exportBusy) return;
+    const allFields = purchaseDetailGroups.flatMap((group) => group.fields);
+    const fields = allFields.filter((field) =>
+      selectedKeys.includes(field.key),
+    );
+    if (!fields.length) return;
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const itemsByOrder = new Map<string, PurchaseItem[]>();
+      for (let offset = 0; offset < visibleOrders.length; offset += 10) {
+        const batch = visibleOrders.slice(offset, offset + 10);
+        const results = await Promise.all(
+          batch.map(async (order) => {
+            const result = await supabase.rpc("get_purchase_order_items", {
+              p_purchase_order_id: order.id,
+            });
+            if (result.error) throw result.error;
+            return [order.id, (result.data ?? []) as PurchaseItem[]] as const;
+          }),
+        );
+        for (const [orderId, items] of results)
+          itemsByOrder.set(orderId, items);
+      }
+      const rows: PurchaseExportRow[] = [];
+      for (const order of visibleOrders) {
+        const items = itemsByOrder.get(order.id) ?? [];
+        if (items.length) {
+          for (const item of items) rows.push({ order, item });
+        } else rows.push({ order, item: null });
+      }
+      const readField = (key: string, row: PurchaseExportRow): unknown => {
+        switch (key) {
+          case "purchase_no":
+            return row.order.purchase_no;
+          case "purchased_at":
+            return formatDateTime(row.order.purchased_at);
+          case "created_at":
+            return formatDateTime(row.order.created_at);
+          case "received_at":
+            return row.order.received_at
+              ? formatDateTime(row.order.received_at)
+              : "";
+          case "status":
+            return row.order.status === "received"
+              ? "Đã nhập hàng"
+              : row.order.status === "cancelled"
+                ? "Đã hủy"
+                : "Đợi duyệt";
+          case "total":
+            return Number(row.order.total ?? 0);
+          case "sku":
+            return row.item?.sku ?? "";
+          case "product_name":
+            return row.item?.product_name ?? "";
+          case "unit":
+            return row.item?.unit ?? "";
+          case "quantity":
+            return Number(row.item?.quantity ?? 0);
+          case "unit_cost":
+            return Number(row.item?.unit_cost ?? 0);
+          case "line_total":
+            return Number(row.item?.line_total ?? 0);
+          default:
+            return "";
+        }
+      };
+      downloadCsvFile(
+        "don-nhap-chi-tiet.csv",
+        createCsv(
+          fields.map((field) => ({
+            key: field.key,
+            label: field.label,
+            read: (row: PurchaseExportRow) => readField(field.key, row),
+          })),
+          rows,
+        ),
+      );
+      setDetailExportOpen(false);
+      toast.success(
+        `Đã xuất ${rows.length} dòng từ ${visibleOrders.length} đơn nhập.`,
+      );
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không xuất được chi tiết đơn nhập.";
+      setExportError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   const availableProducts = useMemo(() => {
     return products
       .filter(
@@ -746,11 +945,24 @@ export function PurchaseManagement({
           <h1>Nhập hàng</h1>
           <p>Tạo đơn nhập nhiều mặt hàng, sau đó duyệt để cộng hàng vào kho.</p>
         </div>
-        {canCreate && (
-          <AppButton variant="primary" onClick={startCreate}>
-            <Plus size={16} /> Tạo đơn nhập
-          </AppButton>
-        )}
+        <div style={{ display: "flex", gap: 8 }}>
+          {canListOrders && (
+            <DataExportMenu
+              disabled={loading || visibleColumnKeys.length === 0}
+              busy={exportBusy}
+              onOverview={() => void exportPurchaseOverview()}
+              onDetails={() => {
+                setExportError("");
+                setDetailExportOpen(true);
+              }}
+            />
+          )}
+          {canCreate && (
+            <AppButton variant="primary" onClick={startCreate}>
+              <Plus size={16} /> Tạo đơn nhập
+            </AppButton>
+          )}
+        </div>
       </div>
       {error && !createOpen && !selectedOrder && (
         <div className="alert" style={{ marginBottom: 12 }} role="alert">
@@ -848,6 +1060,7 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               <DataTable
                 storageKey="purchases"
+                onVisibleColumnsChange={setVisibleColumnKeys}
                 serverSort={{
                   value: sort,
                   onChange: setSort,
@@ -993,6 +1206,27 @@ export function PurchaseManagement({
           <div className="muted">Bạn có thể tạo đơn nhập mới.</div>
         )}
       </div>
+
+      {detailExportOpen && (
+        <DataExportFieldModal
+          title="Tùy chọn cột xuất file"
+          description="Mỗi sản phẩm trong đơn nhập sẽ thành một dòng."
+          groups={purchaseDetailGroups}
+          defaultSelectedKeys={[
+            "purchase_no",
+            "purchased_at",
+            "status",
+            "sku",
+            "product_name",
+            "unit",
+            "quantity",
+          ]}
+          busy={exportBusy}
+          error={exportError}
+          onCancel={() => setDetailExportOpen(false)}
+          onExport={exportPurchaseDetails}
+        />
+      )}
 
       {(createOpen || editingOrderId) && (
         <div className="modal-backdrop">

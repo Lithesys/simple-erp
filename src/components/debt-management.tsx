@@ -13,6 +13,11 @@ import { AppInput } from "@/components/app-input";
 import { AppPagination } from "@/components/app-pagination";
 import { AppSelect, type AppSelectOption } from "@/components/app-select";
 import {
+  DataExportFieldModal,
+  DataExportMenu,
+  type DataExportFieldGroup,
+} from "@/components/data-export-controls";
+import {
   ConfirmDialog,
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
@@ -31,6 +36,7 @@ import type { DataColumn } from "@/components/data-table";
 import { AppTable } from "@/components/app-table";
 import { currentMonthDateRange, type DateRange } from "@/lib/debt-date-range";
 import { usePreference } from "@/lib/preferences";
+import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 
 type DebtRow = {
   id: string;
@@ -151,6 +157,10 @@ export function DebtManagement({
   const [busy, setBusy] = useState(false);
   const [busyRowId, setBusyRowId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [detailExportOpen, setDetailExportOpen] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const canList = canRead || canUpdate || canDelete;
   const summaryFiltersComplete = Boolean(filterCustomer.id && filterItem);
@@ -722,6 +732,91 @@ export function DebtManagement({
       : []),
   ];
 
+  const debtExportGroups: DataExportFieldGroup[] = [
+    {
+      key: "debt",
+      label: "Khoản nợ",
+      fields: columns
+        .filter((column) => column.key !== "actions")
+        .map((column) => ({ key: column.key, label: column.label })),
+    },
+  ];
+
+  async function loadAllFilteredDebts() {
+    const allRows: DebtRow[] = [];
+    let offset = 0;
+    let totalRows = 0;
+    do {
+      const result = await supabase.rpc("search_debts", {
+        p_query: debouncedQuery.trim(),
+        p_status: status,
+        p_customer_id: filterCustomer.id || null,
+        p_item: filterItem || null,
+        p_from: dateRange.from || null,
+        p_to: dateRange.to || null,
+        p_limit: 100,
+        p_offset: offset,
+        p_sort: sort.key,
+        p_direction: sort.direction,
+      });
+      if (result.error) throw result.error;
+      const batch = (result.data ?? []) as DebtRow[];
+      totalRows = Number(batch[0]?.total_rows ?? 0);
+      if (!batch.length) break;
+      allRows.push(...batch);
+      offset += batch.length;
+    } while (offset < totalRows);
+    return allRows;
+  }
+
+  async function exportDebts(selectedKeys: string[], overview: boolean) {
+    if (exportBusy || !canViewRows) return;
+    const exportColumns = columns
+      .filter(
+        (column) =>
+          column.key !== "actions" &&
+          selectedKeys.includes(column.key) &&
+          Boolean(column.value),
+      )
+      .map((column) => ({
+        key: column.key,
+        label: column.label,
+        read: (row: DebtRow) => {
+          if (column.key === "debt_date" || column.key === "paid_date")
+            return formatDebtDate(String(column.value?.(row) ?? ""));
+          if (column.key === "status")
+            return row.paid_date ? "Đã trả" : "Đang nợ";
+          if (column.key === "quantity") return formatQuantity(row.quantity);
+          return column.value?.(row) ?? "";
+        },
+      }));
+    if (!exportColumns.length) {
+      toast.error("Hãy chọn ít nhất một cột để xuất.");
+      return;
+    }
+
+    setExportBusy(true);
+    setExportError("");
+    try {
+      const debtRows = await loadAllFilteredDebts();
+      downloadCsvFile(
+        `cong-no-${overview ? "tong-quan" : "chi-tiet"}.csv`,
+        createCsv(exportColumns, debtRows),
+      );
+      setDetailExportOpen(false);
+      toast.success(`Đã xuất ${debtRows.length} khoản nợ.`);
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không xuất được danh sách nợ.";
+      setExportError(message);
+      toast.error(message);
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   function renderQuickAddRow(visibleColumns: DataColumn<DebtRow>[]) {
     if (!canCreate) return null;
     return (
@@ -835,6 +930,24 @@ export function DebtManagement({
           <h1>Công nợ</h1>
           <p>Quản lý các khoản nợ riêng, không gắn với hàng hóa bán.</p>
         </div>
+        {canViewRows && (
+          <DataExportMenu
+            disabled={
+              loading || !dateRangeReady || visibleColumnKeys.length === 0
+            }
+            busy={exportBusy}
+            onOverview={() =>
+              void exportDebts(
+                visibleColumnKeys.filter((key) => key !== "actions"),
+                true,
+              )
+            }
+            onDetails={() => {
+              setExportError("");
+              setDetailExportOpen(true);
+            }}
+          />
+        )}
       </div>
       <div className="customer-table-workspace debt-workspace">
         <aside className="product-filters card debt-filter-panel">
@@ -982,6 +1095,7 @@ export function DebtManagement({
                   </span>
                 }
                 columns={columns}
+                onVisibleColumnsChange={setVisibleColumnKeys}
               />
               <AppPagination
                 page={page}
@@ -993,6 +1107,19 @@ export function DebtManagement({
           )}
         </div>
       </div>
+      {detailExportOpen && (
+        <DataExportFieldModal
+          title="Tùy chọn cột xuất công nợ"
+          groups={debtExportGroups}
+          defaultSelectedKeys={debtExportGroups.flatMap((group) =>
+            group.fields.map((field) => field.key),
+          )}
+          busy={exportBusy}
+          error={exportError}
+          onCancel={() => setDetailExportOpen(false)}
+          onExport={(selectedKeys) => exportDebts(selectedKeys, false)}
+        />
+      )}
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => {
