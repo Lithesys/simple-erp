@@ -1666,6 +1666,16 @@ select:not(:disabled),
   padding: 14px 16px 17px;
   background: var(--surface-subtle);
 }
+.product-history-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.product-history-toolbar .date-range-field {
+  width: min(360px, 100%);
+}
 .product-row {
   cursor: pointer;
 }

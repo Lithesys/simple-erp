@@ -13,6 +13,7 @@ import {
   Plus,
   X,
   Boxes,
+  Download,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
@@ -25,7 +26,7 @@ import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
 import { FaTable } from "react-icons/fa6";
-import { formatDateTime } from "@/lib/date";
+import { formatDateTime, formatDateTimeLocal } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { useDebounce } from "@/lib/debounce";
@@ -166,6 +167,10 @@ export function ProductManagement({
     count: 0,
     quantityChange: 0,
   });
+  const [movementDateRange, setMovementDateRange] = useState({
+    from: "",
+    to: "",
+  });
   const [historyBusy, setHistoryBusy] = useState(false);
   const [statsBusy, setStatsBusy] = useState(false);
   const [salesStats, setSalesStats] = useState<{
@@ -209,6 +214,24 @@ export function ProductManagement({
   const priceWriteQueues = useRef(new Map<string, Promise<unknown>>());
   const enterBlurGuards = useRef(new Set<string>());
   const [savingCells, setSavingCells] = useState<string[]>([]);
+  const filteredMovements = movements.filter((movement) => {
+    const movementDate = formatDateTimeLocal(movement.created_at).slice(0, 10);
+    return (
+      (!movementDateRange.from || movementDate >= movementDateRange.from) &&
+      (!movementDateRange.to || movementDate <= movementDateRange.to)
+    );
+  });
+  const displayedMovementSummary =
+    movementDateRange.from || movementDateRange.to
+      ? {
+          count: filteredMovements.length,
+          quantityChange: filteredMovements.reduce(
+            (totalChange, movement) =>
+              totalChange + Number(movement.quantity_change || 0),
+            0,
+          ),
+        }
+      : movementSummary;
   const invalidateProductCaches = async () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["products"] }),
@@ -907,6 +930,52 @@ export function ProductManagement({
         ),
       );
     }
+  }
+
+  function exportInventoryHistory(product: Product) {
+    if (!filteredMovements.length) {
+      toast.info("Không có giao dịch tồn kho trong khoảng ngày đã chọn.");
+      return;
+    }
+    const columns = [
+      {
+        key: "created_at",
+        label: "Thời gian",
+        read: (movement: Movement) => formatDateTime(movement.created_at),
+      },
+      {
+        key: "counterparty",
+        label: "Khách / đơn nhập",
+        read: (movement: Movement) => movement.counterparty,
+      },
+      {
+        key: "quantity_change",
+        label: "Thay đổi",
+        read: (movement: Movement) =>
+          `${formatQuantity(Number(movement.quantity_change))} · ${movement.reason}`,
+      },
+      {
+        key: "stock_after",
+        label: "Tồn sau giao dịch",
+        read: (movement: Movement) =>
+          movement.stock_after == null
+            ? "—"
+            : formatQuantity(Number(movement.stock_after)),
+      },
+      {
+        key: "actor_name",
+        label: "Người thực hiện",
+        read: (movement: Movement) => movement.actor_name,
+      },
+    ];
+    const productCode = product.sku.replace(/[^a-zA-Z0-9_-]/g, "-");
+    const from = movementDateRange.from || "tat-ca";
+    const to = movementDateRange.to || "tat-ca";
+    downloadCsvFile(
+      `nhat-ky-ton-kho-${productCode}-${from}-${to}.csv`,
+      createCsv(columns, filteredMovements),
+    );
+    toast.success(`Đã xuất ${filteredMovements.length} giao dịch tồn kho.`);
   }
 
   async function loadSalesStats(productId: string, from: string, to: string) {
@@ -1641,114 +1710,143 @@ export function ProductManagement({
                                 </AppButton>
                               </div>
                               {activeTab === "history" ? (
-                                <div className="table-wrap">
-                                  <AppTable style={{ minWidth: 600 }}>
-                                    <thead>
-                                      <tr>
-                                        <th>Thời gian</th>
-                                        <th>Khách / đơn nhập</th>
-                                        <th>Thay đổi</th>
-                                        <th>Tồn sau giao dịch</th>
-                                        <th>Người thực hiện</th>
-                                      </tr>
-                                      <tr className="table-summary-row">
-                                        <th>
-                                          Tổng ({movementSummary.count} giao
-                                          dịch)
-                                        </th>
-                                        <th></th>
-                                        <th>
-                                          {formatQuantity(
-                                            movementSummary.quantityChange,
-                                          )}
-                                        </th>
-                                        <th></th>
-                                        <th></th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {movements.map((movement) => {
-                                        const hasSource = Boolean(
-                                          movement.order_id ||
-                                          movement.purchase_order_id,
-                                        );
-                                        return (
-                                          <tr
-                                            key={movement.id}
-                                            aria-label={
-                                              hasSource
-                                                ? "Mở chứng từ liên quan"
-                                                : undefined
-                                            }
-                                            tabIndex={hasSource ? 0 : undefined}
-                                            title={
-                                              hasSource
-                                                ? "Mở chứng từ liên quan"
-                                                : undefined
-                                            }
-                                            style={
-                                              hasSource
-                                                ? { cursor: "pointer" }
-                                                : undefined
-                                            }
-                                            onClick={() => {
-                                              if (hasSource)
-                                                openMovementSource(movement);
-                                            }}
-                                            onKeyDown={(event) => {
-                                              if (
-                                                !hasSource ||
-                                                (event.key !== "Enter" &&
-                                                  event.key !== " ")
-                                              )
-                                                return;
-                                              event.preventDefault();
-                                              openMovementSource(movement);
-                                            }}
-                                          >
-                                            <td>
-                                              {formatDateTime(
-                                                movement.created_at,
-                                              )}
-                                            </td>
-                                            <td>{movement.counterparty}</td>
-                                            <td>
-                                              {formatQuantity(
-                                                Number(
-                                                  movement.quantity_change,
-                                                ),
-                                              )}{" "}
-                                              · {movement.reason}
-                                            </td>
-                                            <td>
-                                              {movement.stock_after == null
-                                                ? "—"
-                                                : formatQuantity(
-                                                    Number(
-                                                      movement.stock_after,
-                                                    ),
-                                                  )}
-                                            </td>
-                                            <td>{movement.actor_name}</td>
-                                          </tr>
-                                        );
-                                      })}
-                                      {!movements.length && (
+                                <>
+                                  <div className="product-history-toolbar">
+                                    <DateRangeInput
+                                      start={movementDateRange.from}
+                                      end={movementDateRange.to}
+                                      ariaLabel={`Lọc nhật ký tồn kho của ${product.name}`}
+                                      onChange={(from, to) =>
+                                        setMovementDateRange({ from, to })
+                                      }
+                                    />
+                                    <AppButton
+                                      variant="default"
+                                      type="button"
+                                      disabled={historyBusy}
+                                      aria-label={`Xuất nhật ký tồn kho ${product.name}`}
+                                      onClick={() =>
+                                        exportInventoryHistory(product)
+                                      }
+                                    >
+                                      <Download size={15} /> Xuất
+                                    </AppButton>
+                                  </div>
+                                  <div className="table-wrap">
+                                    <AppTable style={{ minWidth: 600 }}>
+                                      <thead>
                                         <tr>
-                                          <td
-                                            colSpan={5}
-                                            className="muted"
-                                            style={{ textAlign: "center" }}
-                                          >
-                                            {historyBusy
-                                              ? "Đang tải nhật ký…"
-                                              : "Chưa có giao dịch tồn kho."}
-                                          </td>
+                                          <th>Thời gian</th>
+                                          <th>Khách / đơn nhập</th>
+                                          <th>Thay đổi</th>
+                                          <th>Tồn sau giao dịch</th>
+                                          <th>Người thực hiện</th>
                                         </tr>
-                                      )}
-                                    </tbody>
-                                  </AppTable>
-                                </div>
+                                        <tr className="table-summary-row">
+                                          <th>
+                                            Tổng (
+                                            {displayedMovementSummary.count}{" "}
+                                            giao dịch)
+                                          </th>
+                                          <th></th>
+                                          <th>
+                                            {formatQuantity(
+                                              displayedMovementSummary.quantityChange,
+                                            )}
+                                          </th>
+                                          <th></th>
+                                          <th></th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {filteredMovements.map((movement) => {
+                                          const hasSource = Boolean(
+                                            movement.order_id ||
+                                            movement.purchase_order_id,
+                                          );
+                                          return (
+                                            <tr
+                                              key={movement.id}
+                                              aria-label={
+                                                hasSource
+                                                  ? "Mở chứng từ liên quan"
+                                                  : undefined
+                                              }
+                                              tabIndex={
+                                                hasSource ? 0 : undefined
+                                              }
+                                              title={
+                                                hasSource
+                                                  ? "Mở chứng từ liên quan"
+                                                  : undefined
+                                              }
+                                              style={
+                                                hasSource
+                                                  ? { cursor: "pointer" }
+                                                  : undefined
+                                              }
+                                              onClick={() => {
+                                                if (hasSource)
+                                                  openMovementSource(movement);
+                                              }}
+                                              onKeyDown={(event) => {
+                                                if (
+                                                  !hasSource ||
+                                                  (event.key !== "Enter" &&
+                                                    event.key !== " ")
+                                                )
+                                                  return;
+                                                event.preventDefault();
+                                                openMovementSource(movement);
+                                              }}
+                                            >
+                                              <td>
+                                                {formatDateTime(
+                                                  movement.created_at,
+                                                )}
+                                              </td>
+                                              <td>{movement.counterparty}</td>
+                                              <td>
+                                                {formatQuantity(
+                                                  Number(
+                                                    movement.quantity_change,
+                                                  ),
+                                                )}{" "}
+                                                · {movement.reason}
+                                              </td>
+                                              <td>
+                                                {movement.stock_after == null
+                                                  ? "—"
+                                                  : formatQuantity(
+                                                      Number(
+                                                        movement.stock_after,
+                                                      ),
+                                                    )}
+                                              </td>
+                                              <td>{movement.actor_name}</td>
+                                            </tr>
+                                          );
+                                        })}
+                                        {!filteredMovements.length && (
+                                          <tr>
+                                            <td
+                                              colSpan={5}
+                                              className="muted"
+                                              style={{ textAlign: "center" }}
+                                            >
+                                              {historyBusy
+                                                ? "Đang tải nhật ký…"
+                                                : movementDateRange.from ||
+                                                    movementDateRange.to
+                                                  ? "Không có giao dịch trong khoảng ngày đã chọn."
+                                                  : "Chưa có giao dịch tồn kho."}
+                                            </td>
+                                          </tr>
+                                        )}
+                                      </tbody>
+                                    </AppTable>
+                                  </div>
+                                </>
                               ) : (
                                 <div style={{ display: "grid", gap: 12 }}>
                                   <DateRangeInput
