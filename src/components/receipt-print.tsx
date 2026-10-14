@@ -14,6 +14,7 @@ export type ReceiptPrintData = {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
+  note: string;
   price_list_name: string;
   subtotal: number;
   discount: number;
@@ -69,6 +70,11 @@ export function ReceiptPrint({
         Địa chỉ: {receipt.customer_address || "—"}
       </div>
       <div>Bảng giá: {receipt.price_list_name}</div>
+      {receipt.note && (
+        <div style={{ overflowWrap: "anywhere" }}>
+          Ghi chú: {receipt.note}
+        </div>
+      )}
       <AppTable
         className="receipt-items-table"
         style={{

@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { ReceiptPrint } from "@/components/receipt-print";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
@@ -38,6 +39,7 @@ type Receipt = {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
+  note: string;
   price_list_name: string;
   subtotal: number;
   discount: number;
@@ -50,11 +52,14 @@ type SaleFormValues = {
   customer: string;
   customerPhone: string;
   customerAddress: string;
+  note: string;
   discount: number;
   cart: CartLine[];
 };
 
 export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
+  const pathname = usePathname();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const {
     activeOrder,
     activeOrderId,
@@ -75,6 +80,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       customer: activeOrder.customer,
       customerPhone: activeOrder.customerPhone,
       customerAddress: activeOrder.customerAddress,
+      note: activeOrder.note,
       discount: activeOrder.discount,
       cart: activeOrder.cart,
     },
@@ -91,6 +97,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   const customer = saleForm.watch("customer");
   const customerPhone = saleForm.watch("customerPhone");
   const customerAddress = saleForm.watch("customerAddress");
+  const note = saleForm.watch("note");
   const discount = saleForm.watch("discount");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -104,6 +111,11 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   const lastFormOrderIdRef = useRef<string | null>(null);
   const lastAnimatedOrderIdRef = useRef<string | null>(null);
   const posScreenRef = useRef<HTMLDivElement>(null);
+  const panelTouchStartRef = useRef<{ y: number; onHeader: boolean } | null>(
+    null,
+  );
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const activeOrderRef = useRef(activeOrder);
   const lastPosSyncRef = useRef(0);
   const posSyncInFlightRef = useRef(false);
@@ -111,6 +123,14 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   useEffect(() => {
     activeOrderRef.current = activeOrder;
   }, [activeOrder]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 720px)");
+    const syncViewport = () => setIsMobileViewport(mediaQuery.matches);
+    syncViewport();
+    mediaQuery.addEventListener("change", syncViewport);
+    return () => mediaQuery.removeEventListener("change", syncViewport);
+  }, []);
 
   useEffect(() => {
     if (!orderTabsReady || !activeOrderId) return;
@@ -122,6 +142,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         customer: order.customer,
         customerPhone: order.customerPhone,
         customerAddress: order.customerAddress,
+        note: order.note,
         discount: order.discount,
         cart: order.cart,
       });
@@ -137,6 +158,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       customer,
       customerPhone,
       customerAddress,
+      note,
       discount: Number(discount) || 0,
       cart,
     });
@@ -147,6 +169,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     customer,
     customerPhone,
     customerAddress,
+    note,
     discount,
     cart,
     resetSaleForm,
@@ -476,6 +499,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     customer_name: customer.trim() || "Khách lẻ",
     customer_phone: customerPhone.trim(),
     customer_address: customerAddress.trim(),
+    note: note.trim(),
     price_list_name: priceLists.find((item) => item.id === listId)?.name || "",
     subtotal,
     discount: validDiscount,
@@ -530,6 +554,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       customer_name: values.customer.trim() || "Khách lẻ",
       customer_phone: values.customerPhone.trim(),
       customer_address: values.customerAddress.trim(),
+      note: values.note.trim(),
       price_list_name:
         priceLists.find((item) => item.id === values.listId)?.name || "",
       subtotal: valuesTotals.subtotal,
@@ -549,6 +574,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         p_discount: valuesDiscount,
         p_customer_phone: values.customerPhone,
         p_customer_address: values.customerAddress,
+        p_note: values.note.trim(),
         p_lines: checkoutCart.map((line) => ({
           product_id: line.product.id,
           quantity: line.quantity,
@@ -614,6 +640,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       customer: "",
       customerPhone: "",
       customerAddress: "",
+      note: "",
       discount: 0,
       cart: [],
     };
@@ -660,6 +687,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       customer_name: values.customer.trim() || "Khách lẻ",
       customer_phone: values.customerPhone.trim(),
       customer_address: values.customerAddress.trim(),
+      note: values.note.trim(),
       price_list_name:
         priceLists.find((item) => item.id === values.listId)?.name || "",
       subtotal,
@@ -688,9 +716,11 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       } else if (event.key === "F3") {
         event.preventDefault();
         productSearchRef.current?.focus();
+        productSearchRef.current?.select();
       } else if (event.key === "F4") {
         event.preventDefault();
         customerInputRef.current?.focus();
+        customerInputRef.current?.select();
       } else if (event.key === "F9") {
         event.preventDefault();
         void payRef.current();
@@ -834,23 +864,66 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             )}
           </div>
           <div className="card pos-bottom">
-            <span>Đơn hàng bán lẻ</span>
+            <textarea
+              className="field pos-order-note"
+              aria-label="Ghi chú đơn hàng"
+              placeholder="Ghi chú đơn hàng"
+              rows={2}
+              maxLength={2000}
+              disabled={busy}
+              value={note}
+              onChange={(event) => {
+                setSaleValue("note", event.target.value);
+                setRetryKey(null);
+              }}
+            />
             <span style={{ marginLeft: "auto" }}>
               {cart.length} dòng · {formatQuantity(totalQuantity)} sản phẩm
             </span>
           </div>
         </section>
         <form
-          className="pos-panel"
+          className={`pos-panel${mobilePanelOpen ? " mobile-pos-panel-open" : ""}`}
           aria-label={activeOrder.name}
           onSubmit={submitPayment}
+          onTouchStart={(event) => {
+            const target = event.target as HTMLElement;
+            panelTouchStartRef.current = {
+              y: event.touches[0]?.clientY ?? 0,
+              onHeader: Boolean(target.closest(".pos-panel-top")),
+            };
+          }}
+          onTouchEnd={(event) => {
+            const start = panelTouchStartRef.current;
+            panelTouchStartRef.current = null;
+            if (!start) return;
+            const deltaY =
+              (event.changedTouches[0]?.clientY ?? start.y) - start.y;
+            if (
+              deltaY > 70 &&
+              isMobileRoute &&
+              isMobileViewport &&
+              mobilePanelOpen &&
+              (start.onHeader || event.currentTarget.scrollTop === 0)
+            ) {
+              event.preventDefault();
+              setMobilePanelOpen(false);
+            }
+          }}
         >
-          <div className="pos-panel-top">
+          <button
+            className="pos-panel-top"
+            type="button"
+            disabled={!isMobileRoute || !isMobileViewport}
+            aria-expanded={isMobileRoute && isMobileViewport ? mobilePanelOpen : undefined}
+            aria-label={mobilePanelOpen ? "Thu gọn đơn hàng" : "Mở đơn hàng"}
+            onClick={() => setMobilePanelOpen((current) => !current)}
+          >
             <span className="muted" style={{ fontSize: 12 }}>
               {activeOrder.name.toLocaleUpperCase("vi-VN")}
             </span>
             <span className="badge">{cart.length} dòng</span>
-          </div>
+          </button>
           <Controller
             control={saleFormControl}
             name="customer"
@@ -858,6 +931,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
               <CustomerPicker
                 compact
                 inputRef={customerInputRef}
+                placeholder="Tìm theo tên, sđt, địa chỉ"
                 value={{
                   name: field.value,
                   phone: customerPhone,
@@ -950,7 +1024,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
               onClick={printDraft}
               disabled={!cart.length || busy || !listId}
             >
-              IN NHÁP
+              IN
             </AppButton>
             <AppButton
               variant="primary"

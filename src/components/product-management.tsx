@@ -1818,6 +1818,9 @@ export function ProductManagement({
                                 }}
                               >
                                 <Pencil size={15} />
+                                <span className="product-mobile-action-label">
+                                  Chỉnh sửa
+                                </span>
                               </AppButton>
                             )}
                             {canArchive && (
@@ -1832,6 +1835,9 @@ export function ProductManagement({
                                 }}
                               >
                                 <X size={16} />
+                                <span className="product-mobile-action-label">
+                                  Ngừng kinh doanh
+                                </span>
                               </AppButton>
                             )}
                           </div>
@@ -1967,17 +1973,12 @@ export function ProductManagement({
                                                     movement.created_at,
                                                   )}
                                                 </time>
-                                                {hasSource && (
-                                                  <span className="inventory-history-source-hint">
-                                                    Mở chứng từ
-                                                  </span>
-                                                )}
+                                                <strong className="inventory-history-counterparty">
+                                                  {movement.counterparty}
+                                                </strong>
                                               </div>
-                                              <strong className="inventory-history-counterparty">
-                                                {movement.counterparty}
-                                              </strong>
                                               <div className="inventory-history-metrics">
-                                                <div>
+                                                <div className="inventory-history-change">
                                                   <span>Thay đổi</span>
                                                   <strong>
                                                     {formatQuantity(

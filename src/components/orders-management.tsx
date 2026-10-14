@@ -73,6 +73,7 @@ type Order = {
   customer_name: string;
   customer_phone: string;
   customer_address: string;
+  note?: string;
   price_list_name: string;
   subtotal: number;
   discount: number;
@@ -280,7 +281,7 @@ export function OrdersManagement({
       const invoice = safeFilterText(urlFilters.invoice);
       const customer = safeFilterText(urlFilters.customer);
       const selectedColumns =
-        "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+        "id,order_no,customer_name,customer_phone,customer_address,note,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
         profitJoin;
       const key = [
         "orders",
@@ -676,7 +677,7 @@ export function OrdersManagement({
             const result = await supabase
               .from("orders")
               .select(
-                "id,order_no,customer_name,customer_phone,customer_address,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+                "id,order_no,customer_name,customer_phone,customer_address,note,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
                   profitJoin,
               )
               .eq("id", detailOrderId)
@@ -1594,6 +1595,11 @@ export function OrdersManagement({
                         <strong className="order-mobile-customer">
                           {order.customer_name || "Khách lẻ"}
                         </strong>
+                        {order.note?.trim() && (
+                          <span className="order-mobile-note">
+                            Ghi chú: {order.note}
+                          </span>
+                        )}
                         <span className="order-mobile-total">
                           <strong>{formatVnd(order.total)}</strong>
                           <small>Giảm {formatVnd(order.discount)}</small>
@@ -1801,6 +1807,9 @@ export function OrdersManagement({
                 <br />
                 Địa chỉ: {selected.customer_address || "—"}
               </p>
+            )}
+            {!editing && selected.note?.trim() && (
+              <p className="order-detail-note">Ghi chú: {selected.note}</p>
             )}
             {detailOrderId ? (
               <section
@@ -2198,6 +2207,7 @@ export function OrdersManagement({
             customer_name: selected.customer_name,
             customer_phone: selected.customer_phone,
             customer_address: selected.customer_address,
+            note: selected.note || "",
             price_list_name: selected.price_list_name,
             subtotal: selected.subtotal,
             discount: selected.discount,

@@ -19,6 +19,7 @@ export type PosOrderValues = {
   customer: string;
   customerPhone: string;
   customerAddress: string;
+  note: string;
   discount: number;
   cart: CartLine[];
 };
@@ -64,6 +65,7 @@ function createInitialOrderState(): OrderState {
     customer: "",
     customerPhone: "",
     customerAddress: "",
+    note: "",
     discount: 0,
     cart: [],
   };
@@ -117,6 +119,7 @@ function parseOrder(value: unknown): PosOrderDraft | null {
       typeof value.customerPhone === "string" ? value.customerPhone : "",
     customerAddress:
       typeof value.customerAddress === "string" ? value.customerAddress : "",
+    note: typeof value.note === "string" ? value.note : "",
     discount:
       typeof value.discount === "number" && Number.isFinite(value.discount)
         ? Math.max(0, value.discount)

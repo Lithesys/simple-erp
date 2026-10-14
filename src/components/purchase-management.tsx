@@ -5,6 +5,7 @@ import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   Check,
   Eye,
@@ -110,6 +111,8 @@ export function PurchaseManagement({
 }: {
   permissions: PurchaseAccess;
 }) {
+  const pathname = usePathname();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const {
     canRead,
     canList: canListOrders,
@@ -1074,6 +1077,114 @@ export function PurchaseManagement({
             <LoadingSkeleton rows={6} />
           ) : (
             <section className="card table-wrap">
+              {isMobileRoute && (
+                <div className="mobile-record-list purchase-mobile-list">
+                  {visibleOrders.length ? (
+                    visibleOrders.map((order) => (
+                      <article
+                        className="mobile-record-card-shell purchase-mobile-card-shell"
+                        key={order.id}
+                      >
+                        <button
+                          className="mobile-record-card purchase-mobile-card"
+                          type="button"
+                          onClick={() => void openOrder(order)}
+                          aria-label={`Xem phiếu nhập ${order.purchase_no}`}
+                        >
+                          <span className="purchase-mobile-card-meta">
+                            <strong>{order.purchase_no}</strong>
+                            <time dateTime={order.purchased_at}>
+                              {formatDateTime(order.purchased_at)}
+                            </time>
+                          </span>
+                          <span className="purchase-mobile-card-status">
+                            <span
+                              className={
+                                "badge " +
+                                (order.status === "received"
+                                  ? "badge-green"
+                                  : order.status === "pending"
+                                    ? "badge-amber"
+                                    : "")
+                              }
+                            >
+                              {order.status === "received"
+                                ? "Đã nhập hàng"
+                                : order.status === "cancelled"
+                                  ? "Đã hủy"
+                                  : "Đợi duyệt"}
+                            </span>
+                          </span>
+                          {canViewCost && (
+                            <span className="purchase-mobile-card-total">
+                              <span>Số tiền phải trả</span>
+                              <strong>{formatVnd(Number(order.total || 0))}</strong>
+                            </span>
+                          )}
+                        </button>
+                        <div className="mobile-record-card-actions">
+                          {canRead && (
+                            <AppButton
+                              variant="ghost"
+                              type="button"
+                              aria-label={`Xem chi tiết ${order.purchase_no}`}
+                              title="Xem chi tiết"
+                              onClick={() => void openOrder(order)}
+                            >
+                              <Eye size={16} />
+                            </AppButton>
+                          )}
+                          {order.status !== "cancelled" && (
+                            <>
+                              {canEditOrder && (
+                                <AppButton
+                                  variant="ghost"
+                                  type="button"
+                                  aria-label={`Chỉnh sửa ${order.purchase_no}`}
+                                  title="Chỉnh sửa đơn nhập"
+                                  disabled={busy}
+                                  onClick={() => void editOrder(order)}
+                                >
+                                  <Pencil size={16} />
+                                </AppButton>
+                              )}
+                              {canApprove && order.status === "pending" && (
+                                <AppButton
+                                  variant="ghost"
+                                  type="button"
+                                  aria-label={`Duyệt ${order.purchase_no}`}
+                                  title="Duyệt và nhập kho"
+                                  disabled={busy}
+                                  onClick={() => void receive(order)}
+                                >
+                                  <Check size={16} />
+                                </AppButton>
+                              )}
+                              {canDelete && (
+                                <AppButton
+                                  variant="danger"
+                                  type="button"
+                                  aria-label={`Xóa ${order.purchase_no}`}
+                                  title="Xóa đơn nhập"
+                                  disabled={busy}
+                                  onClick={() => void removeOrder(order)}
+                                >
+                                  <Trash2 size={16} />
+                                </AppButton>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <p className="muted mobile-record-empty">
+                      Chưa có đơn nhập hàng phù hợp.
+                    </p>
+                  )}
+                </div>
+              )}
+              <div className="desktop-record-table">
               <DataTable
                 storageKey="purchases"
                 onVisibleColumnsChange={setVisibleColumnKeys}
@@ -1216,6 +1327,7 @@ export function PurchaseManagement({
                   },
                 ]}
               />
+              </div>
             </section>
           ))}
         {!canListOrders && (

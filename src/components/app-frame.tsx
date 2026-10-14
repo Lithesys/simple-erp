@@ -378,7 +378,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   ? "/pos"
                   : managementHref
             }
-            className="brand"
+            className="brand brand-home"
             aria-label="Lan Duy Linh"
           >
             <span className="brand-mark">
@@ -386,6 +386,24 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             </span>
             <span>LAN DUY LINH</span>
           </Link>
+          <AppButton
+            variant="ghost"
+            type="button"
+            className="mobile-menu-trigger brand-mobile-menu-trigger"
+            ref={mobileMenuTriggerRef}
+            aria-label={
+              mobileMenuOpen ? "Đóng điều hướng chính" : "Mở điều hướng chính"
+            }
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-more-menu"
+            onClick={() => {
+              mobileMenuRestoreRef.current = mobileMenuTriggerRef.current;
+              setOpenMenu(null);
+              setMobileMenuOpen((current) => !current);
+            }}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </AppButton>
           <span className="mobile-route-title" aria-hidden="true">
             {currentPageLabel}
           </span>
@@ -410,24 +428,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
         <div className="topbar-right">
-          <AppButton
-            variant="ghost"
-            type="button"
-            className="mobile-menu-trigger"
-            ref={mobileMenuTriggerRef}
-            aria-label={
-              mobileMenuOpen ? "Đóng điều hướng chính" : "Mở điều hướng chính"
-            }
-            aria-expanded={mobileMenuOpen}
-            aria-controls="mobile-more-menu"
-            onClick={() => {
-              mobileMenuRestoreRef.current = mobileMenuTriggerRef.current;
-              setOpenMenu(null);
-              setMobileMenuOpen((current) => !current);
-            }}
-          >
-            <Menu size={20} aria-hidden="true" />
-          </AppButton>
           <Link
             href={isMobileRoute ? toMobileRoute("/account")! : "/account"}
             className="header-account"
