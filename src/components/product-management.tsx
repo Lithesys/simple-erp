@@ -56,6 +56,7 @@ import {
   mobileProductDetailsHref,
   purchaseOrderDetailsHref,
 } from "@/lib/management-navigation";
+import { announceAppNavigationStart } from "@/lib/navigation-progress";
 
 type Draft = {
   id?: string;
@@ -954,6 +955,7 @@ export function ProductManagement({
   function openProduct(product: Product) {
     if (detailProductId) return;
     if (isMobileRoute) {
+      announceAppNavigationStart();
       router.push(
         mobileProductDetailsHref(
           product.id,
@@ -969,6 +971,7 @@ export function ProductManagement({
 
   function openMovementSource(movement: Movement) {
     if (movement.order_id) {
+      announceAppNavigationStart();
       router.push(
         isMobileRoute
           ? mobileOrderDetailsHref(
@@ -987,6 +990,7 @@ export function ProductManagement({
     }
 
     if (movement.purchase_order_id) {
+      announceAppNavigationStart();
       router.push(
         purchaseOrderDetailsHref(
           movement.purchase_order_id,
@@ -1460,14 +1464,15 @@ export function ProductManagement({
               variant="ghost"
               type="button"
               aria-label="Quay lại danh sách hàng hóa"
-              onClick={() =>
+              onClick={() => {
+                announceAppNavigationStart();
                 router.push(
                   mobileDetailReturnHref(
                     window.location.search,
                     "/mobile/management/products",
                   ),
                 )
-              }
+              }}
             >
               <ArrowLeft size={18} />
             </AppButton>

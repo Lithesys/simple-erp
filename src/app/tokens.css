@@ -73,11 +73,13 @@
   --control-height-touch: 44px;
   --mobile-nav-height: 68px;
 
-  /* Layer order: mobile nav, its sheet, modals, then desktop dropdowns. */
+  /* Layer order: navigation chrome, modals, desktop dropdowns, route feedback. */
   --z-mobile-nav: 30;
   --z-mobile-menu-backdrop: 39;
   --z-mobile-menu: 40;
   --z-modal: 80;
+  --z-route-transition: 110;
+  --z-route-progress: 111;
 }
 
 /* Tailwind utilities share the same semantic palette as plain CSS. */

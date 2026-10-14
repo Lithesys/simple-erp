@@ -38,6 +38,7 @@ import {
   mobileProductDetailsHref,
   productDetailsHref,
 } from "@/lib/management-navigation";
+import { announceAppNavigationStart } from "@/lib/navigation-progress";
 import {
   ConfirmDialog,
   type ConfirmRequest,
@@ -708,6 +709,7 @@ export function OrdersManagement({
 
   function openOrderProduct(item: Line) {
     if (!item.product_id) return;
+    announceAppNavigationStart();
     router.push(
       isMobileRoute
         ? mobileProductDetailsHref(
@@ -723,13 +725,15 @@ export function OrdersManagement({
   function closeOrderDetail() {
     setSelected(null);
     setEditing(false);
-    if (detailOrderId)
+    if (detailOrderId) {
+      announceAppNavigationStart();
       router.push(
         mobileDetailReturnHref(
           window.location.search,
           "/mobile/management/orders",
         ),
       );
+    }
   }
 
   async function saveOrderEdit(values: OrderEditValues) {
@@ -824,13 +828,15 @@ export function OrdersManagement({
       toast.success(
         "Đã xóa " + removedOrder.order_no + " và hoàn số lượng về kho.",
       );
-      if (detailOrderId)
+      if (detailOrderId) {
+        announceAppNavigationStart();
         router.push(
           mobileDetailReturnHref(
             window.location.search,
             "/mobile/management/orders",
           ),
         );
+      }
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
         queryKey: ["orders-summary-filtered"],
@@ -1566,7 +1572,8 @@ export function OrdersManagement({
                         className="mobile-record-card order-mobile-card"
                         type="button"
                         key={order.id}
-                        onClick={() =>
+                        onClick={() => {
+                          announceAppNavigationStart();
                           router.push(
                             mobileOrderDetailsHref(
                               order.id,
@@ -1575,7 +1582,7 @@ export function OrdersManagement({
                                 window.location.hash,
                             ),
                           )
-                        }
+                        }}
                         aria-label={`Xem đơn ${order.order_no}, ${order.customer_name}, ${formatVnd(order.total)}`}
                       >
                         <span className="order-mobile-card-meta">

@@ -4,7 +4,7 @@ import { AppButton } from "@/components/app-button";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Boxes,
   LayoutDashboard,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/access-control";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { PosOrderTabs } from "@/components/pos-order-tabs";
+import { APP_NAVIGATION_START_EVENT } from "@/lib/navigation-progress";
 import {
   getResponsiveRoute,
   toDesktopRoute,
@@ -110,6 +111,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [access, setAccess] = useState<
     Awaited<ReturnType<typeof getUserPermissions>> | undefined
   >();
+  const [navigationPending, setNavigationPending] = useState(false);
+  const navigationPendingRef = useRef(false);
+  const navigationStartPathRef = useRef(pathname);
+  const navigationStartedAtRef = useRef(0);
+  const navigationFallbackTimerRef = useRef<number | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -120,6 +126,62 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const supabase = createClient();
   const isMobileRoute = pathname.startsWith("/mobile/");
   const desktopPathname = toDesktopRoute(pathname);
+
+  const finishNavigationFeedback = useCallback(() => {
+    navigationPendingRef.current = false;
+    if (navigationFallbackTimerRef.current !== null) {
+      window.clearTimeout(navigationFallbackTimerRef.current);
+      navigationFallbackTimerRef.current = null;
+    }
+    setNavigationPending(false);
+  }, []);
+
+  const beginNavigationFeedback = useCallback(() => {
+    if (!isMobileRoute || navigationPendingRef.current) return;
+
+    navigationPendingRef.current = true;
+    navigationStartPathRef.current = pathname;
+    navigationStartedAtRef.current = Date.now();
+    setNavigationPending(true);
+
+    navigationFallbackTimerRef.current = window.setTimeout(
+      finishNavigationFeedback,
+      10_000,
+    );
+  }, [finishNavigationFeedback, isMobileRoute, pathname]);
+
+  useEffect(() => {
+    window.addEventListener(
+      APP_NAVIGATION_START_EVENT,
+      beginNavigationFeedback,
+    );
+    window.addEventListener("popstate", beginNavigationFeedback);
+    return () => {
+      window.removeEventListener(
+        APP_NAVIGATION_START_EVENT,
+        beginNavigationFeedback,
+      );
+      window.removeEventListener("popstate", beginNavigationFeedback);
+    };
+  }, [beginNavigationFeedback]);
+
+  useEffect(() => {
+    if (
+      !navigationPendingRef.current ||
+      pathname === navigationStartPathRef.current
+    ) {
+      return;
+    }
+
+    const minimumVisibleMs = 180;
+    const elapsedMs = Date.now() - navigationStartedAtRef.current;
+    const timeout = window.setTimeout(
+      finishNavigationFeedback,
+      Math.max(0, minimumVisibleMs - elapsedMs),
+    );
+
+    return () => window.clearTimeout(timeout);
+  }, [finishNavigationFeedback, pathname]);
 
   useEffect(() => {
     const pageTitle =
@@ -260,11 +322,53 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     ({ href }) =>
       desktopPathname === href || desktopPathname.startsWith(`${href}/`),
   );
+
+  function handleShellNavigationClick(
+    event: React.MouseEvent<HTMLDivElement>,
+  ) {
+    if (
+      !isMobileRoute ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+
+    const link = target.closest<HTMLAnchorElement>("a[href]");
+    if (
+      !link ||
+      link.hasAttribute("download") ||
+      (link.target && link.target !== "_self")
+    ) {
+      return;
+    }
+
+    const destination = new URL(link.href, window.location.href);
+    if (
+      destination.origin === window.location.origin &&
+      destination.pathname !== window.location.pathname
+    ) {
+      beginNavigationFeedback();
+    }
+  }
+
   return (
     <div
       className={`app-shell${isPos ? " pos-shell" : ""}${isMobileRoute ? " mobile-route" : ""}`}
+      aria-busy={navigationPending}
+      onClickCapture={handleShellNavigationClick}
     >
-      <header className="topbar no-print" inert={mobileMenuOpen}>
+      <header
+        className="topbar no-print"
+        inert={mobileMenuOpen || navigationPending}
+      >
         <div className="topbar-leading">
           <Link
             href={
@@ -351,7 +455,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <nav
           className="primary-nav no-print"
           aria-label="Điều hướng chính"
-          inert={mobileMenuOpen}
+          inert={mobileMenuOpen || navigationPending}
         >
           {accessibleNav.map(({ label, children }) => {
             const active = children.some(
@@ -419,15 +523,31 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </nav>
       )}
       {isPos ? (
-        <div className="pos-content" inert={mobileMenuOpen}>
+        <div className="pos-content" inert={mobileMenuOpen || navigationPending}>
           {children}
         </div>
       ) : (
-        <main className="main" inert={mobileMenuOpen}>
+        <main className="main" inert={mobileMenuOpen || navigationPending}>
           {children}
         </main>
       )}
-      <div className="mobile-navigation no-print">
+      {isMobileRoute && navigationPending && (
+        <>
+          <div
+            className="mobile-route-transition-backdrop"
+            aria-hidden="true"
+          />
+          <div
+            className="mobile-route-progress"
+            role="progressbar"
+            aria-label="Đang chuyển trang"
+          />
+        </>
+      )}
+      <div
+        className="mobile-navigation no-print"
+        inert={navigationPending}
+      >
         <button
           type="button"
           className="mobile-menu-backdrop"

@@ -28,6 +28,51 @@ button {
 .app-shell {
   min-height: 100vh;
 }
+.mobile-route-transition-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-route-transition);
+  background: var(--surface-overlay);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  cursor: progress;
+}
+.mobile-route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-route-progress);
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mobile-route-progress::after {
+  content: "";
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: var(--primary);
+  animation: mobile-route-progress-sweep 1.25s ease-in-out infinite;
+}
+@keyframes mobile-route-progress-sweep {
+  0% {
+    transform: translateX(-105%);
+    opacity: 0.35;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(285%);
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-route-progress::after {
+    width: 62%;
+    animation: none;
+  }
+}
 .topbar {
   height: 58px;
   background: var(--primary);
