@@ -22,6 +22,7 @@ import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { MobileSortControl } from "@/components/mobile-sort-control";
+import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
 import { AppSelect } from "@/components/app-select";
 import { NumberInputField } from "@/components/number-input-field";
@@ -1118,6 +1119,19 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list purchase-mobile-list">
+                  <MobileTableToolbarMetrics
+                    metrics={[
+                      { label: "Tổng phiếu", value: orderTotal },
+                      ...(canViewCost
+                        ? [
+                            {
+                              label: "Tổng số tiền phải trả cho NCC",
+                              value: formatVnd(payableTotal || 0),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
                   <MobileSortControl
                     columns={[
                       { key: "purchase_no", label: "Mã đơn nhập" },

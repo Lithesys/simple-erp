@@ -28,6 +28,7 @@ import {
   type DataTableSort,
 } from "@/components/data-table";
 import { MobileSortControl } from "@/components/mobile-sort-control";
+import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
@@ -1619,6 +1620,19 @@ export function OrdersManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list order-mobile-list">
+                  <MobileTableToolbarMetrics
+                    metrics={[
+                      { label: "Tổng số đơn", value: summary.count },
+                      {
+                        label: "Tổng tiền hàng",
+                        value: formatVnd(summary.subtotal),
+                      },
+                      {
+                        label: "Tổng tiền khách phải trả",
+                        value: formatVnd(summary.total),
+                      },
+                    ]}
+                  />
                   <MobileSortControl
                     columns={tableColumns.map(({ key, label, sortable }) => ({
                       key,

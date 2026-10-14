@@ -41,6 +41,7 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 import { MobileSortControl } from "@/components/mobile-sort-control";
+import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { attachProductBundleItems } from "@/lib/product-bundles";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
@@ -1629,6 +1630,25 @@ export function ProductManagement({
             <section
               className={`card table-wrap${detailProductId ? " product-detail-card" : ""}`}
             >
+              {!detailProductId && (
+                <MobileTableToolbarMetrics
+                  metrics={[
+                    { label: "Mặt hàng", value: total },
+                    {
+                      label: "Tổng tồn kho",
+                      value: formatQuantity(visibleStockTotal),
+                    },
+                    ...(canViewCost
+                      ? [
+                          {
+                            label: "Tổng vốn tồn kho",
+                            value: formatVnd(visibleInventoryCapital),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              )}
               <AppTable
                 className="product-list-mobile-table"
                 toolbarSummary={

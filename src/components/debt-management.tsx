@@ -26,6 +26,7 @@ import {
   type CustomerContact,
 } from "@/components/customer-picker";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { DateRangeInput } from "@/components/date-range-input";
 import { InlineEditField } from "@/components/inline-edit-field";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -1086,6 +1087,9 @@ export function DebtManagement({
             <LoadingSkeleton rows={6} />
           ) : (
             <section className="card table-wrap">
+              <MobileTableToolbarMetrics
+                metrics={[{ label: "Số khoản nợ", value: displayedTotal }]}
+              />
               <DataTable
                 storageKey="debts"
                 serverSort={{

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AppSelect } from "@/components/app-select";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
 import { formatDateTime } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
@@ -280,6 +281,12 @@ export function AccountManagement() {
             <LoadingSkeleton rows={7} />
           ) : (
             <section className="card table-wrap">
+              <MobileTableToolbarMetrics
+                metrics={[
+                  { label: "Tổng tài khoản", value: total },
+                  { label: "Đang hoạt động", value: activeTotal },
+                ]}
+              />
               <DataTable
                 storageKey="accounts"
                 serverSort={{

@@ -123,6 +123,9 @@
 .app-table-toolbar-tools {
   margin-left: auto;
 }
+.mobile-table-toolbar-metrics {
+  display: none;
+}
 .app-table-title {
   color: var(--text-primary);
   font-size: var(--font-size-md);
@@ -163,5 +166,47 @@
   .app-table-toolbar-tools {
     width: 100%;
     margin-left: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell.mobile-route .main .mobile-table-toolbar-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+
+  .app-shell.mobile-route .main .mobile-record-list .mobile-table-toolbar-metrics {
+    margin-bottom: 0;
+  }
+
+  .app-shell.mobile-route .main .mobile-table-toolbar-metrics .dashboard-metric {
+    min-width: 0;
+    gap: 5px;
+    padding: 12px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell.mobile-route .main .mobile-table-toolbar-metrics .dashboard-metric strong {
+    font-size: clamp(15px, 4.5vw, 19px);
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell.mobile-route .main .app-table-toolbar {
+    padding: 10px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-mobile-card);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .app-shell.mobile-route .main .app-table-toolbar .table-tools-summary {
+    display: none;
+  }
+
+  .app-shell.mobile-route .main .mobile-product-list .app-table-toolbar {
+    display: none;
   }
 }
