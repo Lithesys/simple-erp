@@ -19,6 +19,7 @@ import {
 import { createPortal } from "react-dom";
 import { FaTable } from "react-icons/fa6";
 import { MoreHorizontal } from "lucide-react";
+import { MobileSortControl } from "@/components/mobile-sort-control";
 
 export type DataColumn<T> = AppTableColumn<T> & {
   label: string;
@@ -273,6 +274,15 @@ export function DataTable<T>({
       tools={
         <div className="data-table-tools-actions">
           {tools}
+          <MobileSortControl
+            columns={displayColumns.map((column) => ({
+              key: column.key,
+              label: column.label,
+              sortable: column.sortable ?? Boolean(column.value),
+            }))}
+            sort={sort}
+            onChange={serverSort.onChange}
+          />
           <AppButton variant="default"
             type="button"
 

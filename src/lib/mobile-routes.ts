@@ -7,7 +7,7 @@ const routePairs = [
   ["/management/orders", "/mobile/management/orders"],
   ["/management/price-lists", "/mobile/management/price-lists"],
   ["/management/products", "/mobile/management/products"],
-  ["/management/purchase", "/mobile/management/purchase"],
+  ["/management/purchase", "/mobile/purchases"],
   ["/management/roles", "/mobile/management/roles"],
   ["/pos", "/mobile/pos"],
 ] as const;
@@ -15,6 +15,10 @@ const routePairs = [
 const desktopDetailFallbacks = [
   ["/mobile/product", "/management/products"],
   ["/mobile/order", "/management/orders"],
+] as const;
+
+const legacyMobileRoutes = [
+  ["/mobile/management/purchase", "/management/purchase", "/mobile/purchases"],
 ] as const;
 
 function mapRoute(pathname: string, from: string, to: string) {
@@ -25,6 +29,10 @@ function mapRoute(pathname: string, from: string, to: string) {
 }
 
 export function toMobileRoute(pathname: string) {
+  for (const [legacyRoute, , mobileRoute] of legacyMobileRoutes) {
+    const mapped = mapRoute(pathname, legacyRoute, mobileRoute);
+    if (mapped) return mapped;
+  }
   for (const [desktopRoute, mobileRoute] of routePairs) {
     const mapped = mapRoute(pathname, desktopRoute, mobileRoute);
     if (mapped) return mapped;
@@ -33,6 +41,10 @@ export function toMobileRoute(pathname: string) {
 }
 
 export function toDesktopRoute(pathname: string) {
+  for (const [legacyRoute, desktopRoute] of legacyMobileRoutes) {
+    const mapped = mapRoute(pathname, legacyRoute, desktopRoute);
+    if (mapped) return mapped;
+  }
   for (const [desktopRoute, mobileRoute] of routePairs) {
     const mapped = mapRoute(pathname, mobileRoute, desktopRoute);
     if (mapped) return mapped;

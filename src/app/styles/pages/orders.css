@@ -16,6 +16,22 @@
 .orders-workspace > div {
   min-width: 0;
 }
+@media (max-width: 720px) {
+  .app-shell.mobile-route .customer-table-workspace,
+  .app-shell.mobile-route .orders-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell.mobile-route .customer-table-workspace > *,
+  .app-shell.mobile-route .orders-workspace > * {
+    min-width: 0;
+  }
+
+  .app-shell.mobile-route .customer-table-workspace .table-wrap {
+    max-width: 100%;
+    overflow-x: auto !important;
+  }
+}
 .orders-workspace .product-filters {
   display: grid;
   gap: 12px;

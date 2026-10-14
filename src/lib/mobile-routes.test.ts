@@ -11,6 +11,14 @@ describe("responsive route mapping", () => {
     expect(toMobileRoute("/management/products")).toBe(
       "/mobile/management/products",
     );
+    expect(toMobileRoute("/management/purchase")).toBe("/mobile/purchases");
+    expect(toDesktopRoute("/mobile/purchases")).toBe("/management/purchase");
+    expect(toMobileRoute("/mobile/management/purchase")).toBe(
+      "/mobile/purchases",
+    );
+    expect(toDesktopRoute("/mobile/management/purchase")).toBe(
+      "/management/purchase",
+    );
   });
 
   it("preserves nested path segments in both directions", () => {

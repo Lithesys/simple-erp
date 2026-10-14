@@ -199,3 +199,114 @@
 .purchase-status-filter .app-select {
   margin-top: 0;
 }
+@media (max-width: 720px) {
+  .app-shell.mobile-route .purchase-lines {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .app-shell.mobile-route .purchase-line {
+    grid-template-columns: minmax(0, 1fr) 52px 66px 66px 44px;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px 6px;
+  }
+
+  .app-shell.mobile-route .purchase-line-header {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .app-shell.mobile-route .purchase-lines.quantity-only .purchase-line {
+    grid-template-columns: minmax(0, 1fr) 76px 28px;
+    min-width: 0;
+  }
+
+  .app-shell.mobile-route .purchase-product-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell.mobile-route .purchase-line .field {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table-wrap {
+    overflow-x: hidden !important;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table {
+    width: 100% !important;
+    max-width: 100%;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table th,
+  .app-shell.mobile-route .main .purchase-detail-table td {
+    min-width: 0;
+    padding: 7px 5px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:first-child,
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:first-child {
+    width: 31%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(2),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(2) {
+    width: 19%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(3),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(3) {
+    width: 24%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(4),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(4) {
+    width: 26%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:first-child,
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:first-child {
+    width: 62%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:nth-child(2),
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:nth-child(2) {
+    width: 38%;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-shell.mobile-route .main .purchase-detail-table th,
+  .app-shell.mobile-route .main .purchase-detail-table td {
+    padding-inline: 4px;
+    font-size: 10px;
+    white-space: normal !important;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:first-child,
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:first-child {
+    width: 28%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(2),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(2) {
+    width: 18%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(3),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(3) {
+    width: 22%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(4),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(4) {
+    width: 32%;
+  }
+}

@@ -20,6 +20,8 @@ import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { useDialogBehavior } from "@/lib/use-dialog-behavior";
+import { MobileSortControl } from "@/components/mobile-sort-control";
 import { SearchInputField } from "@/components/search-input-field";
 import { AppSelect } from "@/components/app-select";
 import { NumberInputField } from "@/components/number-input-field";
@@ -171,6 +173,7 @@ export function PurchaseManagement({
   }>("purchases.createdAtRange", { from: "", to: "" });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterRootRef = useRef<HTMLElement>(null);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
   const [urlFiltersReady, setUrlFiltersReady] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
@@ -368,6 +371,12 @@ export function PurchaseManagement({
     if (!filtersOpen) return;
     function closeFilter(event: PointerEvent) {
       if (filterRootRef.current?.contains(event.target as Node)) return;
+      if (
+        event.target instanceof Element &&
+        (event.target.closest(".app-select-menu") ||
+          event.target.closest(".daterangepicker"))
+      )
+        return;
       setFiltersOpen(false);
     }
     function closeOnEscape(event: KeyboardEvent) {
@@ -380,6 +389,9 @@ export function PurchaseManagement({
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [filtersOpen]);
+  useDialogBehavior(isMobileRoute && filtersOpen, filterPanelRef, () =>
+    setFiltersOpen(false),
+  );
 
   const visibleOrders = useMemo(
     () =>
@@ -1025,10 +1037,36 @@ export function PurchaseManagement({
               <SlidersHorizontal size={18} aria-hidden="true" />
             </AppButton>
             {filtersOpen && (
+              <>
+              {isMobileRoute && (
+                <div
+                  className="mobile-filter-scrim"
+                  aria-hidden="true"
+                  onMouseDown={() => setFiltersOpen(false)}
+                />
+              )}
               <div
+                ref={filterPanelRef}
                 id="purchase-filter-panel"
                 className="orders-filter-panel purchase-filter-panel"
+                role={isMobileRoute ? "dialog" : undefined}
+                aria-modal={isMobileRoute ? true : undefined}
+                aria-label="Tìm và lọc đơn nhập"
+                data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
+                tabIndex={-1}
               >
+                <div className="mobile-filter-panel-heading">
+                  <strong>Tìm và lọc đơn nhập</strong>
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    className="mobile-dialog-close"
+                    aria-label="Đóng bộ lọc"
+                    onClick={() => setFiltersOpen(false)}
+                  >
+                    <X size={18} />
+                  </AppButton>
+                </div>
                 <div className="purchase-filter-grid">
                   <label className="form-label">
                     Theo mã đơn nhập
@@ -1069,6 +1107,7 @@ export function PurchaseManagement({
                   />
                 </label>
               </div>
+              </>
             )}
           </aside>
         )}
@@ -1079,6 +1118,18 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list purchase-mobile-list">
+                  <MobileSortControl
+                    columns={[
+                      { key: "purchase_no", label: "Mã đơn nhập" },
+                      { key: "purchased_at", label: "Thời gian" },
+                      ...(canViewCost
+                        ? [{ key: "total", label: "Số tiền phải trả cho NCC" }]
+                        : []),
+                      { key: "status", label: "Trạng thái" },
+                    ]}
+                    sort={sort}
+                    onChange={setSort}
+                  />
                   {visibleOrders.length ? (
                     visibleOrders.map((order) => (
                       <article
@@ -1123,17 +1174,6 @@ export function PurchaseManagement({
                           )}
                         </button>
                         <div className="mobile-record-card-actions">
-                          {canRead && (
-                            <AppButton
-                              variant="ghost"
-                              type="button"
-                              aria-label={`Xem chi tiết ${order.purchase_no}`}
-                              title="Xem chi tiết"
-                              onClick={() => void openOrder(order)}
-                            >
-                              <Eye size={16} />
-                            </AppButton>
-                          )}
                           {order.status !== "cancelled" && (
                             <>
                               {canEditOrder && (
@@ -1690,8 +1730,13 @@ export function PurchaseManagement({
                 <X size={18} />
               </AppButton>
             </div>
-            <div className="table-wrap">
-              <AppTable style={{ minWidth: canViewCost ? 480 : 280 }}>
+            <div className="table-wrap purchase-detail-table-wrap">
+              <AppTable
+                className={
+                  "purchase-detail-table " +
+                  (canViewCost ? "has-cost" : "without-cost")
+                }
+              >
                 <thead>
                   <tr>
                     <th>Hàng hóa</th>

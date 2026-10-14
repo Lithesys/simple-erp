@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { customerValues, type Customer } from "@/lib/customers";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { MobileSortControl } from "@/components/mobile-sort-control";
 import { SearchInputField } from "@/components/search-input-field";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -404,6 +405,18 @@ export function CustomerManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list customer-mobile-list">
+                  <MobileSortControl
+                    columns={customerColumns.map(({ key, label, sortable }) => ({
+                      key,
+                      label,
+                      sortable,
+                    }))}
+                    sort={sort}
+                    onChange={(nextSort) => {
+                      setSort(nextSort);
+                      setPage(0);
+                    }}
+                  />
                   {rows.length ? (
                     rows.map((customer) => (
                       <article

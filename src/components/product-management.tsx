@@ -40,6 +40,7 @@ import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
+import { MobileSortControl } from "@/components/mobile-sort-control";
 import { attachProductBundleItems } from "@/lib/product-bundles";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
@@ -1651,6 +1652,15 @@ export function ProductManagement({
                 tools={
                   detailProductId ? undefined : (
                   <div className="data-table-tools-actions">
+                    <MobileSortControl
+                      columns={tableColumns.map(({ key, label, sortable }) => ({
+                        key,
+                        label,
+                        sortable,
+                      }))}
+                      sort={sort ?? { key: "name", direction: "asc" }}
+                      onChange={setProductSort}
+                    />
                     <AppButton
                       variant="default"
                       type="button"

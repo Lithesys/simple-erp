@@ -27,6 +27,8 @@ import {
   type DataColumn,
   type DataTableSort,
 } from "@/components/data-table";
+import { MobileSortControl } from "@/components/mobile-sort-control";
+import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
@@ -202,6 +204,7 @@ export function OrdersManagement({
     defaultOrderFilters(),
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -546,7 +549,8 @@ export function OrdersManagement({
       if (
         event.target instanceof Element &&
         (event.target.closest(".daterangepicker") ||
-          event.target.closest("[data-customer-picker-menu]"))
+          event.target.closest("[data-customer-picker-menu]") ||
+          event.target.closest(".app-select-menu"))
       )
         return;
       setFiltersOpen(false);
@@ -565,6 +569,10 @@ export function OrdersManagement({
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [filtersOpen]);
+  useDialogBehavior(isMobileRoute && filtersOpen, filterPanelRef, () => {
+    setFiltersOpen(false);
+    setProductPickerOpen(false);
+  });
   const open = useCallback(
     async (order: Order) => {
       setOriginalItems([]);
@@ -1400,7 +1408,42 @@ export function OrdersManagement({
             <SlidersHorizontal size={18} aria-hidden="true" />
           </AppButton>
           {filtersOpen && (
-            <div id="orders-filter-panel" className="orders-filter-panel">
+            <>
+            {isMobileRoute && (
+              <div
+                className="mobile-filter-scrim"
+                aria-hidden="true"
+                onMouseDown={() => {
+                  setFiltersOpen(false);
+                  setProductPickerOpen(false);
+                }}
+              />
+            )}
+            <div
+              ref={filterPanelRef}
+              id="orders-filter-panel"
+              className="orders-filter-panel"
+              role={isMobileRoute ? "dialog" : undefined}
+              aria-modal={isMobileRoute ? true : undefined}
+              aria-label="Lọc đơn hàng"
+              data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
+              tabIndex={-1}
+            >
+              <div className="mobile-filter-panel-heading">
+                <strong>Lọc đơn hàng</strong>
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  className="mobile-dialog-close"
+                  aria-label="Đóng bộ lọc"
+                  onClick={() => {
+                    setFiltersOpen(false);
+                    setProductPickerOpen(false);
+                  }}
+                >
+                  <X size={18} />
+                </AppButton>
+              </div>
               <div className="orders-filter-grid">
                 <label className="form-label">
                   Theo mã hóa đơn
@@ -1560,6 +1603,7 @@ export function OrdersManagement({
                 </AppButton>
               </div>
             </div>
+            </>
           )}
         </aside>
         )}
@@ -1575,6 +1619,22 @@ export function OrdersManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list order-mobile-list">
+                  <MobileSortControl
+                    columns={tableColumns.map(({ key, label, sortable }) => ({
+                      key,
+                      label,
+                      sortable,
+                    }))}
+                    sort={
+                      !canViewProfit && sort.key === "profit"
+                        ? { key: "created_at", direction: "desc" }
+                        : sort
+                    }
+                    onChange={(nextSort) => {
+                      setSort(nextSort);
+                      void load(1, size, filters, nextSort);
+                    }}
+                  />
                   {rows.length ? (
                     rows.map((order) => (
                       <button
@@ -1731,14 +1791,41 @@ export function OrdersManagement({
               (event.currentTarget as HTMLElement).dataset.touchY = String(
                 event.touches[0].clientY,
               );
+              (event.currentTarget as HTMLElement).dataset.touchX = String(
+                event.touches[0].clientX,
+              );
             }}
             onTouchEnd={(event) => {
               const element = event.currentTarget as HTMLElement;
               const deltaY =
                 event.changedTouches[0].clientY -
                 Number(element.dataset.touchY || 0);
-              if (Math.abs(deltaY) < 60 || editing || detailOrderId) return;
+              const deltaX =
+                event.changedTouches[0].clientX -
+                Number(element.dataset.touchX || 0);
+              if (editing) return;
               const index = rows.findIndex((row) => row.id === selected.id);
+              if (detailOrderId) {
+                if (
+                  Math.abs(deltaX) < 60 ||
+                  Math.abs(deltaX) <= Math.abs(deltaY) * 1.2
+                )
+                  return;
+                const next = rows[index + (deltaX < 0 ? 1 : -1)];
+                if (!next) return;
+                const requestedReturnTo = new URLSearchParams(
+                  window.location.search,
+                ).get("returnTo");
+                const returnTo =
+                  requestedReturnTo?.startsWith("/mobile/") &&
+                  !requestedReturnTo.startsWith("//")
+                    ? requestedReturnTo
+                    : "/mobile/management/orders";
+                announceAppNavigationStart();
+                router.replace(mobileOrderDetailsHref(next.id, returnTo));
+                return;
+              }
+              if (Math.abs(deltaY) < 60) return;
               const next = rows[index + (deltaY < 0 ? 1 : -1)];
               if (next) void open(next);
             }}
