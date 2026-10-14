@@ -1714,7 +1714,7 @@ export function ProductManagement({
                   {visibleProducts.map((product) => (
                     <Fragment key={product.id}>
                       <tr
-                        className="product-row"
+                        className={`product-row mobile-unified-card${isMobileRoute && !detailProductId ? " mobile-unified-card--interactive" : ""}`}
                         onClick={() => openProduct(product)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
@@ -1940,7 +1940,7 @@ export function ProductManagement({
                                           return (
                                             <article
                                               key={movement.id}
-                                              className={`inventory-history-card${hasSource ? " inventory-history-card--interactive" : ""}${movement.is_cancelled ? " inventory-history-card--cancelled" : ""}`}
+                                              className={`inventory-history-card mobile-unified-card${hasSource ? " inventory-history-card--interactive mobile-unified-card--interactive" : ""}${movement.is_cancelled ? " inventory-history-card--cancelled mobile-unified-card--cancelled" : ""}`}
                                               role={
                                                 hasSource ? "button" : undefined
                                               }

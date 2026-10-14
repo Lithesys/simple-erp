@@ -29,10 +29,17 @@ button {
   position: fixed;
   inset: 0;
   z-index: var(--z-route-transition);
-  background: var(--surface-overlay);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--surface) 32%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   cursor: progress;
+}
+@media (max-width: 720px) {
+  .app-shell.mobile-route[aria-busy="true"]
+    :is(.topbar, .primary-nav, .main, .pos-content, .mobile-navigation) {
+    filter: blur(3px);
+    transition: filter 160ms ease;
+  }
 }
 .mobile-route-progress {
   position: fixed;

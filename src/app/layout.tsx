@@ -22,6 +22,7 @@ import "./styles/pages/inventory-mobile.css";
 import "./styles/mobile-overlays.css";
 import "./styles/pages/pos-mobile.css";
 import "./styles/mobile-overrides.css";
+import "./styles/mobile-card-states.css";
 import "react-toastify/dist/ReactToastify.css";
 import "daterangepicker/daterangepicker.css";
 import "react-loading-skeleton/dist/skeleton.css";

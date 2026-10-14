@@ -57,7 +57,7 @@ export function useNavigationFeedback(pathname: string, isMobileRoute: boolean) 
       return;
     }
 
-    const minimumVisibleMs = 180;
+    const minimumVisibleMs = 600;
     const elapsedMs = Date.now() - navigationStartedAtRef.current;
     const timeout = window.setTimeout(
       finishNavigationFeedback,

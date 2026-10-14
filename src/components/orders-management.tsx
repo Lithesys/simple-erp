@@ -1570,7 +1570,7 @@ export function OrdersManagement({
                   {rows.length ? (
                     rows.map((order) => (
                       <button
-                        className="mobile-record-card order-mobile-card"
+                        className={`mobile-record-card order-mobile-card mobile-unified-card mobile-unified-card--interactive${order.status === "cancelled" ? " mobile-unified-card--cancelled" : ""}`}
                         type="button"
                         key={order.id}
                         onClick={() => {
@@ -1832,7 +1832,7 @@ export function OrdersManagement({
                 </div>
                 {items.map((item, index) => (
                   <article
-                    className="order-detail-line"
+                    className={`order-detail-line mobile-unified-card${!editing && item.product_id ? " mobile-unified-card--interactive" : ""}${selected.status === "cancelled" ? " mobile-unified-card--cancelled" : ""}`}
                     key={item.id}
                     role={!editing && item.product_id ? "button" : undefined}
                     aria-label={
