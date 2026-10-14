@@ -47,6 +47,7 @@ import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
+import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
@@ -86,6 +87,7 @@ type Order = {
 };
 type Line = {
   id: string;
+  display_order: number;
   product_id: string | null;
   sku: string;
   product_name: string;
@@ -131,6 +133,7 @@ type OrderExportField = {
 type OrderExportLine = {
   id: string;
   order_id: string;
+  display_order: number;
   sku: string;
   product_name: string;
   unit: string;
@@ -576,11 +579,15 @@ export function OrdersManagement({
             const result = await supabase
               .from("order_items")
               .select(
-                "id,product_id,sku,product_name,unit,quantity,unit_price,line_total",
+                "id,display_order,product_id,sku,product_name,unit,quantity,unit_price,line_total",
               )
-              .eq("order_id", order.id);
+              .eq("order_id", order.id)
+              .order("display_order", { ascending: true })
+              .order("id", { ascending: true });
             if (result.error) throw result.error;
-            const lines = (result.data ?? []) as Omit<Line, "components">[];
+            const lines = sortOrderItemsForDisplay(
+              (result.data ?? []) as Omit<Line, "components">[],
+            );
             if (!lines.length) return [];
             const componentResult = await supabase
               .from("order_item_components")
@@ -1229,10 +1236,11 @@ export function OrdersManagement({
             const result = await supabase
               .from("order_items")
               .select(
-                "id,order_id,sku,product_name,unit,quantity,unit_price,line_total",
+                "id,order_id,display_order,sku,product_name,unit,quantity,unit_price,line_total",
               )
               .in("order_id", batch)
               .order("order_id")
+              .order("display_order")
               .order("id")
               .range(itemOffset, itemOffset + 499);
             if (result.error) throw result.error;
