@@ -81,6 +81,7 @@ type Movement = {
   order_no: string | null;
   purchase_no: string | null;
   source_date: string | null;
+  is_cancelled: boolean;
 };
 type ExportProduct = {
   id: string;
@@ -1938,7 +1939,7 @@ export function ProductManagement({
                                           return (
                                             <article
                                               key={movement.id}
-                                              className={`inventory-history-card${hasSource ? " inventory-history-card--interactive" : ""}`}
+                                              className={`inventory-history-card${hasSource ? " inventory-history-card--interactive" : ""}${movement.is_cancelled ? " inventory-history-card--cancelled" : ""}`}
                                               role={
                                                 hasSource ? "button" : undefined
                                               }
@@ -1974,7 +1975,9 @@ export function ProductManagement({
                                                   )}
                                                 </time>
                                                 <strong className="inventory-history-counterparty">
-                                                  {movement.counterparty}
+                                                  {movement.is_cancelled
+                                                    ? "Đã huỷ"
+                                                    : movement.counterparty}
                                                 </strong>
                                               </div>
                                               <div className="inventory-history-metrics">

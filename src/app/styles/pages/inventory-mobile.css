@@ -63,6 +63,10 @@
     overflow-wrap: anywhere;
   }
 
+  .inventory-history-card--cancelled {
+    border: 2px solid var(--danger);
+  }
+
   .inventory-history-card--interactive {
     cursor: pointer;
     transition:
@@ -73,6 +77,15 @@
   .inventory-history-card--interactive:hover {
     border-color: var(--primary-border);
     background: var(--surface-subtle);
+  }
+
+  .inventory-history-card--cancelled.inventory-history-card--interactive:hover {
+    border-color: var(--danger);
+  }
+
+  .inventory-history-card--cancelled.inventory-history-card--interactive:active {
+    border: 3px solid var(--danger);
+    box-shadow: 0 0 0 2px var(--danger-subtle);
   }
 
   .inventory-history-card--interactive:focus-visible {
