@@ -6,6 +6,18 @@ export function productDetailsHref(productSku: string, productId: string) {
   return `/management/products?${params.toString()}`;
 }
 
+export function productManagementListHref(
+  isMobileRoute: boolean,
+  params: URLSearchParams,
+  hash = "",
+) {
+  const pathname = isMobileRoute
+    ? "/mobile/management/products"
+    : "/management/products";
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ""}${hash}`;
+}
+
 function mobileDetailsHref(
   kind: "product" | "order",
   id: string,

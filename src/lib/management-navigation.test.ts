@@ -4,6 +4,7 @@ import {
   mobileOrderDetailsHref,
   mobileProductDetailsHref,
   orderDetailsHref,
+  productManagementListHref,
   productDetailsHref,
   purchaseOrderDetailsHref,
 } from "./management-navigation";
@@ -25,6 +26,24 @@ describe("management detail navigation", () => {
     expect(purchaseOrderDetailsHref("purchase-id", "PN-10")).toBe(
       "/management/purchase?purchaseOrderId=purchase-id&status=all&q=PN-10",
     );
+  });
+});
+
+describe("product management list navigation", () => {
+  it("keeps filters on the mobile route while preserving query and hash", () => {
+    expect(
+      productManagementListHref(
+        true,
+        new URLSearchParams("sort=name&dir=asc&q=tea"),
+        "#table",
+      ),
+    ).toBe("/mobile/management/products?sort=name&dir=asc&q=tea#table");
+  });
+
+  it("keeps desktop filters on the desktop route", () => {
+    expect(
+      productManagementListHref(false, new URLSearchParams("q=tea")),
+    ).toBe("/management/products?q=tea");
   });
 });
 

@@ -54,6 +54,7 @@ import {
   orderDetailsHref,
   mobileOrderDetailsHref,
   mobileProductDetailsHref,
+  productManagementListHref,
   purchaseOrderDetailsHref,
 } from "@/lib/management-navigation";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
@@ -509,7 +510,7 @@ export function ProductManagement({
     window.history.replaceState(
       null,
       "",
-      "/management/products" + (params.size ? "?" + params.toString() : ""),
+      productManagementListHref(isMobileRoute, params, window.location.hash),
     );
     window.setTimeout(() => {
       void load();
@@ -1568,8 +1569,8 @@ export function ProductManagement({
               aria-label="Tìm hàng hóa"
               placeholder="Tên hàng hóa"
               value={search}
-              onChange={(value) => updateUrl(1, size, value)}
-              onClear={() => updateUrl(1, size, "")}
+              onChange={setSearch}
+              onClear={() => setSearch("")}
             />
           </div>
           <fieldset className="filter-group">
