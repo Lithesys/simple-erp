@@ -1,0 +1,29 @@
+Update:
+- /pos:
+	- Khi bấm F3 hoặc F4, tự động bôi đen toàn bộ field để nhập giá trị mới.
+	- Thêm dòng ghi chú cho toàn đơn dạng multirow thay cho text "Đơn hàng bán lẻ".
+		- Ghi chú được lưu trong hệ thống và hiển thị khi xem chi tiết /orders
+		- Ghi chú được in ở ngay dưới khu vực "Bảng giá" khi in ra.
+	- Đổi "In nháp" -> "In"
+	- Giảm width của "Bảng giá" select xuống 100px
+	- Placeholder của "Tên khách hàng" field -> "Tìm theo tên, sđt, địa chỉ"
+- /mobile/pos:
+	- Mặc định chỉ hiện khu vực chọn hàng "pos-left" và "pos-panel-top" của phần "pos-panel"
+	- Khi bấm vào "pos-panel-top" thì phần "pos-panel" lướt từ dưới lên và hiện full screen và ngược lại
+	- Khi vuốt "pos-panel" xuống thì hiện như mặc định.
+- /mobile:
+	- "brand-mark" replace thành burger menu ở mobile, không tạo nút mới trên nav-bar
+	- Min-width button là 44px
+	- Toàn bộ filter của các bảng hiển thị 1 column. không hiển thị grid 2 column.
+	- Đổi thêm màn hình của /management/purchase thành dạng list-card như /mobile/orders
+- /mobile/orders:
+	- Ở các nút filters, set max-height để tránh bị tràn ra ngoài. Trong trang này là 44px
+	- "order-mobile-total" thêm phần ghi chú của orders ở đây
+	- Khi bấm vào, thêm styling để biết đang click card nào (áp dụng cho tất cả các card khác ở mobile)
+	- Tăng border width lên 3px để dễ phân biệt hơn.
+- /mobile/product/:id:
+	- "product-row": Align "product-mobile-actions" sang bên phải, thay icon ở đây thành tên action để user dễ phân biệt.
+	- Ẩn nút "Mở chứng từ" vì khi click vào card sẽ navigate rồi.
+	- Đưa tên khách hàng lên "inventory-history-card-heading" bên phải
+	- "inventory-history-metrics": Hiện thông tin theo hàng ngang:
+		"Thay đổi: xxx" thay vì "Thay đổi: + /n + xxx"

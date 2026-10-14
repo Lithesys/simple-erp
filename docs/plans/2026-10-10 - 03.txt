@@ -1,0 +1,11 @@
+/products:
+- Nút "Thêm hàng hoá" -> "Thêm". Khi bấm vào sẽ hiện ra menu gồm 2 loại: Hàng hoá, Combo
+- Khi chọn Combo, menu tương tự menu tạo hàng hoá xuất hiện:
+	- Menu sẽ có thêm mục chọn hàng hoá (Có sẵn) và số lượng trong combo. Cho phép lưu dạng 1/xx của hàng hoá có sẵn.
+	- Khi bán: Chọn Combo sẽ hiện ra số lượng hàng hoá con nằm trong nó ở dưới dòng hiển thị ID và hàng tồn
+	- Khi thanh toán: Toàn bộ số lượng hàng hoá trong combo sẽ được giảm với số lượng tương ứng.
+	- Khi xem trong /orders. Vẫn sẽ hiện tên combo và hàng hoá con nằm trong đó
+	- Khi in: Chỉ hiện tên combo
+	- Khi huỷ đơn, toàn bộ hàng hoá trong combo cần được hoàn đúng giá trị.
+- Khi số lượng của hàng hoá lẻ do tính toán của combo, hiển thị đến 3 số sau dấu phẩy
+	

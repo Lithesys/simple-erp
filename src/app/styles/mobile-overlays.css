@@ -1,0 +1,60 @@
+@media (max-width: 720px) {
+  .modal-backdrop {
+    z-index: var(--z-modal);
+    align-items: end;
+    padding: 0;
+  }
+
+  .modal {
+    width: 100%;
+    max-height: 90dvh;
+    padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-mobile-sheet) var(--radius-mobile-sheet) 0 0;
+  }
+
+  .order-detail-page-backdrop {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 0 0 calc(var(--mobile-nav-height) + 16px);
+    overflow: visible;
+    background: transparent;
+  }
+
+  .modal.order-detail-page {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    min-width: 0;
+    margin: 0;
+    padding: 14px 12px 20px;
+    overflow: visible;
+    border-radius: var(--radius-mobile-card);
+  }
+
+  .order-detail-page .app-table-shell {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .order-detail-page .app-table {
+    min-width: 480px !important;
+  }
+
+  .modal-title {
+    position: sticky;
+    z-index: 1;
+    top: -18px;
+    padding: 4px 0 12px;
+    background: var(--surface);
+  }
+
+  .form-actions {
+    flex-wrap: wrap;
+  }
+}

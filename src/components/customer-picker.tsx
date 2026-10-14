@@ -26,7 +26,7 @@ export function CustomerPicker({
   showInputLabel = true,
   showSearchIcon = true,
   onEnter,
-  placeholder = "Tìm tên / số điện thoại hoặc nhập khách lẻ · F4",
+  placeholder = "Tìm theo tên, sđt hoặc địa chỉ · F4",
   suggestionsEnabled = true,
 }: {
   value: CustomerContact;
@@ -139,7 +139,10 @@ export function CustomerPicker({
       );
       const availableAbove = Math.max(0, rect.top - viewportPadding);
       const openAbove = availableBelow < 220 && availableAbove > availableBelow;
-      const width = Math.min(rect.width, window.innerWidth - viewportPadding * 2);
+      const width = Math.min(
+        rect.width,
+        window.innerWidth - viewportPadding * 2,
+      );
       const left = Math.min(
         Math.max(rect.left, viewportPadding),
         window.innerWidth - width - viewportPadding,
@@ -386,3 +389,4 @@ export function CustomerPicker({
     </div>
   );
 }
+

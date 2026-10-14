@@ -1,0 +1,6 @@
+/orders
+- Show preview khi bấm vào row (vẫn giữ nút preview)
+- Trong preview đơn hàng, khi bấm vào 1 row hàng hoá, tự động navigate đến trang /products, filter hàng hoá đó và mở xem chi tiết.
+
+/products
+- Trong "Nhật ký tồn kho", khi click vào row, navigate đến chứng từ tương ứng (Phiếu nhập, Hoá đơn,...)

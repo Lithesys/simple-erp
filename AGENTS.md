@@ -18,7 +18,9 @@ Vitest is used for unit tests (`npm test`). Add focused unit tests with new beha
 
 For local account browser checks, use the connected `@Chrome` browser in the ChatGPT desktop app by default and use the Chrome profile selected by the user. If `@Chrome` is missing from the `@` menu, enable it under Settings > Computer Use and use the profile where the ChatGPT extension is installed. Do not copy cookies, sessions, or credentials between profiles. Use Browser Use CLI only when the user explicitly asks for it or `@Chrome` is unavailable. Follow `docs/testing.md` for the two-role, read-only checks using `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT`, and the shared `LOCAL_TEST_PASSWORD` from `.env.local`; never print or commit credentials.
 
-For application changes, run lint, typecheck, unit tests, build, and the two-role `@Chrome` checks (or the documented Browser Use CLI fallback). If a check fails, fix the cause and repeat the affected checks and the full validation gate before delivery. When checks pass, push the intended commit to `origin/main`, then verify `HEAD == origin/main`; preserve unrelated local notes and report any that remain uncommitted.
+For application changes, run lint, typecheck, unit tests, build, and the two-role `@Chrome` checks (or the documented Browser Use CLI fallback). If a check fails, fix the cause and repeat the affected checks and the full validation gate before delivery. When checks pass, automatically commit and push the intended changes to `origin/main` without waiting for a separate push request, then verify `HEAD == origin/main`. If Louis explicitly asks to push all, include all current tracked and untracked changes after checking for credentials; otherwise preserve unrelated local notes and report any that remain uncommitted.
+
+For broad ERP/POS smoke testing and isolated management CRUD checks, use `.agents/skills/erp-system-testing/SKILL.md` and its route/CRUD matrix. Keep connected shared-data browser checks read-only.
 
 ## Commit & Pull Request Guidelines
 

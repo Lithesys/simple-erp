@@ -1,0 +1,4 @@
+interface:
+  display_name: "ERP System Testing"
+  short_description: "Test ERP roles, screens, and management CRUD"
+  default_prompt: "Use $erp-system-testing to run a role-aware ERP smoke test and isolated CRUD checks."

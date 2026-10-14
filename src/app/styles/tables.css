@@ -1,0 +1,167 @@
+/* Keep specialized controls on the shared button variants while preserving
+   their established compact layouts. */
+.app-button--ghost.table-sort {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.app-button--ghost.table-sort:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--default.orders-filter-trigger {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.app-button--default.orders-filter-trigger:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.orders-product-option,
+.app-button--ghost.purchase-search-option {
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+.app-button--ghost.orders-product-option:hover:not(:disabled),
+.app-button--ghost.orders-product-option.selected,
+.app-button--ghost.purchase-search-option:hover:not(:disabled),
+.app-button--ghost.purchase-search-option.active {
+  background: var(--primary-subtle);
+  color: var(--text-primary);
+}
+.app-button--default.orders-product-chip {
+  min-height: 0;
+  border-color: var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+.app-button--default.orders-product-chip:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.stock-tab {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.app-button--ghost.stock-tab:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.app-button--ghost.stock-tab.active {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+}
+.app-button--ghost.pos-order-tab {
+  min-height: 0;
+  background: transparent;
+  color: inherit;
+}
+.app-button--ghost.pos-order-tab:hover:not(:disabled) {
+  background: transparent;
+  color: inherit;
+}
+.app-button--ghost.pos-order-new {
+  color: var(--primary);
+}
+.app-button--ghost.pos-order-tab-close:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--surface);
+}
+.app-button--ghost.filter-reset {
+  background: transparent;
+  color: var(--primary);
+  font-weight: var(--weight-regular);
+}
+.app-button--ghost.filter-reset:hover:not(:disabled) {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+@media (max-width: 720px) {
+  .pos-shell .app-button--ghost.pos-order-tab {
+    min-height: 40px;
+    padding-inline: 24px;
+    font-size: 12px;
+  }
+}
+.app-table-shell {
+  width: 100%;
+  min-width: 0;
+}
+.app-table-toolbar {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 6px;
+  margin-bottom: 8px;
+}
+.app-table-toolbar-start,
+.app-table-toolbar-tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px 12px;
+}
+.app-table-toolbar-tools {
+  margin-left: auto;
+}
+.app-table-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--weight-medium);
+}
+.app-table-summary {
+  margin-top: 8px;
+}
+.app-table--striped tbody > tr:nth-child(odd) > td {
+  background-color: transparent;
+}
+.app-table--striped tbody > tr:nth-child(even) > td {
+  background-color: color-mix(in srgb, var(--primary-subtle) 45%, transparent);
+}
+.app-table--striped tbody > tr[data-row-tone="odd"] > td {
+  background-color: transparent;
+}
+.app-table--striped tbody > tr[data-row-tone="even"] > td {
+  background-color: color-mix(in srgb, var(--primary-subtle) 45%, transparent);
+}
+.app-table--striped tbody > tr:hover > td {
+  background-color: var(--primary-subtle);
+}
+.app-table-row--clickable:hover > td,
+.app-table-row--clickable:focus-visible > td {
+  background-color: var(--primary-subtle);
+}
+.app-table--striped tbody > .app-table-empty-row > td {
+  background: transparent;
+  padding: 35px 12px;
+  white-space: normal;
+}
+@media (max-width: 720px) {
+  .app-table-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .app-table-toolbar-tools {
+    width: 100%;
+    margin-left: 0;
+  }
+}

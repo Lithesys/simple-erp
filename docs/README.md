@@ -5,6 +5,7 @@
 - [Permissions](./permissions.md): danh mục quyền và yêu cầu quyền riêng cho giá vốn, nhập hàng.
 - [Client data cache](./data-caching.md): phạm vi cache query, quy tắc query key và invalidation sau mutation.
 - [Kiểm thử bằng Chrome](./testing.md): tài khoản local cho cả admin và nhân viên, luồng kiểm tra chỉ đọc, cùng cổng xác nhận trước khi push `main`.
+- [Skill kiểm thử hệ thống](../.agents/skills/erp-system-testing/SKILL.md): ma trận tổng quan theo vai trò, giao diện và CRUD trên môi trường cô lập.
 - [Functions](./functions/README.md): mô tả các nhóm function nghiệp vụ và RPC.
 - [Database migrations](./database-migrations.md): quy trình apply schema từ xa, chuẩn bị rollback và xác minh migration history.
 - [UI components](./components/README.md): field, filter, bảng, button, dialog, menu và màn hình dùng chung.

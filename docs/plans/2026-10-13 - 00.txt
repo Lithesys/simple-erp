@@ -1,0 +1,11 @@
+*Mobile màn hình
+Khi màn hình nhỏ, force người dùng điều hướng sang /mobile/... route tương ứng. Thêm trong docs để khi update bên web thì mobile cũng được update.
+Ở góc trên bên phải, đổi logo thành menu dạng burger. Khi bấm sẽ hiện ra primary-nav
+Ở các trang dạng bảng:
+	- Ẩn chữ trong các nút Xuất, Thêm
+	- Hiển thị thông tin dạng list, card. Trên Card nên hiện thông tin:
+		- Khách hàng: Tên, sđt, địa chỉ. Khi bấm vào thì hiện thông tin đầy đủ của khách hàng.
+		- Hàng hoá: Tên, hàng tồn. Khi bấm vào sẽ hiện ra chi tiết. Có thêm 2 nút ở cuối trang là Nhật ký tồn kho và thống kê bán.
+		- Đơn hàng: Thời gian (nhỏ), Tên khách, Tổng tiền khách thanh toán, tiền giảm (nhỏ) ngay dưới tổng tiền.
+Implement toàn bộ nhưng vẫn giữ dạng bảng các trang khác. Chỉ đổi dạng list, card với các trang tôi nói
+	
