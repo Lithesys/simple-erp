@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getResponsiveHref,
   getResponsiveRoute,
   toDesktopRoute,
   toMobileRoute,
@@ -29,5 +30,71 @@ describe("responsive route mapping", () => {
       "/management/orders",
     );
     expect(toMobileRoute("/settings")).toBeNull();
+  });
+
+  it("sends mobile detail routes to their desktop collection tables", () => {
+    expect(toDesktopRoute("/mobile/product/product-1")).toBe(
+      "/management/products",
+    );
+    expect(toDesktopRoute("/mobile/order/order-1")).toBe(
+      "/management/orders",
+    );
+    expect(
+      getResponsiveHref("/mobile/product/product-1", "", "", false),
+    ).toBe("/management/products");
+    expect(getResponsiveHref("/mobile/order/order-1", "", "", false)).toBe(
+      "/management/orders",
+    );
+  });
+
+  it("restores safe collection filters from the mobile detail return target", () => {
+    expect(
+      getResponsiveHref(
+        "/mobile/product/product-1",
+        "?returnTo=%2Fmobile%2Fmanagement%2Fproducts%3Fq%3Dtea%26stock%3Din-stock",
+        "",
+        false,
+      ),
+    ).toBe("/management/products?q=tea&stock=in-stock");
+    expect(
+      getResponsiveHref(
+        "/mobile/order/order-1",
+        "?returnTo=%2Fmobile%2Fmanagement%2Forders%3Fstatus%3Dcompleted",
+        "",
+        false,
+      ),
+    ).toBe("/management/orders?status=completed");
+  });
+
+  it("keeps detail routes mobile on narrow screens and rejects unsafe return targets", () => {
+    expect(
+      getResponsiveHref(
+        "/mobile/product/product-1",
+        "?returnTo=%2Fmobile%2Fmanagement%2Fproducts",
+        "#inventory",
+        true,
+      ),
+    ).toBe(
+      "/mobile/product/product-1?returnTo=%2Fmobile%2Fmanagement%2Fproducts#inventory",
+    );
+    expect(
+      getResponsiveHref("/settings", "?tab=profile", "#security", true),
+    ).toBe("/settings?tab=profile#security");
+    expect(
+      getResponsiveHref(
+        "/mobile/product/product-1",
+        "?returnTo=%2Fmobile%2F..%2F..%2Fexternal",
+        "",
+        false,
+      ),
+    ).toBe("/management/products");
+    expect(
+      getResponsiveHref(
+        "/mobile/order/order-1",
+        "?returnTo=%2Fmobile%2Funrecognized",
+        "",
+        false,
+      ),
+    ).toBe("/management/orders");
   });
 });

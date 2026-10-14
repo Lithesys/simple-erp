@@ -12,6 +12,11 @@ const routePairs = [
   ["/pos", "/mobile/pos"],
 ] as const;
 
+const desktopDetailFallbacks = [
+  ["/mobile/product", "/management/products"],
+  ["/mobile/order", "/management/orders"],
+] as const;
+
 function mapRoute(pathname: string, from: string, to: string) {
   if (pathname === from) return to;
   if (pathname.startsWith(`${from}/`))
@@ -32,9 +37,54 @@ export function toDesktopRoute(pathname: string) {
     const mapped = mapRoute(pathname, mobileRoute, desktopRoute);
     if (mapped) return mapped;
   }
+  for (const [mobileDetailRoute, desktopListRoute] of desktopDetailFallbacks) {
+    if (pathname.startsWith(`${mobileDetailRoute}/`)) return desktopListRoute;
+  }
   return pathname;
 }
 
 export function getResponsiveRoute(pathname: string, isMobile: boolean) {
   return isMobile ? toMobileRoute(pathname) : toDesktopRoute(pathname);
+}
+
+function getMobileReturnTo(search: string) {
+  const returnTo = new URLSearchParams(search).get("returnTo");
+  if (!returnTo?.startsWith("/mobile/") || returnTo.startsWith("//"))
+    return null;
+
+  const parsed = new URL(returnTo, "https://mobile.invalid");
+  if (
+    parsed.origin !== "https://mobile.invalid" ||
+    !parsed.pathname.startsWith("/mobile/")
+  )
+    return null;
+
+  return parsed;
+}
+
+export function getResponsiveHref(
+  pathname: string,
+  search: string,
+  hash: string,
+  isMobile: boolean,
+) {
+  const nextPath = getResponsiveRoute(pathname, isMobile);
+  if (!nextPath) return `${pathname}${search}${hash}`;
+  if (isMobile || !pathname.startsWith("/mobile/"))
+    return `${nextPath}${search}${hash}`;
+
+  const detailFallback = desktopDetailFallbacks.find(([mobileRoute]) =>
+    pathname.startsWith(`${mobileRoute}/`),
+  );
+  if (!detailFallback) return `${nextPath}${search}${hash}`;
+
+  const returnTo = getMobileReturnTo(search);
+  if (returnTo) {
+    const desktopReturnPath = toDesktopRoute(returnTo.pathname);
+    if (desktopReturnPath !== returnTo.pathname) {
+      return `${desktopReturnPath}${returnTo.search}${returnTo.hash}`;
+    }
+  }
+
+  return detailFallback[1];
 }
