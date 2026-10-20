@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useForm } from "react-hook-form";
+import { changedFieldPatch } from "@/lib/partial-update";
 
 type Role = {
   id: string;
@@ -183,8 +184,20 @@ export function RoleManagement() {
       description: formValues.description.trim(),
       permissions: formValues.permissions,
     };
+    const patch = changedFieldPatch(
+      editing,
+      values,
+      ["name", "description", "permissions"],
+      (left, right) =>
+        Array.isArray(left) && Array.isArray(right)
+          ? left.length === right.length &&
+            left.every((permission) => right.includes(permission))
+          : Object.is(left, right),
+    );
     const result = editing.id
-      ? await supabase.from("roles").update(values).eq("id", editing.id)
+      ? Object.keys(patch).length
+        ? await supabase.from("roles").update(patch).eq("id", editing.id)
+        : { error: null }
       : await supabase.from("roles").insert(values);
     setBusy(false);
     if (result.error) setError(result.error.message);

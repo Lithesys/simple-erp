@@ -8,6 +8,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
 import { customerValues, type Customer } from "@/lib/customers";
+import { changedFieldPatch } from "@/lib/partial-update";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { MobileSortControl } from "@/components/mobile-sort-control";
@@ -132,15 +133,25 @@ export function CustomerManagement({
     setError("");
     try {
       const payload = customerValues(values);
-      const result = editing.id
-        ? await supabase
+      if (editing.id) {
+        const patch = changedFieldPatch(editing, payload, [
+          "name",
+          "phone",
+          "address",
+        ]);
+        if (Object.keys(patch).length) {
+          const result = await supabase
             .from("customers")
-            .update(payload)
+            .update(patch)
             .eq("id", editing.id)
             .select("id")
-            .single()
-        : await supabase.from("customers").insert(payload);
-      if (result.error) throw result.error;
+            .single();
+          if (result.error) throw result.error;
+        }
+      } else {
+        const result = await supabase.from("customers").insert(payload);
+        if (result.error) throw result.error;
+      }
       setEditing(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["customers"] }),

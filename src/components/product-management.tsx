@@ -641,15 +641,33 @@ export function ProductManagement({
         if (result.error) throw result.error;
         productId = result.data as string;
       } else if (productId) {
-        const { error: updateError } = await supabase
-          .from("products")
-          .update({
-            name: values.name.trim(),
-            unit: values.unit.trim() || "cái",
-            ...(stockChangedByUser ? { stock } : {}),
-          })
-          .eq("id", productId);
-        if (updateError) throw updateError;
+        if (stockChangedByUser) {
+          const { data: stockUpdate, error: stockError } = await supabase
+            .from("products")
+            .update({ stock })
+            .eq("id", productId)
+            .eq("stock", Number(values.originalStock))
+            .select("id")
+            .maybeSingle();
+          if (stockError) throw stockError;
+          if (!stockUpdate)
+            throw new Error(
+              "Tồn kho vừa thay đổi trong lúc bạn chỉnh sửa. Hãy tải lại hàng hóa rồi nhập số tồn thực tế lần nữa.",
+            );
+        }
+
+        const productPatch: { name?: string; unit?: string } = {};
+        const name = values.name.trim();
+        const unit = values.unit.trim() || "cái";
+        if (name !== draft.name) productPatch.name = name;
+        if (unit !== draft.unit) productPatch.unit = unit;
+        if (Object.keys(productPatch).length) {
+          const { error: updateError } = await supabase
+            .from("products")
+            .update(productPatch)
+            .eq("id", productId);
+          if (updateError) throw updateError;
+        }
       } else {
         if (!canCreate)
           throw new Error("Tài khoản không có quyền tạo hàng hóa.");
@@ -673,6 +691,12 @@ export function ProductManagement({
       if (values.kind !== "combo" || values.id) {
         for (const list of lists) {
           const price = Number(values.prices[list.id] || 0);
+          const wasCreatedWithThisSave = !values.id;
+          const priceChanged =
+            wasCreatedWithThisSave ||
+            (Object.prototype.hasOwnProperty.call(draft.prices, list.id) &&
+              price !== Number(draft.prices[list.id] || 0));
+          if (!priceChanged) continue;
           const { error: priceError } = await supabase
             .from("product_prices")
             .upsert(
@@ -682,7 +706,8 @@ export function ProductManagement({
           if (priceError) throw priceError;
         }
       }
-      if (canUpdateCost && values.kind === "product") {
+      const costChanged = !values.id || cost !== Number(draft.cost || 0);
+      if (canUpdateCost && values.kind === "product" && costChanged) {
         const { error: costError } = await supabase
           .from("product_costs")
           .upsert(
@@ -691,7 +716,14 @@ export function ProductManagement({
           );
         if (costError) throw costError;
       }
-      if (values.kind === "combo" && values.id) {
+      const bundleItemsChanged =
+        draft.bundleItems.length !== bundleItems.length ||
+        draft.bundleItems.some(
+          (item, index) =>
+            item.product_id !== bundleItems[index]?.product_id ||
+            Number(item.quantity) !== Number(bundleItems[index]?.quantity),
+        );
+      if (values.kind === "combo" && values.id && bundleItemsChanged) {
         const { error: bundleError } = await supabase.rpc(
           "save_product_combo_items",
           {

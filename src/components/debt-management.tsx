@@ -39,6 +39,7 @@ import { currentMonthDateRange, type DateRange } from "@/lib/debt-date-range";
 import { usePreference } from "@/lib/preferences";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
+import { changedFieldPatch } from "@/lib/partial-update";
 
 type DebtRow = {
   id: string;
@@ -578,17 +579,25 @@ export function DebtManagement({
     setBusy(true);
     setError("");
     const item = debtTypes.find((current) => current.name === editItem.trim());
-    const result = await supabase
-      .from("debts")
-      .update({
-        customer_id: editCustomer.id,
-        debt_item: editItem.trim(),
-        debt_item_id: item?.id ?? null,
-        quantity: amount,
-        debt_date: editDebtDate,
-        paid_date: editPaidDate || null,
-      })
-      .eq("id", editing.id);
+    const nextValues = {
+      customer_id: editCustomer.id,
+      debt_item: editItem.trim(),
+      quantity: amount,
+      debt_date: editDebtDate,
+      paid_date: editPaidDate || null,
+    };
+    const patch = changedFieldPatch(editing, nextValues, [
+      "customer_id",
+      "debt_item",
+      "quantity",
+      "debt_date",
+      "paid_date",
+    ]);
+    if (nextValues.debt_item !== editing.debt_item)
+      Object.assign(patch, { debt_item_id: item?.id ?? null });
+    const result = Object.keys(patch).length
+      ? await supabase.from("debts").update(patch).eq("id", editing.id)
+      : { error: null };
     setBusy(false);
     if (result.error) {
       setError(result.error.message);

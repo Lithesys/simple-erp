@@ -439,8 +439,9 @@ export async function PATCH(request: NextRequest) {
     if (body.role_id) profileUpdate.role_id = body.role_id;
     if (body.is_active !== undefined) profileUpdate.is_active = body.is_active;
     if (Object.keys(profileUpdate).length) {
-      const nextActive = body.is_active ?? true;
-      if (await wouldRemoveLastAdmin(admin, body.id, body.role_id, nextActive))
+      const nextActive = body.is_active ?? currentProfile.is_active;
+      const nextRoleId = body.role_id ?? currentProfile.role_id;
+      if (await wouldRemoveLastAdmin(admin, body.id, nextRoleId, nextActive))
         return NextResponse.json(
           { error: "Không thể loại bỏ quản trị viên hoạt động cuối cùng." },
           { status: 400 },
@@ -461,14 +462,17 @@ export async function PATCH(request: NextRequest) {
       );
       if (error) {
         if (Object.keys(profileUpdate).length) {
+          const profileRollback = Object.fromEntries(
+            Object.keys(profileUpdate).map((key) => [
+              key,
+              currentProfile[key as keyof typeof currentProfile],
+            ]),
+          );
           await admin
             .from("profiles")
-            .update({
-              display_name: currentProfile.display_name,
-              role_id: currentProfile.role_id,
-              is_active: currentProfile.is_active,
-            })
-            .eq("id", body.id);
+            .update(profileRollback)
+            .eq("id", body.id)
+            .match(profileUpdate);
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
