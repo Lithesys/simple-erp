@@ -26,6 +26,35 @@
 .stock-check-status--cancelled { color: #991b1b; background: #fee2e2; }
 .stock-check-pagination { justify-content: center; padding: 12px; }
 .stock-check-table-wrap > .app-table-shell { overflow-x: auto; overscroll-behavior-x: contain; }
+.stock-check-table-wrap .app-table { min-width: 760px; table-layout: auto; }
+.stock-check-table-wrap .app-table th {
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--header-fill);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.stock-check-table-wrap .app-table td {
+  height: var(--table-row-height);
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.stock-check-table-wrap .app-table th:first-child,
+.stock-check-table-wrap .app-table td:first-child { min-width: 150px; }
+.stock-check-table-wrap .app-table th:nth-child(2),
+.stock-check-table-wrap .app-table td:nth-child(2) { min-width: 140px; }
+.stock-check-table-wrap .app-table th:nth-child(n + 5):not(:last-child),
+.stock-check-table-wrap .app-table td:nth-child(n + 5):not(:last-child) { text-align: right; }
+.stock-check-table-wrap .app-table th:last-child,
+.stock-check-table-wrap .app-table td:last-child { min-width: 150px; text-align: center; }
 .stock-check-modal-backdrop { z-index: 1500; }
 .stock-check-form,
 .stock-check-detail { width: min(1100px, calc(100vw - 32px)); max-height: min(92dvh, 940px); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
