@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getUserPermissions } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/client";
+import { watchUserAccess } from "@/lib/watch-user-access";
 
 export type UserAccess = NonNullable<
   Awaited<ReturnType<typeof getUserPermissions>>
@@ -15,27 +16,19 @@ export function useUserAccess() {
   const [access, setAccess] = useState<UserAccess | undefined>();
 
   useEffect(() => {
-    let active = true;
-
-    const refreshAccess = () => {
-      getUserPermissions().then((value) => {
-        if (!active) return;
-        setAccess(value ?? undefined);
-        if (!value) router.replace("/login");
-      });
-    };
-
-    refreshAccess();
-    const { data: listener } = supabase.auth.onAuthStateChange(refreshAccess);
-
-    return () => {
-      active = false;
-      listener.subscription.unsubscribe();
-    };
+    return watchUserAccess({
+      subscribe: (listener) => {
+        const { data } = supabase.auth.onAuthStateChange(listener);
+        return () => data.subscription.unsubscribe();
+      },
+      loadAccess: () => getUserPermissions({ throwOnError: true }),
+      onAccess: (value) => setAccess(value ?? undefined),
+      onSessionEnded: () => router.replace("/login"),
+    });
   }, [router, supabase]);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.replace("/login");
   }, [router, supabase]);
 
