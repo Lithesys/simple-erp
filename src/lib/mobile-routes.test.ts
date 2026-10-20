@@ -12,6 +12,8 @@ describe("responsive route mapping", () => {
       "/mobile/management/products",
     );
     expect(toMobileRoute("/management/purchase")).toBe("/mobile/purchases");
+    expect(toMobileRoute("/stock-check")).toBe("/mobile/stock-check");
+    expect(toDesktopRoute("/mobile/stock-check")).toBe("/stock-check");
     expect(toDesktopRoute("/mobile/purchases")).toBe("/management/purchase");
     expect(toMobileRoute("/mobile/management/purchase")).toBe(
       "/mobile/purchases",

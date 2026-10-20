@@ -8,6 +8,7 @@ const routePairs = [
   ["/management/price-lists", "/mobile/management/price-lists"],
   ["/management/products", "/mobile/management/products"],
   ["/management/purchase", "/mobile/purchases"],
+  ["/stock-check", "/mobile/stock-check"],
   ["/management/roles", "/mobile/management/roles"],
   ["/pos", "/mobile/pos"],
 ] as const;

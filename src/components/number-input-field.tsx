@@ -16,6 +16,7 @@ type Props = {
   inputRef?: React.Ref<HTMLInputElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   selectOnClick?: boolean;
+  disabled?: boolean;
 };
 
 const formatter = new Intl.NumberFormat("en-US", {
@@ -62,6 +63,7 @@ export function NumberInputField({
   inputRef,
   onKeyDown,
   selectOnClick = false,
+  disabled = false,
 }: Props) {
   const [isFocused, setIsFocused] = useState(false);
   const [draft, setDraft] = useState(() => String(value));
@@ -72,6 +74,7 @@ export function NumberInputField({
       ref={inputRef}
       className={className}
       style={style}
+      disabled={disabled}
       inputMode="decimal"
       aria-label={ariaLabel}
       value={isFocused ? draft : formatValue(value)}

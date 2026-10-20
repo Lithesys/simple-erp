@@ -45,6 +45,15 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
       "purchases.approve",
     ],
   },
+  stockCheck: {
+    anyOf: [
+      "stock_checks.read",
+      "stock_checks.create",
+      "stock_checks.update",
+      "stock_checks.delete",
+      "stock_checks.complete",
+    ],
+  },
   priceLists: { allOf: ["price_lists.manage"] },
   accounts: { allOf: ["accounts.manage"] },
   roles: { allOf: ["roles.manage"] },
@@ -92,6 +101,16 @@ const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   "purchases.delete": { allOf: ["purchases.delete"] },
   "purchases.approve": { allOf: ["purchases.approve", "products.cost.read"] },
   "purchases.viewCost": { allOf: ["products.cost.read"] },
+  "stockChecks.list": {
+    anyOf: ["stock_checks.read", "stock_checks.update", "stock_checks.delete", "stock_checks.complete"],
+  },
+  "stockChecks.read": { allOf: ["stock_checks.read"] },
+  "stockChecks.create": { allOf: ["stock_checks.create"] },
+  "stockChecks.update": { allOf: ["stock_checks.update"] },
+  "stockChecks.delete": { allOf: ["stock_checks.delete"] },
+  "stockChecks.complete": { allOf: ["stock_checks.complete"] },
+  "stockChecks.saveDraft": { allOf: ["stock_checks.create"] },
+  "stockChecks.export": { allOf: ["stock_checks.export"] },
 };
 
 function matchesPolicy(
@@ -155,6 +174,7 @@ describe("protected page permission rules", () => {
     expect(getLandingPath(["orders.read_all"])).toBe("/dashboard");
     expect(getLandingPath(["products.read"])).toBe("/management/products");
     expect(getLandingPath(["purchases.create"])).toBe("/management/purchase");
+    expect(getLandingPath(["stock_checks.create"])).toBe("/stock-check");
     expect(getLandingPath(["customers.read"])).toBe("/management/customers");
     expect(getLandingPath(["debts.read"])).toBe("/debt");
     expect(getLandingPath(["price_lists.manage"])).toBe(

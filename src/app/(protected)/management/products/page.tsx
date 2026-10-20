@@ -21,6 +21,11 @@ export function ProductsPage({
     <ProductManagement
       canCreate={canPerformAction("products.create", access.permissions)}
       canUpdate={canPerformAction("products.update", access.permissions)}
+      canAdjustStock={
+        canPerformAction("stockChecks.create", access.permissions) &&
+        canPerformAction("stockChecks.complete", access.permissions)
+      }
+      canViewStockChecks={canPerformAction("stockChecks.list", access.permissions)}
       canUpdateCost={canPerformAction(
         "products.updateCost",
         access.permissions,

@@ -67,6 +67,7 @@ type Draft = {
   name: string;
   unit: string;
   stock: string;
+  originalStock?: string;
   cost: string;
   prices: Record<string, string>;
   bundleItems: { product_id: string; quantity: string }[];
@@ -85,6 +86,7 @@ type Movement = {
   purchase_no: string | null;
   source_date: string | null;
   is_cancelled: boolean;
+  stock_check_id: string | null;
 };
 type ExportProduct = {
   id: string;
@@ -128,6 +130,8 @@ function inventoryCapital(product: Product): number {
 export function ProductManagement({
   canCreate,
   canUpdate,
+  canAdjustStock,
+  canViewStockChecks,
   canUpdateCost,
   canViewCost,
   canArchive,
@@ -135,6 +139,8 @@ export function ProductManagement({
 }: {
   canCreate: boolean;
   canUpdate: boolean;
+  canAdjustStock: boolean;
+  canViewStockChecks: boolean;
   canUpdateCost: boolean;
   canViewCost: boolean;
   canArchive: boolean;
@@ -541,6 +547,7 @@ export function ProductManagement({
       name: product.name,
       unit: product.unit,
       stock: String(product.stock),
+      originalStock: String(product.stock),
       cost: String(productCost(product)),
       prices,
       bundleItems: (product.bundle_items ?? []).map((item) => ({
@@ -576,6 +583,16 @@ export function ProductManagement({
       if (!values.name.trim()) throw new Error("Vui lòng nhập tên hàng hóa.");
       const stock = Number(values.stock);
       const cost = Number(values.cost);
+      const stockChangedByUser =
+        Boolean(values.id) &&
+        values.kind === "product" &&
+        values.originalStock !== undefined &&
+        stock !== Number(values.originalStock);
+      if (
+        stockChangedByUser &&
+        !canAdjustStock
+      )
+        throw new Error("Cần quyền tạo và hoàn thành phiếu kiểm kho để điều chỉnh tồn.");
       if (
         values.kind === "product" &&
         (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0)
@@ -629,7 +646,7 @@ export function ProductManagement({
           .update({
             name: values.name.trim(),
             unit: values.unit.trim() || "cái",
-            ...(values.kind === "product" ? { stock } : {}),
+            ...(stockChangedByUser ? { stock } : {}),
           })
           .eq("id", productId);
         if (updateError) throw updateError;
@@ -974,6 +991,12 @@ export function ProductManagement({
   }
 
   function openMovementSource(movement: Movement) {
+    if (movement.stock_check_id && canViewStockChecks) {
+      const query = new URLSearchParams({ stockCheckId: movement.stock_check_id });
+      announceAppNavigationStart();
+      router.push(`${isMobileRoute ? "/mobile/stock-check" : "/stock-check"}?${query}`);
+      return;
+    }
     if (movement.order_id) {
       announceAppNavigationStart();
       router.push(
@@ -1965,7 +1988,8 @@ export function ProductManagement({
                                         {filteredMovements.map((movement) => {
                                           const hasSource = Boolean(
                                             movement.order_id ||
-                                            movement.purchase_order_id,
+                                            movement.purchase_order_id ||
+                                            (movement.stock_check_id && canViewStockChecks),
                                           );
                                           return (
                                             <article
@@ -2092,7 +2116,8 @@ export function ProductManagement({
                                         {filteredMovements.map((movement) => {
                                           const hasSource = Boolean(
                                             movement.order_id ||
-                                            movement.purchase_order_id,
+                                            movement.purchase_order_id ||
+                                            (movement.stock_check_id && canViewStockChecks),
                                           );
                                           return (
                                             <tr
@@ -2416,6 +2441,7 @@ export function ProductManagement({
                         <NumberInputField
                           step={DECIMAL_INPUT_STEP}
                           value={field.value}
+                          disabled={Boolean(draft.id) && !canAdjustStock}
                           onChange={field.onChange}
                         />
                       )}

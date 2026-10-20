@@ -8,7 +8,7 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 | ---------- | -------------------- | ------------------------------------------------------------------------------------- |
 | Hàng hóa   | `products.read`      | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá.                        |
 | Hàng hóa   | `products.create`    | Tạo hàng hóa.                                                                         |
-| Hàng hóa   | `products.update`    | Sửa tên, đơn vị, tồn kho và giá hàng hóa.                                             |
+| Hàng hóa   | `products.update`    | Sửa tên, đơn vị và giá hàng hóa. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
 | Hàng hóa   | `products.archive`   | Ngừng kinh doanh hàng hóa.                                                            |
 | Hàng hóa   | `products.cost.read` | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                 |
 | Bán hàng   | `sales.create`       | Tạo và thanh toán đơn hàng.                                                           |
@@ -21,6 +21,12 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 | Nhập hàng  | `purchases.update`   | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.    |
 | Nhập hàng  | `purchases.delete`   | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho.                                     |
 | Nhập hàng  | `purchases.approve`  | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`. |
+| Kiểm kho   | `stock_checks.read` | Xem danh sách, chi tiết và lịch sử phiếu kiểm kho. |
+| Kiểm kho   | `stock_checks.create` | Tạo và lưu tạm phiếu kiểm kho. |
+| Kiểm kho   | `stock_checks.update` | Sửa phiếu kiểm kho; sửa phiếu đã hoàn thành cần thêm quyền hoàn thành. |
+| Kiểm kho   | `stock_checks.delete` | Xóa phiếu tạm; hủy phiếu đã hoàn thành cần thêm quyền hoàn thành. |
+| Kiểm kho   | `stock_checks.complete` | Hoàn thành phiếu và cập nhật chênh lệch tồn kho. |
+| Kiểm kho   | `stock_checks.export` | Xuất dữ liệu kiểm kho; giá trị lệch chỉ xuất hiện khi có `products.cost.read`. |
 | Khách hàng | `customers.create`  | Thêm khách hàng.                                                                       |
 | Khách hàng | `customers.read`    | Tìm và xem khách hàng.                                                                 |
 | Khách hàng | `customers.update`  | Sửa khách hàng.                                                                        |
@@ -34,6 +40,10 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 Quyền xem, tạo, sửa, xóa và duyệt đơn nhập được cấp riêng, không dùng một quyền `purchases.manage` chung. Người có `purchases.create` có thể lưu đơn ở trạng thái **Đợi duyệt**. Form và kết quả tìm hàng không hiển thị giá nếu thiếu `products.cost.read`; database lưu giá tạm bằng 0 và không trả các giá trị này khi đọc đơn.
 
 Người sửa đơn cần `purchases.update`; theo cấu hình hiện tại, form sửa đơn cần thêm `products.cost.read`. Người duyệt cần `purchases.approve` và `products.cost.read`. Để người duyệt mở chi tiết đơn, cấp thêm `purchases.read`; để họ sửa giá trước khi duyệt, cấp thêm `purchases.update`. Database từ chối mỗi thao tác khi thiếu quyền tương ứng.
+
+## Kiểm kho
+
+Tạo phiếu tạm yêu cầu `stock_checks.create`; sửa phiếu yêu cầu `stock_checks.update`; hoàn thành yêu cầu `stock_checks.complete`. Sửa phiếu đã hoàn thành yêu cầu cả quyền sửa và hoàn thành. Xóa phiếu tạm yêu cầu `stock_checks.delete`; hủy phiếu đã hoàn thành yêu cầu thêm `stock_checks.complete` và đảo phần chênh lệch đã áp dụng vào tồn hiện tại. Mọi điều chỉnh tồn kho trực tiếp ở trang hàng hóa cũng cần quyền tạo và hoàn thành phiếu; database tự tạo phiếu liên kết. Giá trị lệch và giá vốn chỉ được đọc/xuất khi có `products.cost.read`.
 
 ## Lợi nhuận đơn hàng
 

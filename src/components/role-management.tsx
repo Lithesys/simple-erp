@@ -29,7 +29,7 @@ const permissionCategories = [
     permissions: [
       { permission: "products.read", label: "Xem hàng hóa" },
       { permission: "products.create", label: "Tạo hàng hóa" },
-      { permission: "products.update", label: "Sửa hàng hóa, giá và tồn kho" },
+      { permission: "products.update", label: "Sửa tên, đơn vị và giá hàng hóa" },
       { permission: "products.archive", label: "Ngừng kinh doanh hàng hóa" },
       { permission: "products.cost.read", label: "Xem giá vốn" },
     ],
@@ -89,6 +89,17 @@ const permissionCategories = [
       { permission: "purchases.update", label: "Sửa đơn nhập hàng" },
       { permission: "purchases.delete", label: "Xóa hoặc hủy đơn nhập hàng" },
       { permission: "purchases.approve", label: "Duyệt đơn và nhập kho" },
+    ],
+  },
+  {
+    category: "Kiểm kho",
+    permissions: [
+      { permission: "stock_checks.read", label: "Xem phiếu kiểm kho" },
+      { permission: "stock_checks.create", label: "Tạo và lưu tạm phiếu kiểm kho" },
+      { permission: "stock_checks.update", label: "Sửa phiếu kiểm kho" },
+      { permission: "stock_checks.delete", label: "Xóa phiếu tạm hoặc hủy phiếu đã xong" },
+      { permission: "stock_checks.complete", label: "Hoàn thành hoặc hủy phiếu, cập nhật tồn kho" },
+      { permission: "stock_checks.export", label: "Xuất dữ liệu kiểm kho" },
     ],
   },
   {

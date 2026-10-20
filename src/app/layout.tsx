@@ -11,6 +11,7 @@ import "./styles/shared-interactions.css";
 import "./styles/management.css";
 import "./styles/pages/products.css";
 import "./styles/pages/purchase.css";
+import "./styles/pages/stock-check.css";
 import "./styles/management-controls.css";
 import "./styles/pages/pos-records.css";
 import "./styles/tables.css";

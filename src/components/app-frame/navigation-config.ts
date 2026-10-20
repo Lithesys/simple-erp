@@ -45,6 +45,11 @@ export const APP_NAVIGATION: NavGroup[] = [
         page: "purchase",
       },
       {
+        href: "/stock-check",
+        label: "Kiểm kho",
+        page: "stockCheck",
+      },
+      {
         href: "/management/price-lists",
         label: "Quản lý bảng giá",
         page: "priceLists",

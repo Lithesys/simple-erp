@@ -22,6 +22,10 @@ Database changes live in timestamped files under `supabase/migrations/`. Each mi
 
 The prepared script is [20261010020929_plan_10_09_01_debts.sql](../supabase/rollbacks/20261010020929_plan_10_09_01_debts.sql). It removes the debt RPC/table, strips only the `debts.*` permissions, and restores the pre-feature `customers_read` policy. Dropping the table deletes all debt rows, so export them first if rollback occurs after users have created records.
 
+## Stock check documents
+
+If rolling back, apply the scripts in reverse migration order: [20261020032218_stock_check_rpc_table_policies.sql](../supabase/rollbacks/20261020032218_stock_check_rpc_table_policies.sql) removes the RPC-only policies and restores authenticated table grants, then [20261020032037_stock_check_documents.sql](../supabase/rollbacks/20261020032037_stock_check_documents.sql) removes stock-check documents, line snapshots, event history, and the movement link while leaving current product stock unchanged. Export all stock-check documents before rolling back the feature because its audit history is deleted.
+
 ## Debt type catalog rollback
 
 The prepared script is [20261010035743_debt_item_catalog.sql](../supabase/rollbacks/20261010035743_debt_item_catalog.sql). It removes the type catalog and its ID relationship, then restores the previous `search_debts` RPC. Debt rows keep their text labels when a type is deleted, so historical detail survives deletion. Renaming a type updates linked debt labels too; export the catalog and affected debt rows before rollback if the earlier names must be recovered.
