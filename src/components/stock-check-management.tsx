@@ -395,7 +395,7 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
           </select></label>
         </div>
       </section>
-      <div className="stock-check-results">
+      <section className="card stock-check-results">
         <MobileTableToolbarMetrics metrics={[
           { label: "Số phiếu", value: formatQuantity(total) },
           { label: "Tổng SL lệch", value: formatQuantity(deltaTotal) },
@@ -419,7 +419,7 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
             <AppButton variant="default" type="button" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage((current) => current + 1)}>Sau</AppButton>
           </div>}
         </div>
-      </div>
+      </section>
     </div> : <div className="card stock-check-create-only"><p>Bạn được cấp quyền tạo phiếu kiểm kho.</p></div>}
 
     {formOpen && <div className="modal-backdrop stock-check-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setFormOpen(false); }}>
