@@ -384,41 +384,43 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
       </div>
     </div>
     {error && !formOpen && <div className="alert" role="alert">{error}</div>}
-    {canList && <section className="card stock-check-filter" aria-label="Tìm và lọc phiếu kiểm kho">
-      <div className="stock-check-filter-heading">Tìm và lọc phiếu kiểm kho</div>
-      <div className="stock-check-filter-grid">
-        <label><span>Mã phiếu hoặc ghi chú</span><SearchInputField value={query} onChange={updateQuery} onClear={() => updateQuery("")} placeholder="Tìm phiếu kiểm kho" aria-label="Tìm phiếu kiểm kho" /></label>
-        <label><span>Ngày tạo phiếu</span><DateRangeInput start={dateRange.from} end={dateRange.to} onChange={updateDateRange} ariaLabel="Lọc phiếu kiểm kho theo ngày" /></label>
-        <label><span>Trạng thái</span><select className="field" value={status} onChange={(event) => updateStatus(event.target.value as typeof status)} aria-label="Lọc trạng thái phiếu kiểm kho">
-          <option value="all">Tất cả</option><option value="draft">Lưu tạm</option><option value="completed">Đã hoàn thành</option><option value="cancelled">Đã hủy</option>
-        </select></label>
+    {canList ? <div className="stock-check-workspace">
+      <section className="card stock-check-filter" aria-label="Tìm và lọc phiếu kiểm kho">
+        <div className="stock-check-filter-heading">Tìm và lọc phiếu kiểm kho</div>
+        <div className="stock-check-filter-grid">
+          <label><span>Ngày tạo phiếu</span><DateRangeInput start={dateRange.from} end={dateRange.to} onChange={updateDateRange} ariaLabel="Lọc phiếu kiểm kho theo ngày" /></label>
+          <label><span>Mã phiếu hoặc ghi chú</span><SearchInputField value={query} onChange={updateQuery} onClear={() => updateQuery("")} placeholder="Tìm phiếu kiểm kho" aria-label="Tìm phiếu kiểm kho" /></label>
+          <label><span>Trạng thái</span><select className="field" value={status} onChange={(event) => updateStatus(event.target.value as typeof status)} aria-label="Lọc trạng thái phiếu kiểm kho">
+            <option value="all">Tất cả</option><option value="draft">Lưu tạm</option><option value="completed">Đã hoàn thành</option><option value="cancelled">Đã hủy</option>
+          </select></label>
+        </div>
+      </section>
+      <div className="stock-check-results">
+        <MobileTableToolbarMetrics metrics={[
+          { label: "Số phiếu", value: formatQuantity(total) },
+          { label: "Tổng SL lệch", value: formatQuantity(deltaTotal) },
+          ...(canViewCost ? [{ label: "Giá trị lệch", value: formatVnd(valueTotal) }] : []),
+        ]} />
+        <div className="stock-check-table-wrap">
+          <DataTable
+            rows={pageRows}
+            columns={columns}
+            rowKey={(row) => row.id}
+            empty={error ? <p className="muted">Không tải được phiếu kiểm kho.</p> : <p className="muted">Chưa có phiếu kiểm kho phù hợp.</p>}
+            storageKey="stock-checks"
+            title="Danh sách phiếu kiểm kho"
+            toolbarSummary={<span>{formatQuantity(total)} phiếu</span>}
+            serverSort={{ value: sort, onChange: updateSort }}
+            totalRows={total}
+          />
+          {rows.length > pageSize && <div className="stock-check-pagination">
+            <AppButton variant="default" type="button" disabled={page === 0} onClick={() => setPage((current) => Math.max(current - 1, 0))}>Trước</AppButton>
+            <span>{page + 1} / {Math.ceil(rows.length / pageSize)}</span>
+            <AppButton variant="default" type="button" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage((current) => current + 1)}>Sau</AppButton>
+          </div>}
+        </div>
       </div>
-    </section>}
-    {canList ? <>
-      <MobileTableToolbarMetrics metrics={[
-        { label: "Số phiếu", value: formatQuantity(total) },
-        { label: "Tổng SL lệch", value: formatQuantity(deltaTotal) },
-        ...(canViewCost ? [{ label: "Giá trị lệch", value: formatVnd(valueTotal) }] : []),
-      ]} />
-      <div className="stock-check-table-wrap">
-        <DataTable
-          rows={pageRows}
-          columns={columns}
-          rowKey={(row) => row.id}
-          empty={error ? <p className="muted">Không tải được phiếu kiểm kho.</p> : <p className="muted">Chưa có phiếu kiểm kho phù hợp.</p>}
-          storageKey="stock-checks"
-          title="Danh sách phiếu kiểm kho"
-          toolbarSummary={<span>{formatQuantity(total)} phiếu</span>}
-          serverSort={{ value: sort, onChange: updateSort }}
-          totalRows={total}
-        />
-        {rows.length > pageSize && <div className="stock-check-pagination">
-          <AppButton variant="default" type="button" disabled={page === 0} onClick={() => setPage((current) => Math.max(current - 1, 0))}>Trước</AppButton>
-          <span>{page + 1} / {Math.ceil(rows.length / pageSize)}</span>
-          <AppButton variant="default" type="button" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage((current) => current + 1)}>Sau</AppButton>
-        </div>}
-      </div>
-    </> : <div className="card stock-check-create-only"><p>Bạn được cấp quyền tạo phiếu kiểm kho.</p></div>}
+    </div> : <div className="card stock-check-create-only"><p>Bạn được cấp quyền tạo phiếu kiểm kho.</p></div>}
 
     {formOpen && <div className="modal-backdrop stock-check-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setFormOpen(false); }}>
       <form ref={formRef} className="modal card stock-check-form" role="dialog" aria-modal="true" aria-label={formId ? `Sửa ${formNo}` : "Tạo phiếu kiểm kho"} onSubmit={(event) => { event.preventDefault(); void save(formId && selected?.status === "completed" ? "complete" : "draft"); }}>
