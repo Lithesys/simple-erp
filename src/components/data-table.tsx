@@ -43,7 +43,6 @@ function actionNodes(node: React.ReactNode): React.ReactNode[] {
         : [child],
   );
 }
-
 function ActionCell({ children }: { children: React.ReactNode }) {
   const items = actionNodes(children);
   const [open, setOpen] = useState(false);
@@ -76,7 +75,8 @@ function ActionCell({ children }: { children: React.ReactNode }) {
   if (items.length <= 2) return <div className="action-list">{items}</div>;
   return (
     <div className="action-menu">
-      <AppButton variant="ghost"
+      <AppButton
+        variant="ghost"
         ref={triggerRef}
         type="button"
         className="action-menu-trigger"
@@ -248,10 +248,14 @@ export function DataTable<T>({
     if (
       source === target ||
       columns.find(
-        (column) => column.key === source && (column.dragDisabled || column.draggable === false),
+        (column) =>
+          column.key === source &&
+          (column.dragDisabled || column.draggable === false),
       ) ||
       columns.find(
-        (column) => column.key === target && (column.dragDisabled || column.draggable === false),
+        (column) =>
+          column.key === target &&
+          (column.dragDisabled || column.draggable === false),
       )
     )
       return;
@@ -283,13 +287,16 @@ export function DataTable<T>({
             sort={sort}
             onChange={serverSort.onChange}
           />
-          <AppButton variant="default"
+          <AppButton
+            variant="default"
             type="button"
-
+            iconLeft={<FaTable />}
+            className="max-w-none!"
+            aria-label="Hiện cột"
             aria-expanded={columnMenu}
             onClick={() => setColumnMenu((value) => !value)}
           >
-            <FaTable /> Cột
+            Cột
           </AppButton>
           {columnMenu && (
             <div className="column-menu" role="group" aria-label="Hiện cột">

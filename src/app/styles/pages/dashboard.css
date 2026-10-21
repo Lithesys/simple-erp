@@ -116,8 +116,9 @@
   padding: 6px 12px;
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 12px;
   text-decoration: none;
+  white-space: nowrap;
 }
 .workspace-switch a[aria-current="page"] {
   background: var(--primary);

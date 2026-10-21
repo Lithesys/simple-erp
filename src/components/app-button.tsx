@@ -4,11 +4,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { mergeClassNames } from "@/lib/class-names";
 
 export type AppButtonVariant =
-  | "primary"
-  | "secondary"
-  | "ghost"
-  | "danger"
-  | "default";
+  "primary" | "secondary" | "ghost" | "danger" | "default";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant: AppButtonVariant;
@@ -57,13 +53,19 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
     return (
       <button ref={ref} className={classes} {...props}>
         {iconLeft && (
-          <span className="app-button-icon app-button-icon--left" aria-hidden="true">
+          <span
+            className="app-button-icon app-button-icon--left"
+            aria-hidden="true"
+          >
             {iconLeft}
           </span>
         )}
         {children}
         {iconRight && (
-          <span className="app-button-icon app-button-icon--right" aria-hidden="true">
+          <span
+            className="app-button-icon app-button-icon--right"
+            aria-hidden="true"
+          >
             {iconRight}
           </span>
         )}

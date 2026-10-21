@@ -57,14 +57,14 @@ body {
   flex: none;
 }
 .primary-nav-link {
-  min-height: 35px;
+  min-height: 32px !important;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-radius: var(--radius-button);
-  color: var(--surface);
+  color: var(--surface) !important;
   font-size: var(--font-size-base);
   font-weight: var(--weight-medium);
   text-decoration: none;
@@ -74,10 +74,10 @@ body {
   cursor: pointer;
 }
 .primary-nav-link:hover {
-  background: rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 14%) !important;
 }
 .primary-nav-link.active {
-  background: var(--admin-nav-active);
+  background: var(--admin-nav-active) !important;
 }
 .primary-nav-link {
   font-size: 12px;

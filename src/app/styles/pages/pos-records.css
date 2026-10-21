@@ -133,7 +133,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-  max-width: min(48vw, 520px);
+  max-width: min(70vw, 900px);
   margin-left: 18px;
 }
 .pos-order-tab-list {
@@ -141,7 +141,7 @@
   align-items: stretch;
   gap: 2px;
   min-width: 0;
-  max-width: min(44vw, 470px);
+  max-width: min(70vw, 900px);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -159,12 +159,6 @@
   border-radius: 8px 8px 0 0;
   background: var(--surface-subtle);
   color: var(--primary);
-}
-.pos-order-tab-group:hover {
-  background: var(--primary-primary-subtle);
-}
-.pos-order-tab-group:hover:not(.active) {
-  background: var(--primary-subtle);
 }
 .pos-order-tab-group.active {
   background: var(--primary);
@@ -202,6 +196,12 @@
   border-radius: 6px;
   background: transparent;
   color: inherit;
+}
+.active .btn.pos-order-tab-close {
+  color: var(--surface) !important;
+}
+.active .btn.pos-order-tab-close:hover {
+  background: var(--primary-hover) !important;
 }
 .pos-order-tab-close:hover:not(:disabled) {
   background: var(--primary-hover);

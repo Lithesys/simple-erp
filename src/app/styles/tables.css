@@ -1,7 +1,16 @@
 /* Keep specialized controls on the shared button variants while preserving
    their established compact layouts. */
-.app-button--ghost.table-sort {
+.app-button.app-button--ghost.table-sort {
+  display: inline-flex;
+  width: max-content;
+  min-width: 0;
+  max-width: none;
   min-height: 0;
+  max-height: none;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -10,6 +19,15 @@
   font: inherit;
   text-transform: inherit;
   letter-spacing: inherit;
+  white-space: nowrap;
+  aspect-ratio: auto;
+}
+.app-button.app-button--ghost.table-sort > .sort-icon {
+  display: block;
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
 }
 .app-button--ghost.table-sort:hover:not(:disabled) {
   background: var(--primary-subtle);

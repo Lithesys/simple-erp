@@ -18,8 +18,7 @@ export type AppTableSort = {
 };
 
 type ColumnTitle =
-  | { title: ReactNode; label?: string }
-  | { label: string; title?: ReactNode };
+  { title: ReactNode; label?: string } | { label: string; title?: ReactNode };
 
 export type AppTableColumn<T> = ColumnTitle & {
   key: string;
@@ -171,7 +170,7 @@ export function AppTableHeaderCell<T>({
   const heading = column.title ?? column.label;
   const accessibleHeading =
     column.ariaLabel ??
-    (typeof heading === "string" ? heading : column.label ?? "cột");
+    (typeof heading === "string" ? heading : (column.label ?? "cột"));
 
   return (
     <th
@@ -315,7 +314,8 @@ export function AppTableRow({
   "data-row-index"?: number | string;
   "data-row-tone"?: string;
 }) {
-  const tone = index === undefined ? undefined : index % 2 === 0 ? "odd" : "even";
+  const tone =
+    index === undefined ? undefined : index % 2 === 0 ? "odd" : "even";
   return (
     <tr
       {...props}
@@ -419,9 +419,7 @@ export function AppTableBody<T>({
                 className={column.cellClassName}
                 align={column.align}
               >
-                {renderCell
-                  ? renderCell(column, row)
-                  : column.render?.(row)}
+                {renderCell ? renderCell(column, row) : column.render?.(row)}
               </AppTableCell>
             ))}
           </AppTableRow>

@@ -258,7 +258,8 @@ svg.lucide {
   height: 18px !important;
 }
 .data-table-tools > svg,
-.data-table-tools .btn svg {
+.data-table-tools .btn svg,
+.app-table-toolbar-tools .btn svg {
   width: 14px;
   height: 14px;
 }
