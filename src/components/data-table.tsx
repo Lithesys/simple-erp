@@ -291,12 +291,12 @@ export function DataTable<T>({
             variant="default"
             type="button"
             iconLeft={<FaTable />}
-            className="max-w-none!"
+            className="column-menu-trigger"
             aria-label="Hiện cột"
             aria-expanded={columnMenu}
             onClick={() => setColumnMenu((value) => !value)}
           >
-            Cột
+            <span className="column-menu-trigger-label">Cột</span>
           </AppButton>
           {columnMenu && (
             <div className="column-menu" role="group" aria-label="Hiện cột">

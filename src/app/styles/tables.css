@@ -29,6 +29,16 @@
   height: 14px;
   flex: 0 0 14px;
 }
+.app-table-toolbar-tools .app-button--default.column-menu-trigger {
+  width: max-content;
+  min-width: 80px;
+  max-width: none;
+  min-height: 44px;
+  padding: 0 14px;
+  gap: 8px;
+  white-space: nowrap;
+  aspect-ratio: auto;
+}
 .app-button--ghost.table-sort:hover:not(:disabled) {
   background: var(--primary-subtle);
   color: var(--primary);

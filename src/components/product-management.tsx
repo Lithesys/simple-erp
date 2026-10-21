@@ -1751,11 +1751,13 @@ export function ProductManagement({
                     <AppButton
                       variant="default"
                       type="button"
-
+                      iconLeft={<FaTable />}
+                      className="column-menu-trigger"
+                      aria-label="Hiện cột"
                       aria-expanded={columnMenuOpen}
                       onClick={() => setColumnMenuOpen((value) => !value)}
                     >
-                      <FaTable /> Cột
+                      <span className="column-menu-trigger-label">Cột</span>
                     </AppButton>
                     {columnMenuOpen && (
                       <div
