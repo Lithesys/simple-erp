@@ -266,30 +266,24 @@ export function PriceListManagement() {
                 <CircleDollarSign size={18} />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 650 }}>
-                  {list.name}{" "}
-                  {list.is_default && (
-                    <span className="badge" style={{ marginLeft: 6 }}>
-                      <Star size={11} fill="currentColor" /> Mặc định
-                    </span>
-                  )}
-                </div>
+                <div style={{ fontWeight: 650 }}>{list.name} </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
                   {list.is_active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
                 </div>
               </div>
-              {!list.is_default && list.is_active && (
-                <AppButton
-                  variant="secondary"
-
-                  onClick={() => setDefault(list)}
-                >
+              {!list.is_default && list.is_active ? (
+                <AppButton variant="secondary" onClick={() => setDefault(list)}>
                   Chọn mặc định
                 </AppButton>
+              ) : (
+                list.is_default && (
+                  <span className="badge" style={{ marginLeft: 6 }}>
+                    <Star size={12} fill="currentColor" /> Mặc định
+                  </span>
+                )
               )}
               <AppButton
                 variant="secondary"
-
                 onClick={() => {
                   renameForm.reset({ name: list.name });
                   setRenaming(list);
@@ -299,7 +293,6 @@ export function PriceListManagement() {
               </AppButton>
               <AppButton
                 variant="ghost"
-
                 title={list.is_active ? "Ngừng sử dụng" : "Kích hoạt"}
                 onClick={() => toggle(list)}
               >
@@ -377,3 +370,4 @@ export function PriceListManagement() {
     </>
   );
 }
+

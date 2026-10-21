@@ -19,6 +19,7 @@ import { useNavigationFeedback } from "@/components/app-frame/hooks/use-navigati
 import { useNavigationModel } from "@/components/app-frame/hooks/use-navigation-model";
 import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
 import { toMobileRoute } from "@/lib/mobile-routes";
+import { mergeClassNames } from "@/lib/class-names";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { pathname, isMobileRoute, desktopPathname } = useAppRoute();
@@ -63,7 +64,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className={`app-shell${isPos ? " pos-shell" : ""}${isMobileRoute ? " mobile-route" : ""}`}
+      className={mergeClassNames(
+        "app-shell",
+        isPos && "pos-shell",
+        isMobileRoute && "mobile-route",
+      )}
       aria-busy={navigationPending}
       onClickCapture={handleShellNavigationClick}
     >
@@ -168,16 +173,20 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 onMouseLeave={() => leavePrimaryMenu(label)}
                 onFocus={() => openPrimaryMenu(label)}
               >
-                <button
+                <AppButton
+                  variant="ghost"
                   type="button"
-                  className={`primary-nav-link${active ? " active" : ""}`}
+                  className={mergeClassNames(
+                    "primary-nav-link",
+                    active && "active",
+                  )}
                   aria-haspopup="menu"
                   aria-expanded={expanded}
                   aria-controls={menuId}
                   onClick={() => togglePrimaryMenu(label)}
                 >
                   <span>{label}</span>
-                </button>
+                </AppButton>
                 {expanded && (
                   <div
                     id={menuId}
@@ -239,7 +248,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         className="mobile-navigation no-print"
         inert={navigationPending}
       >
-        <button
+        <AppButton
+          variant="ghost"
           type="button"
           className="mobile-menu-backdrop"
           aria-label="Đóng menu điều hướng"
@@ -261,7 +271,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               <strong>Điều hướng</strong>
               <span>Truy cập nhanh các khu vực</span>
             </div>
-            <button
+            <AppButton
+              variant="ghost"
               type="button"
               className="mobile-more-close"
               ref={mobileMoreCloseRef}
@@ -269,7 +280,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               onClick={closeMobileMenu}
             >
               <span aria-hidden="true">×</span>
-            </button>
+            </AppButton>
           </div>
           <nav className="mobile-more-groups" aria-label="Các khu vực">
             {accessibleNav.map(({ label, children: links }) => (
@@ -309,13 +320,14 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   ›
                 </span>
               </Link>
-              <button
+              <AppButton
+                variant="ghost"
                 type="button"
                 onClick={handleMobileSignOut}
               >
                 <span>Đăng xuất</span>
                 <LogOut size={17} aria-hidden="true" />
-              </button>
+              </AppButton>
             </section>
           </nav>
         </div>
@@ -332,7 +344,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={href}
                 href={isMobileRoute ? toMobileRoute(href)! : href}
-                className={`mobile-bottom-link${active ? " active" : ""}`}
+                className={mergeClassNames(
+                  "mobile-bottom-link",
+                  active && "active",
+                )}
                 aria-current={active ? "page" : undefined}
                 onClick={closeMobileMenu}
               >
@@ -341,17 +356,21 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-          <button
+          <AppButton
+            variant="ghost"
             type="button"
             ref={mobileMoreButtonRef}
-            className={`mobile-bottom-link${mobileMenuOpen || !currentPageIsInMobileNav ? " active" : ""}`}
+            className={mergeClassNames(
+              "mobile-bottom-link",
+              (mobileMenuOpen || !currentPageIsInMobileNav) && "active",
+            )}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-more-menu"
             onClick={() => toggleMobileMenu(mobileMoreButtonRef.current)}
           >
             <MoreHorizontal size={20} strokeWidth={2} aria-hidden="true" />
             <span>Thêm</span>
-          </button>
+          </AppButton>
         </nav>
       </div>
     </div>

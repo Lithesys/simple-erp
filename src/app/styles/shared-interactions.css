@@ -62,7 +62,7 @@ select:not(:disabled),
   cursor: pointer;
 }
 .field[role="combobox"]:not(.search-input-field .field) {
-  background: var(--background);
+  background: var(--surface);
 }
 
 .daterangepicker {
@@ -166,7 +166,7 @@ select:not(:disabled),
   border-top: 1px solid var(--border-subtle) !important;
 }
 .daterangepicker .drp-buttons .drp-selected {
-  margin-right: auto;
+  font-size: 10px;
 }
 .daterangepicker .drp-buttons .btn {
   min-height: 30px;
@@ -188,10 +188,10 @@ select:not(:disabled),
   color: var(--text-primary);
 }
 .date-range-field {
-  min-width: 220px;
+  min-width: 200px;
 }
 .dashboard-date-range-field {
-  max-width: 300px;
+  max-width: 220px;
   margin-left: auto;
 }
 .app-select {
@@ -211,6 +211,27 @@ select:not(:disabled),
 }
 .Toastify__toast--error {
   color: var(--danger);
+}
+
+@media (max-width: 600px) {
+  .daterangepicker.show-calendar {
+    width: min(300px, calc(100vw - 20px)) !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+  .daterangepicker .drp-calendar.right {
+    display: none !important;
+  }
+  .daterangepicker .drp-calendar.left {
+    float: none !important;
+    width: 100% !important;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 8px !important;
+  }
+  .daterangepicker .drp-calendar.left .calendar-table,
+  .daterangepicker .drp-calendar.left .calendar-table table {
+    width: 100%;
+  }
 }
 .stock-tabs {
   display: flex;
@@ -273,7 +294,5 @@ select:not(:disabled),
   .purchase-line {
     grid-template-columns: minmax(0, 1fr) 1fr;
   }
-  .date-range-field {
-    width: 100%;
-  }
 }
+

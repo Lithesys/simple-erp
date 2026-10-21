@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
+import { mergeClassNames } from "@/lib/class-names";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1574,7 +1575,8 @@ export function ProductManagement({
               </AppButton>
               {addMenuOpen && (
                 <div className="product-add-menu__items" role="menu">
-                  <button
+                  <AppButton
+                    variant="ghost"
                     type="button"
                     role="menuitem"
                     onClick={() => {
@@ -1583,8 +1585,9 @@ export function ProductManagement({
                     }}
                   >
                     Hàng hóa
-                  </button>
-                  <button
+                  </AppButton>
+                  <AppButton
+                    variant="ghost"
                     type="button"
                     role="menuitem"
                     onClick={() => {
@@ -1593,7 +1596,7 @@ export function ProductManagement({
                     }}
                   >
                     Combo
-                  </button>
+                  </AppButton>
                 </div>
               )}
             </div>
@@ -1608,7 +1611,10 @@ export function ProductManagement({
         </div>
       )}
       <div
-        className={`product-workspace${detailProductId ? " mobile-product-detail-page" : ""}`}
+        className={mergeClassNames(
+          "product-workspace",
+          detailProductId && "mobile-product-detail-page",
+        )}
       >
         {!detailProductId && (
         <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
@@ -1670,7 +1676,10 @@ export function ProductManagement({
         </aside>
         )}
         <div
-          className={`product-results${isMobileRoute ? " mobile-product-list" : ""}`}
+          className={mergeClassNames(
+            "product-results",
+            isMobileRoute && "mobile-product-list",
+          )}
         >
           {loading ? (
             <LoadingSkeleton rows={8} />
@@ -1683,7 +1692,10 @@ export function ProductManagement({
             </section>
           ) : (
             <section
-              className={`card table-wrap${detailProductId ? " product-detail-card" : ""}`}
+              className={mergeClassNames(
+                "card table-wrap",
+                detailProductId && "product-detail-card",
+              )}
             >
               {!detailProductId && (
                 <MobileTableToolbarMetrics
@@ -1799,7 +1811,12 @@ export function ProductManagement({
                   {visibleProducts.map((product) => (
                     <Fragment key={product.id}>
                       <tr
-                        className={`product-row mobile-unified-card${isMobileRoute && !detailProductId ? " mobile-unified-card--interactive" : ""}`}
+                        className={mergeClassNames(
+                          "product-row mobile-unified-card",
+                          isMobileRoute &&
+                            !detailProductId &&
+                            "mobile-unified-card--interactive",
+                        )}
                         onClick={() => openProduct(product)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
@@ -1896,6 +1913,7 @@ export function ProductManagement({
                             {canUpdate && (
                               <AppButton
                                 variant="ghost"
+                                iconOnly
 
                                 title="Chỉnh sửa"
                                 aria-label={"Chỉnh sửa " + product.name}
@@ -1913,6 +1931,7 @@ export function ProductManagement({
                             {canArchive && (
                               <AppButton
                                 variant="danger"
+                                iconOnly
 
                                 title="Ngừng kinh doanh"
                                 aria-label={"Ngừng kinh doanh " + product.name}
@@ -1946,8 +1965,10 @@ export function ProductManagement({
                                   variant="ghost"
                                   type="button"
                                   className={
-                                    "stock-tab" +
-                                    (activeTab === "history" ? " active" : "")
+                                    mergeClassNames(
+                                      "stock-tab",
+                                      activeTab === "history" && "active",
+                                    )
                                   }
                                   role="tab"
                                   aria-selected={activeTab === "history"}
@@ -1959,8 +1980,10 @@ export function ProductManagement({
                                   variant="ghost"
                                   type="button"
                                   className={
-                                    "stock-tab" +
-                                    (activeTab === "stats" ? " active" : "")
+                                    mergeClassNames(
+                                      "stock-tab",
+                                      activeTab === "stats" && "active",
+                                    )
                                   }
                                   role="tab"
                                   aria-selected={activeTab === "stats"}
@@ -2026,7 +2049,13 @@ export function ProductManagement({
                                           return (
                                             <article
                                               key={movement.id}
-                                              className={`inventory-history-card mobile-unified-card${hasSource ? " inventory-history-card--interactive mobile-unified-card--interactive" : ""}${movement.is_cancelled ? " inventory-history-card--cancelled mobile-unified-card--cancelled" : ""}`}
+                                              className={mergeClassNames(
+                                                "inventory-history-card mobile-unified-card",
+                                                hasSource &&
+                                                  "inventory-history-card--interactive mobile-unified-card--interactive",
+                                                movement.is_cancelled &&
+                                                  "inventory-history-card--cancelled mobile-unified-card--cancelled",
+                                              )}
                                               role={
                                                 hasSource ? "button" : undefined
                                               }

@@ -82,12 +82,22 @@ export function DataExportMenu({
           role="menu"
           aria-label="Tùy chọn xuất dữ liệu"
         >
-          <button type="button" role="menuitem" onClick={handleOverview}>
+          <AppButton
+            variant="ghost"
+            type="button"
+            role="menuitem"
+            onClick={handleOverview}
+          >
             Tổng quan
-          </button>
-          <button type="button" role="menuitem" onClick={handleDetails}>
+          </AppButton>
+          <AppButton
+            variant="ghost"
+            type="button"
+            role="menuitem"
+            onClick={handleDetails}
+          >
             Chi tiết
-          </button>
+          </AppButton>
         </div>
       )}
     </div>
@@ -224,14 +234,15 @@ export function DataExportFieldModal({
           )}
         </div>
         <div className="data-export-footer">
-          <button
+          <AppButton
+            variant="ghost"
             className="data-export-select-all"
             type="button"
             disabled={busy || allKeys.length === 0}
             onClick={() => setSelectedKeys(allSelected ? [] : allKeys)}
           >
             {allSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}
-          </button>
+          </AppButton>
           <div className="form-actions">
             <AppButton
               variant="secondary"

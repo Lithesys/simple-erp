@@ -70,7 +70,7 @@
   --filter-panel-width: 264px;
   --table-row-height: 44px;
   --control-height-compact: 34px;
-  --control-height-touch: 44px;
+  --control-height-touch: 40px;
   --mobile-nav-height: 68px;
 
   /* Layer order: navigation chrome, modals, desktop dropdowns, route feedback. */
@@ -99,3 +99,4 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 }
+

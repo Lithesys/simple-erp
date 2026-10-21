@@ -2,6 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { mergeClassNames } from "@/lib/class-names";
 import { AppTable } from "@/components/app-table";
 import { ReceiptPrint } from "@/components/receipt-print";
 
@@ -1333,280 +1334,285 @@ export function OrdersManagement({
           </div>
         ) : (
           <>
-        <div>
-          <h1>Đơn hàng</h1>
-          <p>
+            <div>
+              <h1>Đơn hàng</h1>
+              <p>
                 Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách
                 hàng.
-          </p>
-        </div>
-        <DataExportMenu
-          disabled={loading || visibleTableColumnKeys.length === 0}
-          busy={exportBusy}
-          onOverview={handleExportOverview}
-          onDetails={handleOpenDetailExport}
-        />
+              </p>
+            </div>
+            <DataExportMenu
+              disabled={loading || visibleTableColumnKeys.length === 0}
+              busy={exportBusy}
+              onOverview={handleExportOverview}
+              onDetails={handleOpenDetailExport}
+            />
           </>
         )}
       </div>
       <div
-        className={`orders-workspace${detailOrderId ? " order-detail-workspace" : ""}`}
+        className={mergeClassNames(
+          "orders-workspace",
+          detailOrderId && "order-detail-workspace",
+        )}
       >
         {!detailOrderId && (
-        <aside
-          ref={filterRootRef}
-          className="product-filters card orders-filter"
-        >
-          <div className="orders-filter-date">
-            <span>Khoảng thời gian</span>
-            <DateRangeInput
-              start={draftFilters.from}
-              end={draftFilters.to}
-              ariaLabel="Lọc đơn hàng theo ngày"
-              onChange={changeDraftDates}
-            />
-          </div>
-          <AppButton
-            variant="default"
-            type="button"
-            className="orders-filter-trigger"
-            aria-expanded={filtersOpen}
-            aria-controls="orders-filter-panel"
-            onClick={toggleFilters}
+          <aside
+            ref={filterRootRef}
+            className="product-filters card orders-filter"
           >
-            <span>
-              {filters.invoice ||
-              filters.customer ||
-              filters.productSkus.length ||
-              filters.statuses.length !== 1 ||
-              filters.statuses[0] !== "completed" ? (
-                <span>
-                  {[
-                    filters.invoice && `Mã hóa đơn: ${filters.invoice}`,
-                    filters.productSkus.length > 0 &&
-                      `${filters.productSkus.length} sản phẩm`,
-                    filters.customer && `Khách hàng: ${filters.customer}`,
-                    filters.statuses.length === 0
-                      ? "Mọi trạng thái"
-                      : filters.statuses.length !== 1 ||
-                          filters.statuses[0] !== "completed"
-                        ? filters.statuses
-                            .map((status) =>
+            <div className="orders-filter-date">
+              <span>Khoảng thời gian</span>
+              <DateRangeInput
+                start={draftFilters.from}
+                end={draftFilters.to}
+                ariaLabel="Lọc đơn hàng theo ngày"
+                onChange={changeDraftDates}
+              />
+            </div>
+            <AppButton
+              variant="default"
+              type="button"
+              className="orders-filter-trigger"
+              aria-expanded={filtersOpen}
+              aria-controls="orders-filter-panel"
+              onClick={toggleFilters}
+            >
+              <span>
+                {filters.invoice ||
+                filters.customer ||
+                filters.productSkus.length ||
+                filters.statuses.length !== 1 ||
+                filters.statuses[0] !== "completed" ? (
+                  <span>
+                    {[
+                      filters.invoice && `Mã hóa đơn: ${filters.invoice}`,
+                      filters.productSkus.length > 0 &&
+                        `${filters.productSkus.length} sản phẩm`,
+                      filters.customer && `Khách hàng: ${filters.customer}`,
+                      filters.statuses.length === 0
+                        ? "Mọi trạng thái"
+                        : filters.statuses.length !== 1 ||
+                            filters.statuses[0] !== "completed"
+                          ? filters.statuses
+                              .map((status) =>
                                 status === "completed"
                                   ? "Hoàn thành"
                                   : "Đã hủy",
-                            )
-                            .join(", ")
-                        : "Hoàn thành",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              ) : (
-                <span>Lọc đơn hàng</span>
-              )}
-            </span>
-            <SlidersHorizontal size={18} aria-hidden="true" />
-          </AppButton>
-          {filtersOpen && (
-            <>
-            {isMobileRoute && (
-              <div
-                className="mobile-filter-scrim"
-                aria-hidden="true"
-                onMouseDown={() => {
-                  setFiltersOpen(false);
-                  setProductPickerOpen(false);
-                }}
-              />
-            )}
-            <div
-              ref={filterPanelRef}
-              id="orders-filter-panel"
-              className="orders-filter-panel"
-              role={isMobileRoute ? "dialog" : undefined}
-              aria-modal={isMobileRoute ? true : undefined}
-              aria-label="Lọc đơn hàng"
-              data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
-              tabIndex={-1}
-            >
-              <div className="mobile-filter-panel-heading">
-                <strong>Lọc đơn hàng</strong>
-                <AppButton
-                  variant="ghost"
-                  type="button"
-                  className="mobile-dialog-close"
-                  aria-label="Đóng bộ lọc"
-                  onClick={() => {
-                    setFiltersOpen(false);
-                    setProductPickerOpen(false);
-                  }}
-                >
-                  <X size={18} />
-                </AppButton>
-              </div>
-              <div className="orders-filter-grid">
-                <label className="form-label">
-                  Theo mã hóa đơn
-                  <AppInput
-                    className="field"
-                    placeholder="Theo mã hóa đơn"
-                    value={draftFilters.invoice}
-                    onChange={(event) =>
-                      setDraftFilters((current) => ({
-                        ...current,
-                        invoice: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <div
-                  className="form-label orders-product-filter"
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget))
+                              )
+                              .join(", ")
+                          : "Hoàn thành",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ) : (
+                  <span>Lọc đơn hàng</span>
+                )}
+              </span>
+              <SlidersHorizontal size={18} aria-hidden="true" />
+            </AppButton>
+            {filtersOpen && (
+              <>
+                {isMobileRoute && (
+                  <div
+                    className="mobile-filter-scrim"
+                    aria-hidden="true"
+                    onMouseDown={() => {
+                      setFiltersOpen(false);
                       setProductPickerOpen(false);
-                  }}
-                >
-                  Theo mã, tên hàng
-                  <AppInput
-                    className="field"
-                    role="combobox"
-                    aria-label="Tìm sản phẩm theo mã hoặc tên"
-                    aria-autocomplete="list"
-                    aria-expanded={productPickerOpen}
-                    aria-controls="orders-product-options"
-                    placeholder="Tìm mã hoặc tên sản phẩm"
-                    value={productSearch}
-                    onFocus={() => setProductPickerOpen(true)}
-                    onChange={(event) => {
-                      setProductSearch(event.target.value);
-                      setProductPickerOpen(true);
                     }}
                   />
-                  {productPickerOpen && (
-                    <div
-                      id="orders-product-options"
-                      className="orders-product-options"
-                      role="listbox"
-                      aria-label="Chọn sản phẩm"
-                      aria-multiselectable="true"
+                )}
+                <div
+                  ref={filterPanelRef}
+                  id="orders-filter-panel"
+                  className="orders-filter-panel"
+                  role={isMobileRoute ? "dialog" : undefined}
+                  aria-modal={isMobileRoute ? true : undefined}
+                  aria-label="Lọc đơn hàng"
+                  data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
+                  tabIndex={-1}
+                >
+                  <div className="mobile-filter-panel-heading">
+                    <strong>Lọc đơn hàng</strong>
+                    <AppButton
+                      variant="ghost"
+                      type="button"
+                      className="mobile-dialog-close"
+                      aria-label="Đóng bộ lọc"
+                      onClick={() => {
+                        setFiltersOpen(false);
+                        setProductPickerOpen(false);
+                      }}
                     >
-                      {productOptionsLoading ? (
-                        <span className="muted">Đang tải sản phẩm…</span>
-                      ) : productOptions.length ? (
-                        productOptions.map((product) => {
-                          const checked = draftFilters.productSkus.includes(
-                            product.sku,
-                          );
-                          return (
+                      <X size={18} />
+                    </AppButton>
+                  </div>
+                  <div className="orders-filter-grid">
+                    <label className="form-label">
+                      Theo mã hóa đơn
+                      <AppInput
+                        className="field"
+                        placeholder="Theo mã hóa đơn"
+                        value={draftFilters.invoice}
+                        onChange={(event) =>
+                          setDraftFilters((current) => ({
+                            ...current,
+                            invoice: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <div
+                      className="form-label orders-product-filter"
+                      onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget))
+                          setProductPickerOpen(false);
+                      }}
+                    >
+                      Theo mã, tên hàng
+                      <AppInput
+                        className="field"
+                        role="combobox"
+                        aria-label="Tìm sản phẩm theo mã hoặc tên"
+                        aria-autocomplete="list"
+                        aria-expanded={productPickerOpen}
+                        aria-controls="orders-product-options"
+                        placeholder="Tìm mã hoặc tên sản phẩm"
+                        value={productSearch}
+                        onFocus={() => setProductPickerOpen(true)}
+                        onChange={(event) => {
+                          setProductSearch(event.target.value);
+                          setProductPickerOpen(true);
+                        }}
+                      />
+                      {productPickerOpen && (
+                        <div
+                          id="orders-product-options"
+                          className="orders-product-options"
+                          role="listbox"
+                          aria-label="Chọn sản phẩm"
+                          aria-multiselectable="true"
+                        >
+                          {productOptionsLoading ? (
+                            <span className="muted">Đang tải sản phẩm…</span>
+                          ) : productOptions.length ? (
+                            productOptions.map((product) => {
+                              const checked = draftFilters.productSkus.includes(
+                                product.sku,
+                              );
+                              return (
+                                <AppButton
+                                  variant="ghost"
+                                  type="button"
+                                  role="option"
+                                  aria-selected={checked}
+                                  key={product.sku}
+                                  className={mergeClassNames(
+                                    "orders-product-option",
+                                    checked && "selected",
+                                  )}
+                                  onMouseDown={(event) =>
+                                    event.preventDefault()
+                                  }
+                                  onClick={() => toggleProduct(product.sku)}
+                                >
+                                  <span>
+                                    <b>{product.sku}</b>
+                                    <span>{product.product_name}</span>
+                                  </span>
+                                  {checked && (
+                                    <Check size={16} aria-hidden="true" />
+                                  )}
+                                </AppButton>
+                              );
+                            })
+                          ) : (
+                            <span className="muted">
+                              Không tìm thấy sản phẩm trong các hóa đơn bạn có
+                              quyền xem.
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {draftFilters.productSkus.length > 0 && (
+                        <div className="orders-product-chips">
+                          {draftFilters.productSkus.map((sku) => (
                             <AppButton
-                              variant="ghost"
+                              variant="default"
                               type="button"
-                              role="option"
-                              aria-selected={checked}
-                              key={product.sku}
-                              className={
-                                "orders-product-option" +
-                                (checked ? " selected" : "")
-                              }
-                              onMouseDown={(event) => event.preventDefault()}
-                              onClick={() => toggleProduct(product.sku)}
+                              className="orders-product-chip"
+                              key={sku}
+                              title={`Bỏ ${sku}`}
+                              onClick={() => toggleProduct(sku)}
                             >
-                              <span>
-                                <b>{product.sku}</b>
-                                <span>{product.product_name}</span>
-                              </span>
-                              {checked && (
-                                <Check size={16} aria-hidden="true" />
-                              )}
+                              {productOptions.find(
+                                (product) => product.sku === sku,
+                              )?.product_name || sku}
+                              <X size={13} aria-hidden="true" />
                             </AppButton>
-                          );
-                        })
-                      ) : (
-                        <span className="muted">
-                            Không tìm thấy sản phẩm trong các hóa đơn bạn có
-                            quyền xem.
-                        </span>
+                          ))}
+                        </div>
                       )}
                     </div>
-                  )}
-                  {draftFilters.productSkus.length > 0 && (
-                    <div className="orders-product-chips">
-                      {draftFilters.productSkus.map((sku) => (
-                        <AppButton
-                          variant="default"
-                          type="button"
-                          className="orders-product-chip"
-                          key={sku}
-                          title={`Bỏ ${sku}`}
-                          onClick={() => toggleProduct(sku)}
-                        >
-                            {productOptions.find(
-                              (product) => product.sku === sku,
-                            )?.product_name || sku}
-                          <X size={13} aria-hidden="true" />
-                        </AppButton>
-                      ))}
-                    </div>
-                  )}
+                    <CustomerPicker
+                      searchOnly
+                      searchLabel="Theo tên hoặc SĐT khách hàng"
+                      showSearchIcon={false}
+                      suggestionsEnabled={canSearchCustomers}
+                      disabled={false}
+                      value={draftContact}
+                      onChange={(contact) => {
+                        setDraftContact(contact);
+                        setDraftFilters((current) => ({
+                          ...current,
+                          customer: contact.name,
+                        }));
+                      }}
+                    />
+                  </div>
+                  <fieldset className="orders-filter-statuses">
+                    <legend>Trạng thái đơn hàng</legend>
+                    <label>
+                      <AppInput
+                        type="checkbox"
+                        checked={draftFilters.statuses.includes("completed")}
+                        onChange={() => toggleStatus("completed")}
+                      />
+                      Hoàn thành
+                    </label>
+                    <label>
+                      <AppInput
+                        type="checkbox"
+                        checked={draftFilters.statuses.includes("cancelled")}
+                        onChange={() => toggleStatus("cancelled")}
+                      />
+                      Đã hủy
+                    </label>
+                  </fieldset>
+                  <div className="orders-filter-actions">
+                    <AppButton
+                      variant="ghost"
+                      type="button"
+
+                      onClick={clearFilters}
+                    >
+                      Xóa bộ lọc
+                    </AppButton>
+                    <AppButton
+                      variant="primary"
+                      type="button"
+
+                      onClick={applyFilters}
+                    >
+                      Tìm kiếm
+                    </AppButton>
+                  </div>
                 </div>
-                <CustomerPicker
-                  searchOnly
-                  searchLabel="Theo tên hoặc SĐT khách hàng"
-                  showSearchIcon={false}
-                  suggestionsEnabled={canSearchCustomers}
-                  disabled={false}
-                  value={draftContact}
-                  onChange={(contact) => {
-                    setDraftContact(contact);
-                    setDraftFilters((current) => ({
-                      ...current,
-                      customer: contact.name,
-                    }));
-                  }}
-                />
-              </div>
-              <fieldset className="orders-filter-statuses">
-                <legend>Trạng thái đơn hàng</legend>
-                <label>
-                  <AppInput
-                    type="checkbox"
-                    checked={draftFilters.statuses.includes("completed")}
-                    onChange={() => toggleStatus("completed")}
-                  />
-                  Hoàn thành
-                </label>
-                <label>
-                  <AppInput
-                    type="checkbox"
-                    checked={draftFilters.statuses.includes("cancelled")}
-                    onChange={() => toggleStatus("cancelled")}
-                  />
-                  Đã hủy
-                </label>
-              </fieldset>
-              <div className="orders-filter-actions">
-                <AppButton
-                  variant="ghost"
-                  type="button"
-
-                  onClick={clearFilters}
-                >
-                  Xóa bộ lọc
-                </AppButton>
-                <AppButton
-                  variant="primary"
-                  type="button"
-
-                  onClick={applyFilters}
-                >
-                  Tìm kiếm
-                </AppButton>
-              </div>
-            </div>
-            </>
-          )}
-        </aside>
+              </>
+            )}
+          </aside>
         )}
         <div className={detailOrderId ? "order-detail-list-hidden" : ""}>
           {error && (
@@ -1628,7 +1634,7 @@ export function OrdersManagement({
                         value: formatVnd(summary.subtotal),
                       },
                       {
-                        label: "Tổng tiền khách phải trả",
+                        label: "Khách phải trả",
                         value: formatVnd(summary.total),
                       },
                     ]}
@@ -1651,8 +1657,13 @@ export function OrdersManagement({
                   />
                   {rows.length ? (
                     rows.map((order) => (
-                      <button
-                        className={`mobile-record-card order-mobile-card mobile-unified-card mobile-unified-card--interactive${order.status === "cancelled" ? " mobile-unified-card--cancelled" : ""}`}
+                      <AppButton
+                        variant="ghost"
+                        className={mergeClassNames(
+                          "mobile-record-card order-mobile-card mobile-unified-card mobile-unified-card--interactive",
+                          order.status === "cancelled" &&
+                            "mobile-unified-card--cancelled",
+                        )}
                         type="button"
                         key={order.id}
                         onClick={() => {
@@ -1664,7 +1675,7 @@ export function OrdersManagement({
                                 window.location.search +
                                 window.location.hash,
                             ),
-                          )
+                          );
                         }}
                         aria-label={`Xem đơn ${order.order_no}, ${order.customer_name}, ${formatVnd(order.total)}`}
                       >
@@ -1686,7 +1697,7 @@ export function OrdersManagement({
                           <strong>{formatVnd(order.total)}</strong>
                           <small>Giảm {formatVnd(order.discount)}</small>
                         </span>
-                      </button>
+                      </AppButton>
                     ))
                   ) : (
                     <p className="muted mobile-record-empty">
@@ -1725,8 +1736,7 @@ export function OrdersManagement({
                       </span>
                       <span> · </span>
                       <span>
-                        Tổng tiền khách phải trả:{" "}
-                        <b>{formatVnd(summary.total)}</b>
+                        Khách phải trả: <b>{formatVnd(summary.total)}</b>
                       </span>
                     </>
                   }
@@ -1786,7 +1796,10 @@ export function OrdersManagement({
       )}
       {selected && (
         <div
-          className={`modal-backdrop no-print${detailOrderId ? " order-detail-page-backdrop" : ""}`}
+          className={mergeClassNames(
+            "modal-backdrop no-print",
+            detailOrderId && "order-detail-page-backdrop",
+          )}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               closeOrderDetail();
@@ -1799,7 +1812,10 @@ export function OrdersManagement({
           }}
         >
           <form
-            className={`modal card${detailOrderId ? " order-detail-page" : ""}`}
+            className={mergeClassNames(
+              "modal card",
+              detailOrderId && "order-detail-page",
+            )}
             onSubmit={orderEditForm.handleSubmit(saveOrderEdit)}
             onTouchStart={(event) => {
               (event.currentTarget as HTMLElement).dataset.touchY = String(
@@ -1874,15 +1890,15 @@ export function OrdersManagement({
                     <ChevronLeft size={18} />
                   </AppButton>
                 ) : (
-                <AppButton
-                  variant="ghost"
-                  type="button"
+                  <AppButton
+                    variant="ghost"
+                    type="button"
 
-                  aria-label="Đóng chi tiết"
+                    aria-label="Đóng chi tiết"
                     onClick={closeOrderDetail}
-                >
-                  <X size={18} />
-                </AppButton>
+                  >
+                    <X size={18} />
+                  </AppButton>
                 )}
               </div>
             </div>
@@ -1941,7 +1957,14 @@ export function OrdersManagement({
                 </div>
                 {items.map((item, index) => (
                   <article
-                    className={`order-detail-line mobile-unified-card${!editing && item.product_id ? " mobile-unified-card--interactive" : ""}${selected.status === "cancelled" ? " mobile-unified-card--cancelled" : ""}`}
+                    className={mergeClassNames(
+                      "order-detail-line mobile-unified-card",
+                      !editing &&
+                        item.product_id &&
+                        "mobile-unified-card--interactive",
+                      selected.status === "cancelled" &&
+                        "mobile-unified-card--cancelled",
+                    )}
                     key={item.id}
                     role={!editing && item.product_id ? "button" : undefined}
                     aria-label={
@@ -2040,122 +2063,122 @@ export function OrdersManagement({
                 ))}
               </section>
             ) : (
-            <AppTable style={{ minWidth: 0 }}>
-              <thead>
-                <tr>
-                  <th>Sản phẩm</th>
-                  <th>SL</th>
-                  <th>Đơn giá</th>
-                  <th>Thành tiền</th>
-                </tr>
-                <tr className="table-summary-row">
-                  <th>Tổng</th>
-                  <th>
-                    {formatQuantity(
-                      items.reduce(
-                        (sum, item) => sum + Number(item.quantity || 0),
-                        0,
-                      ),
-                    )}
-                  </th>
-                  <th></th>
-                  <th>
-                    {formatVnd(
-                      editing
-                        ? items.reduce(
-                            (sum, item) =>
-                              sum +
-                              Math.round(
-                                  Number(item.unit_price) *
-                                    Number(item.quantity),
-                              ),
-                            0,
-                          )
-                        : selected.subtotal,
-                    )}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, index) => (
-                  <tr
-                    key={item.id}
-                    aria-label={
-                      !editing && item.product_id
-                        ? `Mở hàng hóa ${item.product_name}`
-                        : undefined
-                    }
-                    tabIndex={!editing && item.product_id ? 0 : undefined}
-                    style={
-                      !editing && item.product_id
-                        ? { cursor: "pointer" }
-                        : undefined
-                    }
-                    onClick={() => {
-                      if (!editing) openOrderProduct(item);
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        editing ||
-                        !item.product_id ||
-                        (event.key !== "Enter" && event.key !== " ")
-                      )
-                        return;
-                      event.preventDefault();
-                      openOrderProduct(item);
-                    }}
-                  >
-                    <td>
-                      {item.product_name}
-                      <div className="muted" style={{ fontSize: 10 }}>
-                        {item.sku}
-                        {item.components?.map((component) => (
-                          <div key={component.sku}>
-                            ↳ {component.product_name}:{" "}
-                            {formatQuantity(
-                              Number(item.quantity) *
-                                component.quantity_per_bundle,
-                            )}{" "}
-                            {component.unit}
-                          </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      {editing ? (
-                        <Controller
-                          control={orderEditForm.control}
-                          name={`items.${index}.quantity`}
-                          rules={{ required: true, min: 0 }}
-                          render={({ field }) => (
-                            <NumberInputField
-                              min={0}
-                              step={DECIMAL_INPUT_STEP}
-                              value={field.value}
-                              onChange={(value) =>
-                                field.onChange(Number(value))
-                              }
-                            />
-                          )}
-                        />
-                      ) : (
-                        <>
-                          {formatQuantity(item.quantity)} {item.unit}
-                        </>
+              <AppTable style={{ minWidth: 0 }}>
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>SL</th>
+                    <th>Đơn giá</th>
+                    <th>Thành tiền</th>
+                  </tr>
+                  <tr className="table-summary-row">
+                    <th>Tổng</th>
+                    <th>
+                      {formatQuantity(
+                        items.reduce(
+                          (sum, item) => sum + Number(item.quantity || 0),
+                          0,
+                        ),
                       )}
-                    </td>
-                    <td>{formatVnd(item.unit_price)}</td>
-                    <td>
+                    </th>
+                    <th></th>
+                    <th>
                       {formatVnd(
                         editing
-                          ? Number(item.unit_price) * Number(item.quantity)
-                          : item.line_total,
+                          ? items.reduce(
+                              (sum, item) =>
+                                sum +
+                                Math.round(
+                                  Number(item.unit_price) *
+                                    Number(item.quantity),
+                                ),
+                              0,
+                            )
+                          : selected.subtotal,
                       )}
-                    </td>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </AppTable>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => (
+                    <tr
+                      key={item.id}
+                      aria-label={
+                        !editing && item.product_id
+                          ? `Mở hàng hóa ${item.product_name}`
+                          : undefined
+                      }
+                      tabIndex={!editing && item.product_id ? 0 : undefined}
+                      style={
+                        !editing && item.product_id
+                          ? { cursor: "pointer" }
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (!editing) openOrderProduct(item);
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          editing ||
+                          !item.product_id ||
+                          (event.key !== "Enter" && event.key !== " ")
+                        )
+                          return;
+                        event.preventDefault();
+                        openOrderProduct(item);
+                      }}
+                    >
+                      <td>
+                        {item.product_name}
+                        <div className="muted" style={{ fontSize: 10 }}>
+                          {item.sku}
+                          {item.components?.map((component) => (
+                            <div key={component.sku}>
+                              ↳ {component.product_name}:{" "}
+                              {formatQuantity(
+                                Number(item.quantity) *
+                                  component.quantity_per_bundle,
+                              )}{" "}
+                              {component.unit}
+                            </div>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        {editing ? (
+                          <Controller
+                            control={orderEditForm.control}
+                            name={`items.${index}.quantity`}
+                            rules={{ required: true, min: 0 }}
+                            render={({ field }) => (
+                              <NumberInputField
+                                min={0}
+                                step={DECIMAL_INPUT_STEP}
+                                value={field.value}
+                                onChange={(value) =>
+                                  field.onChange(Number(value))
+                                }
+                              />
+                            )}
+                          />
+                        ) : (
+                          <>
+                            {formatQuantity(item.quantity)} {item.unit}
+                          </>
+                        )}
+                      </td>
+                      <td>{formatVnd(item.unit_price)}</td>
+                      <td>
+                        {formatVnd(
+                          editing
+                            ? Number(item.unit_price) * Number(item.quantity)
+                            : item.line_total,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </AppTable>
             )}
             <div style={{ display: "grid", gap: 8, marginTop: 15 }}>
               <div className="summary-row">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addCalendarDays,
+  buildDashboardRevenueChart,
   getReportingRangeBounds,
   summarizeDashboardOrders,
 } from "./dashboard-metrics";
@@ -25,5 +26,31 @@ describe("dashboard metrics", () => {
         { total: 75_000, order_profit_snapshots: null },
       ]),
     ).toEqual({ revenue: 200_000, orderCount: 2, profit: 28_000 });
+  });
+
+  it("shows only hours containing invoices for a single-day chart", () => {
+    expect(
+      buildDashboardRevenueChart(
+        [
+          { total: 100_000, created_at: "2026-10-20T03:10:00.000Z" },
+          { total: 25_000, created_at: "2026-10-20T03:55:00.000Z" },
+          { total: 70_000, created_at: "2026-10-20T07:05:00.000Z" },
+          { total: 999_000, created_at: "2026-10-19T16:00:00.000Z" },
+        ],
+        { from: "2026-10-20", to: "2026-10-20" },
+      ),
+    ).toEqual([
+      { label: "10:00", revenue: 125_000 },
+      { label: "14:00", revenue: 70_000 },
+    ]);
+  });
+
+  it("keeps a same-day chart empty when there are no invoices", () => {
+    expect(
+      buildDashboardRevenueChart([], {
+        from: "2026-10-20",
+        to: "2026-10-20",
+      }),
+    ).toEqual([]);
   });
 });

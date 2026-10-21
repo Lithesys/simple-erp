@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { mergeClassNames } from "@/lib/class-names";
 
 export type AppButtonVariant =
   | "primary"
@@ -11,6 +12,7 @@ export type AppButtonVariant =
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant: AppButtonVariant;
+  iconOnly?: boolean;
   iconLeft?: ReactNode;
   iconRight?: ReactNode;
 };
@@ -34,6 +36,7 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
   function AppButton(
     {
       variant,
+      iconOnly = false,
       iconLeft,
       iconRight,
       className = "",
@@ -42,15 +45,14 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
     },
     ref,
   ) {
-    const classes = [
+    const classes = mergeClassNames(
       "app-button",
       variantClasses[variant],
+      iconOnly && "app-button--icon-only",
       "btn",
       legacyVariantClasses[variant],
       className,
-    ]
-      .filter(Boolean)
-      .join(" ");
+    );
 
     return (
       <button ref={ref} className={classes} {...props}>

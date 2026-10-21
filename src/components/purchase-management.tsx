@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
+import { mergeClassNames } from "@/lib/class-names";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -1039,75 +1040,75 @@ export function PurchaseManagement({
             </AppButton>
             {filtersOpen && (
               <>
-              {isMobileRoute && (
-                <div
-                  className="mobile-filter-scrim"
-                  aria-hidden="true"
-                  onMouseDown={() => setFiltersOpen(false)}
-                />
-              )}
-              <div
-                ref={filterPanelRef}
-                id="purchase-filter-panel"
-                className="orders-filter-panel purchase-filter-panel"
-                role={isMobileRoute ? "dialog" : undefined}
-                aria-modal={isMobileRoute ? true : undefined}
-                aria-label="Tìm và lọc đơn nhập"
-                data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
-                tabIndex={-1}
-              >
-                <div className="mobile-filter-panel-heading">
-                  <strong>Tìm và lọc đơn nhập</strong>
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    className="mobile-dialog-close"
-                    aria-label="Đóng bộ lọc"
-                    onClick={() => setFiltersOpen(false)}
-                  >
-                    <X size={18} />
-                  </AppButton>
-                </div>
-                <div className="purchase-filter-grid">
-                  <label className="form-label">
-                    Theo mã đơn nhập
-                    <SearchInputField
-                      showSearchIcon={false}
-                      aria-label="Tìm mã đơn nhập"
-                      placeholder="Mã đơn nhập"
-                      value={query}
-                      onChange={setQuery}
-                      onClear={() => setQuery("")}
-                    />
-                  </label>
-                  <label className="form-label">
-                    Theo tên, mã hàng hóa
-                    <SearchInputField
-                      showSearchIcon={false}
-                      aria-label="Tìm hàng hóa trong đơn nhập"
-                      placeholder="Tìm tên hoặc mã hàng hóa"
-                      value={productFilterQuery}
-                      onChange={setProductFilterQuery}
-                      onClear={() => setProductFilterQuery("")}
-                    />
-                  </label>
-                </div>
-                <label className="form-label purchase-status-filter">
-                  Trạng thái đơn nhập
-                  <AppSelect
-                    ariaLabel="Trạng thái đơn nhập"
-                    isMulti
-                    value={statusFilters}
-                    onChange={setStatusFilters}
-                    options={[
-                      { value: "pending", label: "Đợi duyệt" },
-                      { value: "received", label: "Đã nhập hàng" },
-                      { value: "cancelled", label: "Đã hủy" },
-                    ]}
-                    placeholder="Tất cả trạng thái"
+                {isMobileRoute && (
+                  <div
+                    className="mobile-filter-scrim"
+                    aria-hidden="true"
+                    onMouseDown={() => setFiltersOpen(false)}
                   />
-                </label>
-              </div>
+                )}
+                <div
+                  ref={filterPanelRef}
+                  id="purchase-filter-panel"
+                  className="orders-filter-panel purchase-filter-panel"
+                  role={isMobileRoute ? "dialog" : undefined}
+                  aria-modal={isMobileRoute ? true : undefined}
+                  aria-label="Tìm và lọc đơn nhập"
+                  data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
+                  tabIndex={-1}
+                >
+                  <div className="mobile-filter-panel-heading">
+                    <strong>Tìm và lọc đơn nhập</strong>
+                    <AppButton
+                      variant="ghost"
+                      type="button"
+                      className="mobile-dialog-close"
+                      aria-label="Đóng bộ lọc"
+                      onClick={() => setFiltersOpen(false)}
+                    >
+                      <X size={18} />
+                    </AppButton>
+                  </div>
+                  <div className="purchase-filter-grid">
+                    <label className="form-label">
+                      Theo mã đơn nhập
+                      <SearchInputField
+                        showSearchIcon={false}
+                        aria-label="Tìm mã đơn nhập"
+                        placeholder="Mã đơn nhập"
+                        value={query}
+                        onChange={setQuery}
+                        onClear={() => setQuery("")}
+                      />
+                    </label>
+                    <label className="form-label">
+                      Theo tên, mã hàng hóa
+                      <SearchInputField
+                        showSearchIcon={false}
+                        aria-label="Tìm hàng hóa trong đơn nhập"
+                        placeholder="Tìm tên hoặc mã hàng hóa"
+                        value={productFilterQuery}
+                        onChange={setProductFilterQuery}
+                        onClear={() => setProductFilterQuery("")}
+                      />
+                    </label>
+                  </div>
+                  <label className="form-label purchase-status-filter">
+                    Trạng thái đơn nhập
+                    <AppSelect
+                      ariaLabel="Trạng thái đơn nhập"
+                      isMulti
+                      value={statusFilters}
+                      onChange={setStatusFilters}
+                      options={[
+                        { value: "pending", label: "Đợi duyệt" },
+                        { value: "received", label: "Đã nhập hàng" },
+                        { value: "cancelled", label: "Đã hủy" },
+                      ]}
+                      placeholder="Tất cả trạng thái"
+                    />
+                  </label>
+                </div>
               </>
             )}
           </aside>
@@ -1120,12 +1121,13 @@ export function PurchaseManagement({
               {isMobileRoute && (
                 <div className="mobile-record-list purchase-mobile-list">
                   <MobileTableToolbarMetrics
+                    className="grid-cols-2"
                     metrics={[
                       { label: "Tổng phiếu", value: orderTotal },
                       ...(canViewCost
                         ? [
                             {
-                              label: "Tổng số tiền phải trả cho NCC",
+                              label: "Tiền phải trả cho NCC",
                               value: formatVnd(payableTotal || 0),
                             },
                           ]
@@ -1150,7 +1152,8 @@ export function PurchaseManagement({
                         className="mobile-record-card-shell purchase-mobile-card-shell"
                         key={order.id}
                       >
-                        <button
+                        <AppButton
+                          variant="ghost"
                           className="mobile-record-card purchase-mobile-card"
                           type="button"
                           onClick={() => void openOrder(order)}
@@ -1164,14 +1167,14 @@ export function PurchaseManagement({
                           </span>
                           <span className="purchase-mobile-card-status">
                             <span
-                              className={
-                                "badge " +
-                                (order.status === "received"
+                              className={mergeClassNames(
+                                "badge",
+                                order.status === "received"
                                   ? "badge-green"
                                   : order.status === "pending"
                                     ? "badge-amber"
-                                    : "")
-                              }
+                                    : undefined,
+                              )}
                             >
                               {order.status === "received"
                                 ? "Đã nhập hàng"
@@ -1183,10 +1186,12 @@ export function PurchaseManagement({
                           {canViewCost && (
                             <span className="purchase-mobile-card-total">
                               <span>Số tiền phải trả</span>
-                              <strong>{formatVnd(Number(order.total || 0))}</strong>
+                              <strong>
+                                {formatVnd(Number(order.total || 0))}
+                              </strong>
                             </span>
                           )}
-                        </button>
+                        </AppButton>
                         <div className="mobile-record-card-actions">
                           {order.status !== "cancelled" && (
                             <>
@@ -1239,148 +1244,149 @@ export function PurchaseManagement({
                 </div>
               )}
               <div className="desktop-record-table">
-              <DataTable
-                storageKey="purchases"
-                onVisibleColumnsChange={setVisibleColumnKeys}
-                serverSort={{
-                  value: sort,
-                  onChange: setSort,
-                }}
-                rows={visibleOrders}
-                rowKey={(order) => order.id}
-                totalRows={orderTotal}
-                empty="Chưa có đơn nhập hàng phù hợp."
-                toolbarSummary={
-                  <>
-                    <span>
-                      Tổng phiếu: <b>{orderTotal}</b>
-                    </span>
-                    {canViewCost && (
-                      <>
-                        <span> · </span>
-                        <span>
-                          Tổng số tiền phải trả cho NCC:{" "}
-                          <b>{formatVnd(payableTotal || 0)}</b>
-                        </span>
-                      </>
-                    )}
-                  </>
-                }
-                columns={[
-                  {
-                    key: "purchase_no",
-                    label: "Mã đơn nhập",
-                    value: (order) => order.purchase_no,
-                    summary: `${orderTotal} phiếu`,
-                    render: (order) => <strong>{order.purchase_no}</strong>,
-                  },
-                  {
-                    key: "purchased_at",
-                    label: "Thời gian",
-                    value: (order) => order.purchased_at,
-                    render: (order) => formatDateTime(order.purchased_at),
-                  },
-                  ...(canViewCost
-                    ? [
-                        {
-                          key: "total",
-                          label: "Số tiền phải trả cho NCC",
-                          value: (order: PurchaseOrder) => Number(order.total),
-                          summary: formatVnd(payableTotal || 0),
-                          render: (order: PurchaseOrder) =>
-                            formatVnd(Number(order.total)),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: "status",
-                    label: "Trạng thái",
-                    value: (order) => order.status,
-                    render: (order) => (
-                      <span
-                        className={
-                          "badge " +
-                          (order.status === "received"
-                            ? "badge-green"
-                            : order.status === "cancelled"
-                              ? ""
-                              : "badge-amber")
-                        }
-                      >
-                        {order.status === "received"
-                          ? "Đã nhập hàng"
-                          : order.status === "cancelled"
-                            ? "Đã hủy"
-                            : "Đợi duyệt"}
+                <DataTable
+                  storageKey="purchases"
+                  onVisibleColumnsChange={setVisibleColumnKeys}
+                  serverSort={{
+                    value: sort,
+                    onChange: setSort,
+                  }}
+                  rows={visibleOrders}
+                  rowKey={(order) => order.id}
+                  totalRows={orderTotal}
+                  empty="Chưa có đơn nhập hàng phù hợp."
+                  toolbarSummary={
+                    <>
+                      <span>
+                        Tổng phiếu: <b>{orderTotal}</b>
                       </span>
-                    ),
-                  },
-                  {
-                    key: "actions",
-                    label: "Thao tác",
-                    hideable: false,
-                    render: (order: PurchaseOrder) => (
-                      <>
-                        {canRead && (
-                          <AppButton
-                            variant="ghost"
+                      {canViewCost && (
+                        <>
+                          <span> · </span>
+                          <span>
+                            Tổng số tiền phải trả cho NCC:{" "}
+                            <b>{formatVnd(payableTotal || 0)}</b>
+                          </span>
+                        </>
+                      )}
+                    </>
+                  }
+                  columns={[
+                    {
+                      key: "purchase_no",
+                      label: "Mã đơn nhập",
+                      value: (order) => order.purchase_no,
+                      summary: `${orderTotal} phiếu`,
+                      render: (order) => <strong>{order.purchase_no}</strong>,
+                    },
+                    {
+                      key: "purchased_at",
+                      label: "Thời gian",
+                      value: (order) => order.purchased_at,
+                      render: (order) => formatDateTime(order.purchased_at),
+                    },
+                    ...(canViewCost
+                      ? [
+                          {
+                            key: "total",
+                            label: "Số tiền phải trả cho NCC",
+                            value: (order: PurchaseOrder) =>
+                              Number(order.total),
+                            summary: formatVnd(payableTotal || 0),
+                            render: (order: PurchaseOrder) =>
+                              formatVnd(Number(order.total)),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: "status",
+                      label: "Trạng thái",
+                      value: (order) => order.status,
+                      render: (order) => (
+                        <span
+                          className={mergeClassNames(
+                            "badge",
+                            order.status === "received"
+                              ? "badge-green"
+                              : order.status === "cancelled"
+                                ? undefined
+                                : "badge-amber",
+                          )}
+                        >
+                          {order.status === "received"
+                            ? "Đã nhập hàng"
+                            : order.status === "cancelled"
+                              ? "Đã hủy"
+                              : "Đợi duyệt"}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "actions",
+                      label: "Thao tác",
+                      hideable: false,
+                      render: (order: PurchaseOrder) => (
+                        <>
+                          {canRead && (
+                            <AppButton
+                              variant="ghost"
 
-                            title="Xem hàng hóa"
-                            aria-label="Xem hàng hóa"
-                            onClick={() => void openOrder(order)}
-                          >
-                            <Eye size={16} />
-                            <span>Xem chi tiết</span>
-                          </AppButton>
-                        )}
-                        {order.status !== "cancelled" && (
-                          <>
-                            {canEditOrder && (
-                              <AppButton
-                                variant="ghost"
+                              title="Xem hàng hóa"
+                              aria-label="Xem hàng hóa"
+                              onClick={() => void openOrder(order)}
+                            >
+                              <Eye size={16} />
+                              <span>Xem chi tiết</span>
+                            </AppButton>
+                          )}
+                          {order.status !== "cancelled" && (
+                            <>
+                              {canEditOrder && (
+                                <AppButton
+                                  variant="ghost"
 
-                                title="Chỉnh sửa đơn nhập"
-                                aria-label="Chỉnh sửa đơn nhập"
-                                disabled={busy}
-                                onClick={() => void editOrder(order)}
-                              >
-                                <Pencil size={16} />
-                                <span>Chỉnh sửa</span>
-                              </AppButton>
-                            )}
-                            {canApprove && order.status === "pending" && (
-                              <AppButton
-                                variant="ghost"
+                                  title="Chỉnh sửa đơn nhập"
+                                  aria-label="Chỉnh sửa đơn nhập"
+                                  disabled={busy}
+                                  onClick={() => void editOrder(order)}
+                                >
+                                  <Pencil size={16} />
+                                  <span>Chỉnh sửa</span>
+                                </AppButton>
+                              )}
+                              {canApprove && order.status === "pending" && (
+                                <AppButton
+                                  variant="ghost"
 
-                                title="Duyệt và nhập kho"
-                                aria-label="Duyệt và nhập kho"
-                                disabled={busy}
-                                onClick={() => void receive(order)}
-                              >
-                                <Check size={16} />
-                                <span>Duyệt và nhập kho</span>
-                              </AppButton>
-                            )}
-                            {canDelete && (
-                              <AppButton
-                                variant="danger"
+                                  title="Duyệt và nhập kho"
+                                  aria-label="Duyệt và nhập kho"
+                                  disabled={busy}
+                                  onClick={() => void receive(order)}
+                                >
+                                  <Check size={16} />
+                                  <span>Duyệt và nhập kho</span>
+                                </AppButton>
+                              )}
+                              {canDelete && (
+                                <AppButton
+                                  variant="danger"
 
-                                title="Xóa đơn nhập"
-                                aria-label="Xóa đơn nhập"
-                                disabled={busy}
-                                onClick={() => void removeOrder(order)}
-                              >
-                                <Trash2 size={16} />
-                                <span>Xóa đơn nhập</span>
-                              </AppButton>
-                            )}
-                          </>
-                        )}
-                      </>
-                    ),
-                  },
-                ]}
-              />
+                                  title="Xóa đơn nhập"
+                                  aria-label="Xóa đơn nhập"
+                                  disabled={busy}
+                                  onClick={() => void removeOrder(order)}
+                                >
+                                  <Trash2 size={16} />
+                                  <span>Xóa đơn nhập</span>
+                                </AppButton>
+                              )}
+                            </>
+                          )}
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               </div>
             </section>
           ))}
@@ -1527,10 +1533,10 @@ export function PurchaseManagement({
                       type="button"
                       role="option"
                       aria-selected={index === activeProductIndex}
-                      className={
-                        "purchase-search-option" +
-                        (index === activeProductIndex ? " active" : "")
-                      }
+                      className={mergeClassNames(
+                        "purchase-search-option",
+                        index === activeProductIndex && "active",
+                      )}
                       onMouseEnter={() => setActiveProductIndex(index)}
                       onClick={() => addPurchaseProduct(product)}
                     >
@@ -1555,9 +1561,10 @@ export function PurchaseManagement({
               </div>
             )}
             <div
-              className={
-                "purchase-lines" + (canViewCost ? "" : " quantity-only")
-              }
+              className={mergeClassNames(
+                "purchase-lines",
+                !canViewCost && "quantity-only",
+              )}
             >
               <div
                 className="purchase-line purchase-line-header"
@@ -1746,10 +1753,10 @@ export function PurchaseManagement({
             </div>
             <div className="table-wrap purchase-detail-table-wrap">
               <AppTable
-                className={
-                  "purchase-detail-table " +
-                  (canViewCost ? "has-cost" : "without-cost")
-                }
+                className={mergeClassNames(
+                  "purchase-detail-table",
+                  canViewCost ? "has-cost" : "without-cost",
+                )}
               >
                 <thead>
                   <tr>
@@ -1864,3 +1871,4 @@ export function PurchaseManagement({
     </>
   );
 }
+

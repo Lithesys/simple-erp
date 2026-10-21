@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { mergeClassNames } from "@/lib/class-names";
 
 import { useCallback, useRef, useState } from "react";
 import { useDrag, useDrop } from "react-dnd";
@@ -109,12 +110,12 @@ export function PosCartLine({
     <>
       <div
         ref={setNode}
-        className={
-          "card pos-line" +
-          (isDragging ? " pos-line-dragging" : "") +
-          (isOver && edge && !isDragging ? ` pos-line-drop-${edge}` : "") +
-          (canEditPrice ? " pos-line-price-editable" : "")
-        }
+        className={mergeClassNames(
+          "card pos-line",
+          isDragging && "pos-line-dragging",
+          isOver && edge && !isDragging && `pos-line-drop-${edge}`,
+          canEditPrice && "pos-line-price-editable",
+        )}
         data-dnd-index={index}
       >
         <span className="muted">{index + 1}</span>

@@ -1,0 +1,16 @@
+/mobile/dashboard:
+	- Grid the "dashboard-metrics" into 3 columns even in mobile.
+	- "card table-wrap dashboard-products" hide this
+/mobile/purchases:
+	- Hide the eye icon in the card. The view already has when click on the card
+	- In the table of "purchase-lines", set the width smaller for every items until all fit in view width.
+	- Change the page to purchase"s" with "s"
+/mobile/order/:id:
+	- When user swipe left/right, navigate to the next/prev order in the list show in /orders. (just like the up/down button in web view)
+
+/mobile:
+	- When click on Filter for a popover:
+		- Show it as a "modal card" for better viewing
+	- Because the table don't have the header for sorting. Create a "Sắp xếp" button that open a modal like "Lọc"
+		- Two row for setting two fields using radio button: Cột, Hướng (A-Z, Z-A)
+		- Remember to set the default value like in the table

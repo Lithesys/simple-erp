@@ -180,9 +180,9 @@
   text-align: center;
 }
 .table-wrap td .btn {
-  min-width: 30px;
+  /* min-width: 30px;*/
   min-height: 30px;
-  padding: 0 6px;
+  /* padding: 0 6px; */
 }
 .pagination {
   min-height: 48px;
@@ -300,3 +300,4 @@
 .pos-line-drop-after::after {
   bottom: -5px;
 }
+

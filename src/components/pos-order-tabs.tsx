@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { mergeClassNames } from "@/lib/class-names";
 
 import { Plus, X } from "lucide-react";
 import { usePosOrderTabs } from "@/components/pos-order-tabs-context";
@@ -46,7 +47,10 @@ export function PosOrderTabs() {
           return (
             <div
               key={order.id}
-              className={`pos-order-tab-group${active ? " active" : ""}`}
+              className={mergeClassNames(
+                "pos-order-tab-group",
+                active && "active",
+              )}
               role="presentation"
             >
               <AppButton variant="ghost"

@@ -1,6 +1,8 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { AppTextarea } from "@/components/app-textarea";
+import { mergeClassNames } from "@/lib/class-names";
 import { ReceiptPrint } from "@/components/receipt-print";
 
 import { usePathname } from "next/navigation";
@@ -864,11 +866,12 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             )}
           </div>
           <div className="card pos-bottom">
-            <textarea
-              className="field pos-order-note"
+            <AppTextarea
+              noBorder
+              className="pos-order-note"
               aria-label="Ghi chú đơn hàng"
               placeholder="Ghi chú đơn hàng"
-              rows={2}
+              rows={1}
               maxLength={2000}
               disabled={busy}
               value={note}
@@ -883,7 +886,10 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
           </div>
         </section>
         <form
-          className={`pos-panel${mobilePanelOpen ? " mobile-pos-panel-open" : ""}`}
+          className={mergeClassNames(
+            "pos-panel",
+            mobilePanelOpen && "mobile-pos-panel-open",
+          )}
           aria-label={activeOrder.name}
           onSubmit={submitPayment}
           onTouchStart={(event) => {
@@ -911,11 +917,14 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             }
           }}
         >
-          <button
+          <AppButton
+            variant="ghost"
             className="pos-panel-top"
             type="button"
             disabled={!isMobileRoute || !isMobileViewport}
-            aria-expanded={isMobileRoute && isMobileViewport ? mobilePanelOpen : undefined}
+            aria-expanded={
+              isMobileRoute && isMobileViewport ? mobilePanelOpen : undefined
+            }
             aria-label={mobilePanelOpen ? "Thu gọn đơn hàng" : "Mở đơn hàng"}
             onClick={() => setMobilePanelOpen((current) => !current)}
           >
@@ -923,7 +932,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
               {activeOrder.name.toLocaleUpperCase("vi-VN")}
             </span>
             <span className="badge">{cart.length} dòng</span>
-          </button>
+          </AppButton>
           <Controller
             control={saleFormControl}
             name="customer"
@@ -1095,3 +1104,4 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     </>
   );
 }
+

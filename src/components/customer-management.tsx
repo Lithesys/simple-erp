@@ -2,6 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { AppTextarea } from "@/components/app-textarea";
 
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
@@ -421,11 +422,13 @@ export function CustomerManagement({
                     metrics={[{ label: "Tổng khách hàng", value: total }]}
                   />
                   <MobileSortControl
-                    columns={customerColumns.map(({ key, label, sortable }) => ({
-                      key,
-                      label,
-                      sortable,
-                    }))}
+                    columns={customerColumns.map(
+                      ({ key, label, sortable }) => ({
+                        key,
+                        label,
+                        sortable,
+                      }),
+                    )}
                     sort={sort}
                     onChange={(nextSort) => {
                       setSort(nextSort);
@@ -438,7 +441,8 @@ export function CustomerManagement({
                         className="mobile-record-card-shell"
                         key={customer.id}
                       >
-                        <button
+                        <AppButton
+                          variant="ghost"
                           className="mobile-record-card customer-mobile-card"
                           type="button"
                           onClick={() => setViewingCustomer(customer)}
@@ -449,7 +453,7 @@ export function CustomerManagement({
                             {customer.phone || "Chưa có số điện thoại"}
                           </span>
                           <span>{customer.address || "Chưa có địa chỉ"}</span>
-                        </button>
+                        </AppButton>
                         {(canUpdate || canDelete) && (
                           <div className="mobile-record-card-actions">
                             {canUpdate && (
@@ -675,8 +679,8 @@ export function CustomerManagement({
               </label>
               <label className="form-label">
                 Địa chỉ
-                <textarea
-                  className="field"
+                <AppTextarea
+                  noBorder
                   maxLength={1000}
                   {...register("address", { maxLength: 1000 })}
                 />

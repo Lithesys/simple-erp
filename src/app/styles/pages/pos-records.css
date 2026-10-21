@@ -43,7 +43,6 @@
     align-items: stretch;
   }
   .dashboard-date-range-field {
-    width: 100%;
     max-width: none;
     margin-left: 0;
   }
@@ -267,3 +266,4 @@
     max-width: min(36vw, 185px);
   }
 }
+

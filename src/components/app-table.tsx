@@ -10,6 +10,7 @@ import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa6";
 import { GripVertical } from "lucide-react";
 import { useDrag, useDrop } from "react-dnd";
 import { AppButton } from "@/components/app-button";
+import { mergeClassNames } from "@/lib/class-names";
 
 export type AppTableSort = {
   key: string;
@@ -83,13 +84,11 @@ function AppTableRoot({
       )}
       <table
         {...tableProps}
-        className={[
+        className={mergeClassNames(
           "app-table",
-          striped ? "app-table--striped" : "",
+          striped && "app-table--striped",
           className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        )}
       >
         {children}
       </table>
@@ -184,13 +183,11 @@ export function AppTableHeaderCell<T>({
             : "descending"
           : undefined
       }
-      className={[
-        isDragging ? "column-dragging" : "",
-        isOver ? "column-drop-target" : "",
-        column.headerClassName ?? "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={mergeClassNames(
+        isDragging && "column-dragging",
+        isOver && "column-drop-target",
+        column.headerClassName,
+      )}
       data-drop-edge={isOver ? edge : undefined}
       style={column.align ? { textAlign: column.align } : undefined}
     >
@@ -324,7 +321,7 @@ export function AppTableRow({
       {...props}
       data-row-index={index ?? rowIndex}
       data-row-tone={tone ?? rowTone}
-      className={`app-table-row ${className}`.trim()}
+      className={mergeClassNames("app-table-row", className)}
     />
   );
 }
@@ -339,7 +336,7 @@ export function AppTableCell({
   return (
     <td
       {...props}
-      className={`app-table-cell ${className}`.trim()}
+      className={mergeClassNames("app-table-cell", className)}
       style={{ ...props.style, ...(align ? { textAlign: align } : {}) }}
     />
   );
@@ -381,12 +378,10 @@ export function AppTableBody<T>({
         ) : (
           <AppTableRow
             key={rowKey(row)}
-            className={[
+            className={mergeClassNames(
               rowClassName?.(row, index),
-              onRowClick ? "app-table-row--clickable" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
+              onRowClick && "app-table-row--clickable",
+            )}
             index={index}
             onClick={
               onRowClick

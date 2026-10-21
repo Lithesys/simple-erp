@@ -22,10 +22,9 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
 import {
-  addCalendarDays,
+  buildDashboardRevenueChart,
   getReportingDate,
   getReportingRangeBounds,
-  REPORTING_TIME_ZONE,
   summarizeDashboardOrders,
   type DashboardOrder,
 } from "@/lib/dashboard-metrics";
@@ -33,7 +32,6 @@ import {
 type Order = DashboardOrder & { id: string; created_at: string };
 type Sold = { product_name: string; quantity: number };
 type DashboardRange = { from: string; to: string };
-type ChartPoint = { label: string; revenue: number };
 
 async function readAllPages<T>(
   loadPage: (
@@ -53,66 +51,6 @@ async function readAllPages<T>(
     if (page.length < pageSize) return rows;
     offset += pageSize;
   }
-}
-
-function dateKeyInReportingZone(value: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: REPORTING_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(value));
-}
-
-function formatDateKey(value: string) {
-  const [year, month, day] = value.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function buildRevenueChart(
-  orders: Order[],
-  range: DashboardRange,
-): ChartPoint[] {
-  const revenueByHour = new Map<number, number>();
-  const revenueByDate = new Map<string, number>();
-  const hourFormatter = new Intl.DateTimeFormat("en-GB", {
-    timeZone: REPORTING_TIME_ZONE,
-    hour: "2-digit",
-    hourCycle: "h23",
-  });
-
-  for (const order of orders) {
-    const revenue = Number(order.total || 0);
-    const dateKey = dateKeyInReportingZone(order.created_at);
-    revenueByDate.set(dateKey, (revenueByDate.get(dateKey) || 0) + revenue);
-    if (range.from && range.from === range.to && dateKey === range.from) {
-      const hour = Number(hourFormatter.format(new Date(order.created_at)));
-      revenueByHour.set(hour, (revenueByHour.get(hour) || 0) + revenue);
-    }
-  }
-
-  if (range.from && range.from === range.to) {
-    return Array.from({ length: 24 }, (_, hour) => ({
-      label: `${String(hour).padStart(2, "0")}:00`,
-      revenue: revenueByHour.get(hour) || 0,
-    }));
-  }
-
-  const dateKeys = new Set(revenueByDate.keys());
-  if (range.from && range.to) {
-    let cursor = range.from;
-    let daysAdded = 0;
-    while (cursor <= range.to && daysAdded < 366) {
-      dateKeys.add(cursor);
-      cursor = addCalendarDays(cursor, 1);
-      daysAdded += 1;
-    }
-  }
-
-  return [...dateKeys].sort().map((date) => ({
-    label: formatDateKey(date),
-    revenue: revenueByDate.get(date) || 0,
-  }));
 }
 
 export default function DashboardPage() {
@@ -209,7 +147,7 @@ export default function DashboardPage() {
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
   const sold = (data?.sold ?? []).slice(0, visibleProductLimit);
   const chart = useMemo(
-    () => buildRevenueChart(orders, range),
+    () => buildDashboardRevenueChart(orders, range),
     [orders, range],
   );
   const error = queryError instanceof Error ? queryError.message : "";

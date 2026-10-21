@@ -28,6 +28,70 @@ export type DashboardOrder = {
   order_profit_snapshots?: { profit: number } | null;
 };
 
+export type DashboardChartOrder = Pick<DashboardOrder, "total"> & {
+  created_at: string;
+};
+
+export type DashboardChartPoint = { label: string; revenue: number };
+
+export function buildDashboardRevenueChart(
+  orders: DashboardChartOrder[],
+  range: { from: string; to: string },
+): DashboardChartPoint[] {
+  const revenueByHour = new Map<number, number>();
+  const revenueByDate = new Map<string, number>();
+  const dateFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: REPORTING_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: REPORTING_TIME_ZONE,
+    hour: "2-digit",
+    hourCycle: "h23",
+  });
+
+  for (const order of orders) {
+    const createdAt = new Date(order.created_at);
+    const dateKey = dateFormatter.format(createdAt);
+    const revenue = Number(order.total || 0);
+    revenueByDate.set(dateKey, (revenueByDate.get(dateKey) || 0) + revenue);
+    if (range.from && range.from === range.to && dateKey === range.from) {
+      const hour = Number(hourFormatter.format(createdAt));
+      revenueByHour.set(hour, (revenueByHour.get(hour) || 0) + revenue);
+    }
+  }
+
+  if (range.from && range.from === range.to) {
+    return [...revenueByHour]
+      .sort(([leftHour], [rightHour]) => leftHour - rightHour)
+      .map(([hour, revenue]) => ({
+        label: `${String(hour).padStart(2, "0")}:00`,
+        revenue,
+      }));
+  }
+
+  const dateKeys = new Set(revenueByDate.keys());
+  if (range.from && range.to) {
+    let cursor = range.from;
+    let daysAdded = 0;
+    while (cursor <= range.to && daysAdded < 366) {
+      dateKeys.add(cursor);
+      cursor = addCalendarDays(cursor, 1);
+      daysAdded += 1;
+    }
+  }
+
+  return [...dateKeys].sort().map((date) => {
+    const [year, month, day] = date.split("-");
+    return {
+      label: `${day}/${month}/${year}`,
+      revenue: revenueByDate.get(date) || 0,
+    };
+  });
+}
+
 export function summarizeDashboardOrders(orders: DashboardOrder[]) {
   return orders.reduce(
     (summary, order) => ({

@@ -1,6 +1,6 @@
 import { MAX_DECIMAL_PLACES } from "@/lib/constants";
 
-export function formatVnd(value: number) {
+export function formatVnd(value = 0) {
   return (
     new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
       Math.round(value),
@@ -20,3 +20,4 @@ export function todayLocal() {
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(now);
 }
+

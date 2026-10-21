@@ -4,6 +4,7 @@ import { forwardRef } from "react";
 import { Search, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { mergeClassNames } from "@/lib/class-names";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   value: string;
@@ -24,12 +25,10 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
     },
     ref,
   ) {
-    const classes = [
+    const classes = mergeClassNames(
       showSearchIcon ? "search-input-field" : "plain-input-field",
       className,
-    ]
-      .filter(Boolean)
-      .join(" ");
+    );
 
     return (
       <label className={classes || undefined}>

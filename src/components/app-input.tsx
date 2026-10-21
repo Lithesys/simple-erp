@@ -1,18 +1,13 @@
 "use client";
 
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { mergeClassNames } from "@/lib/class-names";
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
   iconLeft?: ReactNode;
   iconRight?: ReactNode;
   wrapperClassName?: string;
 };
-
-function mergeClasses(...classes: Array<string | undefined>) {
-  return [...new Set(classes.flatMap((value) => value?.split(/\s+/) ?? []))]
-    .filter(Boolean)
-    .join(" ");
-}
 
 export const AppInput = forwardRef<HTMLInputElement, Props>(
   function AppInput(
@@ -27,7 +22,7 @@ export const AppInput = forwardRef<HTMLInputElement, Props>(
     ref,
   ) {
     const isChoice = type === "checkbox" || type === "radio";
-    const inputClassName = mergeClasses(
+    const inputClassName = mergeClassNames(
       isChoice ? "app-choice-input" : type === "hidden" ? undefined : "field",
       className,
     );
@@ -44,7 +39,7 @@ export const AppInput = forwardRef<HTMLInputElement, Props>(
 
     return (
       <span
-        className={mergeClasses(
+        className={mergeClassNames(
           "app-input-shell",
           iconLeft ? "app-input-shell--leading" : undefined,
           iconRight ? "app-input-shell--trailing" : undefined,

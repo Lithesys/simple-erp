@@ -4,6 +4,7 @@ import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
+import { mergeClassNames } from "@/lib/class-names";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 
 export function MobileOverlaySheet({
@@ -38,7 +39,7 @@ export function MobileOverlaySheet({
       <section
         ref={dialogRef}
         id={id}
-        className={`mobile-overlay-sheet ${className}`.trim()}
+        className={mergeClassNames("mobile-overlay-sheet", className)}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

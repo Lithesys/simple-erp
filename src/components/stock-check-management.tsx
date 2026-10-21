@@ -6,7 +6,13 @@ import { Check, Eye, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-import { DataTable, type DataColumn, type DataTableSort } from "@/components/data-table";
+import { AppTextarea } from "@/components/app-textarea";
+import { mergeClassNames } from "@/lib/class-names";
+import {
+  DataTable,
+  type DataColumn,
+  type DataTableSort,
+} from "@/components/data-table";
 import { DateRangeInput } from "@/components/date-range-input";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
@@ -18,7 +24,10 @@ import { createClient } from "@/lib/supabase/client";
 import { formatDateTime } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
-import { ConfirmDialog, type ConfirmRequest } from "@/components/confirm-dialog";
+import {
+  ConfirmDialog,
+  type ConfirmRequest,
+} from "@/components/confirm-dialog";
 
 type StockCheckStatus = "draft" | "completed" | "cancelled";
 type StockCheckRow = {
@@ -96,11 +105,23 @@ function numeric(value: number | null | undefined) {
   return Number(value || 0);
 }
 
-export function StockCheckManagement({ permissions }: { permissions: Permissions }) {
+export function StockCheckManagement({
+  permissions,
+}: {
+  permissions: Permissions;
+}) {
   const pathname = usePathname();
   const isMobile = pathname.startsWith("/mobile/");
   const supabase = createClient();
-  const { canList, canCreate, canUpdate, canDelete, canComplete, canExport, canViewCost } = permissions;
+  const {
+    canList,
+    canCreate,
+    canUpdate,
+    canDelete,
+    canComplete,
+    canExport,
+    canViewCost,
+  } = permissions;
   const [rows, setRows] = useState<StockCheckRow[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
@@ -121,8 +142,12 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
-  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
-  const [confirmAction, setConfirmAction] = useState<(() => Promise<void>) | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
+    null,
+  );
+  const [confirmAction, setConfirmAction] = useState<
+    (() => Promise<void>) | null
+  >(null);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const formRef = useRef<HTMLFormElement>(null);
   const openedStockCheckId = useRef<string | null>(null);
@@ -133,39 +158,64 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
       return;
     }
     try {
-      const { data, error: loadError } = await supabase.rpc("get_stock_checks", {
-        p_from: dateRange.from || null,
-        p_to: dateRange.to || null,
-        p_query: debouncedQuery,
-        p_statuses: status === "all" ? [] : [status],
-        p_sort: sort.key,
-        p_direction: sort.direction,
-        p_limit: 5000,
-        p_offset: 0,
-      });
+      const { data, error: loadError } = await supabase.rpc(
+        "get_stock_checks",
+        {
+          p_from: dateRange.from || null,
+          p_to: dateRange.to || null,
+          p_query: debouncedQuery,
+          p_statuses: status === "all" ? [] : [status],
+          p_sort: sort.key,
+          p_direction: sort.direction,
+          p_limit: 5000,
+          p_offset: 0,
+        },
+      );
       if (loadError) throw loadError;
       const result = data as { rows?: StockCheckRow[]; total?: number } | null;
       setRows(result?.rows || []);
       setTotal(Number(result?.total || 0));
       setError("");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Không tải được danh sách kiểm kho.";
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không tải được danh sách kiểm kho.";
       setError(message);
     } finally {
       finishInitialLoad();
     }
-  }, [canList, dateRange, debouncedQuery, status, sort, supabase, finishInitialLoad]);
+  }, [
+    canList,
+    dateRange,
+    debouncedQuery,
+    status,
+    sort,
+    supabase,
+    finishInitialLoad,
+  ]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void load(); }, 0);
+    const timer = window.setTimeout(() => {
+      void load();
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
   useEffect(() => {
-    const stockCheckId = new URLSearchParams(window.location.search).get("stockCheckId");
-    if (!stockCheckId || !canList || openedStockCheckId.current === stockCheckId) return;
+    const stockCheckId = new URLSearchParams(window.location.search).get(
+      "stockCheckId",
+    );
+    if (
+      !stockCheckId ||
+      !canList ||
+      openedStockCheckId.current === stockCheckId
+    )
+      return;
     openedStockCheckId.current = stockCheckId;
     void (async () => {
-      const result = await supabase.rpc("get_stock_check", { p_stock_check_id: stockCheckId });
+      const result = await supabase.rpc("get_stock_check", {
+        p_stock_check_id: stockCheckId,
+      });
       if (result.error) toast.error(result.error.message);
       else if (result.data) setSelected(result.data as StockCheckDetail);
     })();
@@ -174,23 +224,41 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
     if (!formOpen) return;
     let active = true;
     void (async () => {
-      const result = await supabase.rpc("get_stock_check_products", { p_query: productQueryDebounced });
+      const result = await supabase.rpc("get_stock_check_products", {
+        p_query: productQueryDebounced,
+      });
       if (!active) return;
       if (result.error) setError(result.error.message);
       else setProducts((result.data || []) as StockCheckProduct[]);
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [formOpen, productQueryDebounced, supabase]);
   useDialogBehavior(isMobile && formOpen, formRef, () => setFormOpen(false));
 
   const pageSize = 50;
-  const pageRows = useMemo(() => rows.slice(page * pageSize, (page + 1) * pageSize), [rows, page]);
-  const deltaTotal = useMemo(() => rows.reduce((sum, row) => sum + numeric(row.delta_total), 0), [rows]);
-  const valueTotal = useMemo(() => rows.reduce((sum, row) => sum + numeric(row.value_delta_total), 0), [rows]);
+  const pageRows = useMemo(
+    () => rows.slice(page * pageSize, (page + 1) * pageSize),
+    [rows, page],
+  );
+  const deltaTotal = useMemo(
+    () => rows.reduce((sum, row) => sum + numeric(row.delta_total), 0),
+    [rows],
+  );
+  const valueTotal = useMemo(
+    () => rows.reduce((sum, row) => sum + numeric(row.value_delta_total), 0),
+    [rows],
+  );
 
   async function openDetail(row: StockCheckRow) {
-    const { data, error: detailError } = await supabase.rpc("get_stock_check", { p_stock_check_id: row.id });
-    if (detailError) { toast.error(detailError.message); return; }
+    const { data, error: detailError } = await supabase.rpc("get_stock_check", {
+      p_stock_check_id: row.id,
+    });
+    if (detailError) {
+      toast.error(detailError.message);
+      return;
+    }
     setSelected(data as StockCheckDetail);
   }
 
@@ -205,34 +273,57 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
     setFormOpen(true);
   }
 
-  function updateQuery(value: string) { setPage(0); setQuery(value); }
-  function updateStatus(value: typeof status) { setPage(0); setStatus(value); }
-  function updateDateRange(from: string, to: string) { setPage(0); setDateRange({ from, to }); }
-  function updateSort(value: DataTableSort) { setPage(0); setSort(value); }
+  function updateQuery(value: string) {
+    setPage(0);
+    setQuery(value);
+  }
+  function updateStatus(value: typeof status) {
+    setPage(0);
+    setStatus(value);
+  }
+  function updateDateRange(from: string, to: string) {
+    setPage(0);
+    setDateRange({ from, to });
+  }
+  function updateSort(value: DataTableSort) {
+    setPage(0);
+    setSort(value);
+  }
 
   async function startEdit(row: StockCheckRow) {
-    const { data, error: detailError } = await supabase.rpc("get_stock_check", { p_stock_check_id: row.id });
-    if (detailError) { toast.error(detailError.message); return; }
+    const { data, error: detailError } = await supabase.rpc("get_stock_check", {
+      p_stock_check_id: row.id,
+    });
+    if (detailError) {
+      toast.error(detailError.message);
+      return;
+    }
     const detail = data as StockCheckDetail;
-    if (detail.items.some((item) => !item.product_id || item.stock_before == null)) {
-      toast.error("Phiếu lịch sử thiếu mặt hàng hoặc tồn kho làm mốc nên chỉ xem hoặc hủy được.");
+    if (
+      detail.items.some((item) => !item.product_id || item.stock_before == null)
+    ) {
+      toast.error(
+        "Phiếu lịch sử thiếu mặt hàng hoặc tồn kho làm mốc nên chỉ xem hoặc hủy được.",
+      );
       return;
     }
     setSelected(detail);
     setFormId(detail.id);
     setFormNo(detail.stock_check_no);
     setNote(detail.note || "");
-    setLines(detail.items.map((item) => ({
-      product: {
-        product_id: item.product_id || "",
-        sku: item.sku,
-        name: item.product_name,
-        unit: item.unit,
-        stock_before: item.stock_before,
-        unit_cost: item.unit_cost,
-      },
-      actual: item.actual_stock == null ? "" : String(item.actual_stock),
-    })));
+    setLines(
+      detail.items.map((item) => ({
+        product: {
+          product_id: item.product_id || "",
+          sku: item.sku,
+          name: item.product_name,
+          unit: item.unit,
+          stock_before: item.stock_before,
+          unit_cost: item.unit_cost,
+        },
+        actual: item.actual_stock == null ? "" : String(item.actual_stock),
+      })),
+    );
     setProductQuery("");
     setError("");
     setFormOpen(true);
@@ -240,17 +331,20 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
 
   function addProduct(product: StockCheckProduct) {
     if (lines.some((line) => line.product.product_id === product.id)) return;
-    setLines((current) => [...current, {
-      product: {
-        product_id: product.id,
-        sku: product.sku,
-        name: product.name,
-        unit: product.unit,
-        stock_before: product.stock,
-        unit_cost: product.unit_cost,
+    setLines((current) => [
+      ...current,
+      {
+        product: {
+          product_id: product.id,
+          sku: product.sku,
+          name: product.name,
+          unit: product.unit,
+          stock_before: product.stock,
+          unit_cost: product.unit_cost,
+        },
+        actual: "",
       },
-      actual: "",
-    }]);
+    ]);
     setProductQuery("");
   }
 
@@ -259,8 +353,19 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
     if (!formId && !canCreate) return;
     if (formId && !canUpdate) return;
     if (action === "complete" && !canComplete) return;
-    if (action === "complete" && (!lines.length || lines.some((line) => line.actual.trim() === "" || !Number.isFinite(Number(line.actual)) || Number(line.actual) < 0))) {
-      setError("Nhập số lượng thực tế hợp lệ cho tất cả hàng hóa trước khi hoàn thành.");
+    if (
+      action === "complete" &&
+      (!lines.length ||
+        lines.some(
+          (line) =>
+            line.actual.trim() === "" ||
+            !Number.isFinite(Number(line.actual)) ||
+            Number(line.actual) < 0,
+        ))
+    ) {
+      setError(
+        "Nhập số lượng thực tế hợp lệ cho tất cả hàng hóa trước khi hoàn thành.",
+      );
       return;
     }
     setBusy(true);
@@ -271,24 +376,36 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
         actual_stock: line.actual.trim() === "" ? null : Number(line.actual),
         sort_order: index,
       }));
-      const { data, error: saveError } = await supabase.rpc("save_stock_check", {
-        p_stock_check_id: formId,
-        p_note: note,
-        p_items: payload,
-        p_action: action,
-        p_request_id: requestId(),
-      });
+      const { data, error: saveError } = await supabase.rpc(
+        "save_stock_check",
+        {
+          p_stock_check_id: formId,
+          p_note: note,
+          p_items: payload,
+          p_action: action,
+          p_request_id: requestId(),
+        },
+      );
       if (saveError) throw saveError;
       setFormOpen(false);
       setSelected(null);
-      toast.success(action === "draft" ? "Đã lưu tạm phiếu kiểm kho." : "Đã hoàn thành phiếu kiểm kho và cập nhật tồn.");
+      toast.success(
+        action === "draft"
+          ? "Đã lưu tạm phiếu kiểm kho."
+          : "Đã hoàn thành phiếu kiểm kho và cập nhật tồn.",
+      );
       await load();
       if (canList && data) {
-        const { data: detail } = await supabase.rpc("get_stock_check", { p_stock_check_id: data });
+        const { data: detail } = await supabase.rpc("get_stock_check", {
+          p_stock_check_id: data,
+        });
         if (detail) setSelected(detail as StockCheckDetail);
       }
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Không lưu được phiếu kiểm kho.";
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Không lưu được phiếu kiểm kho.";
       setError(message);
       toast.error(message);
     } finally {
@@ -299,25 +416,45 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
   function removeDraft(row: StockCheckRow) {
     setConfirmAction(() => async () => {
       setBusy(true);
-      const { error: deleteError } = await supabase.rpc("delete_stock_check", { p_stock_check_id: row.id, p_request_id: requestId() });
+      const { error: deleteError } = await supabase.rpc("delete_stock_check", {
+        p_stock_check_id: row.id,
+        p_request_id: requestId(),
+      });
       setBusy(false);
       if (deleteError) toast.error(deleteError.message);
-      else { toast.success("Đã xóa phiếu tạm."); await load(); }
+      else {
+        toast.success("Đã xóa phiếu tạm.");
+        await load();
+      }
       setConfirmRequest(null);
     });
-    setConfirmRequest({ title: "Xóa phiếu tạm?", message: `Xóa ${row.stock_check_no}?`, confirmLabel: "Xóa phiếu" });
+    setConfirmRequest({
+      title: "Xóa phiếu tạm?",
+      message: `Xóa ${row.stock_check_no}?`,
+      confirmLabel: "Xóa phiếu",
+    });
   }
 
   function cancelCompleted(row: StockCheckRow) {
     setConfirmAction(() => async () => {
       setBusy(true);
-      const { error: cancelError } = await supabase.rpc("cancel_stock_check", { p_stock_check_id: row.id, p_request_id: requestId() });
+      const { error: cancelError } = await supabase.rpc("cancel_stock_check", {
+        p_stock_check_id: row.id,
+        p_request_id: requestId(),
+      });
       setBusy(false);
       if (cancelError) toast.error(cancelError.message);
-      else { toast.success("Đã hủy phiếu và hoàn lại chênh lệch vào tồn hiện tại."); await load(); }
+      else {
+        toast.success("Đã hủy phiếu và hoàn lại chênh lệch vào tồn hiện tại.");
+        await load();
+      }
       setConfirmRequest(null);
     });
-    setConfirmRequest({ title: "Hủy phiếu kiểm kho?", message: `Hủy ${row.stock_check_no} sẽ đảo chênh lệch đã áp dụng vào tồn hiện tại.`, confirmLabel: "Hủy phiếu" });
+    setConfirmRequest({
+      title: "Hủy phiếu kiểm kho?",
+      message: `Hủy ${row.stock_check_no} sẽ đảo chênh lệch đã áp dụng vào tồn hiện tại.`,
+      confirmLabel: "Hủy phiếu",
+    });
   }
 
   async function exportRows() {
@@ -325,147 +462,785 @@ export function StockCheckManagement({ permissions }: { permissions: Permissions
     setExporting(true);
     try {
       const columns = [
-        { key: "stock_check_no", label: "Mã phiếu", read: (row: StockCheckRow) => row.stock_check_no },
-        { key: "created_at", label: "Ngày tạo", read: (row: StockCheckRow) => formatDateTime(row.created_at) },
-        { key: "status", label: "Trạng thái", read: (row: StockCheckRow) => statuses[row.status] },
-        { key: "actor_name", label: "Người tạo", read: (row: StockCheckRow) => row.actor_name },
-        { key: "item_count", label: "Số mặt hàng", read: (row: StockCheckRow) => row.item_count },
-        { key: "delta_total", label: "Tổng SL lệch", read: (row: StockCheckRow) => row.delta_total },
-        ...(canViewCost ? [{ key: "value_delta_total", label: "Tổng giá trị lệch", read: (row: StockCheckRow) => row.value_delta_total ?? "" }] : []),
-        { key: "note", label: "Ghi chú", read: (row: StockCheckRow) => row.note },
+        {
+          key: "stock_check_no",
+          label: "Mã phiếu",
+          read: (row: StockCheckRow) => row.stock_check_no,
+        },
+        {
+          key: "created_at",
+          label: "Ngày tạo",
+          read: (row: StockCheckRow) => formatDateTime(row.created_at),
+        },
+        {
+          key: "status",
+          label: "Trạng thái",
+          read: (row: StockCheckRow) => statuses[row.status],
+        },
+        {
+          key: "actor_name",
+          label: "Người tạo",
+          read: (row: StockCheckRow) => row.actor_name,
+        },
+        {
+          key: "item_count",
+          label: "Số mặt hàng",
+          read: (row: StockCheckRow) => row.item_count,
+        },
+        {
+          key: "delta_total",
+          label: "Tổng SL lệch",
+          read: (row: StockCheckRow) => row.delta_total,
+        },
+        ...(canViewCost
+          ? [
+              {
+                key: "value_delta_total",
+                label: "Tổng giá trị lệch",
+                read: (row: StockCheckRow) => row.value_delta_total ?? "",
+              },
+            ]
+          : []),
+        {
+          key: "note",
+          label: "Ghi chú",
+          read: (row: StockCheckRow) => row.note,
+        },
       ];
       downloadCsvFile("kiem-kho.csv", createCsv(columns, rows));
-      toast.success(`Đã xuất ${rows.length} phiếu. ${total > rows.length ? `Danh sách vượt giới hạn 5.000 dòng; tổng có ${total} phiếu.` : ""}`);
+      toast.success(
+        `Đã xuất ${rows.length} phiếu. ${total > rows.length ? `Danh sách vượt giới hạn 5.000 dòng; tổng có ${total} phiếu.` : ""}`,
+      );
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Không xuất được dữ liệu kiểm kho.");
-    } finally { setExporting(false); }
+      toast.error(
+        caught instanceof Error
+          ? caught.message
+          : "Không xuất được dữ liệu kiểm kho.",
+      );
+    } finally {
+      setExporting(false);
+    }
   }
 
   function exportDetail() {
     if (!canExport || !selected) return;
     const columns = [
-      { key: "sku", label: "Mã hàng", read: (item: StockCheckItem) => item.sku },
-      { key: "product_name", label: "Tên hàng", read: (item: StockCheckItem) => item.product_name },
+      {
+        key: "sku",
+        label: "Mã hàng",
+        read: (item: StockCheckItem) => item.sku,
+      },
+      {
+        key: "product_name",
+        label: "Tên hàng",
+        read: (item: StockCheckItem) => item.product_name,
+      },
       { key: "unit", label: "ĐVT", read: (item: StockCheckItem) => item.unit },
-      { key: "stock_before", label: "Tồn kho", read: (item: StockCheckItem) => item.stock_before ?? "" },
-      { key: "actual_stock", label: "Thực tế", read: (item: StockCheckItem) => item.actual_stock ?? "" },
-      { key: "applied_delta", label: "SL lệch", read: (item: StockCheckItem) => item.applied_delta },
-      ...(canViewCost ? [{ key: "value_delta", label: "Giá trị lệch", read: (item: StockCheckItem) => item.value_delta ?? "" }] : []),
+      {
+        key: "stock_before",
+        label: "Tồn kho",
+        read: (item: StockCheckItem) => item.stock_before ?? "",
+      },
+      {
+        key: "actual_stock",
+        label: "Thực tế",
+        read: (item: StockCheckItem) => item.actual_stock ?? "",
+      },
+      {
+        key: "applied_delta",
+        label: "SL lệch",
+        read: (item: StockCheckItem) => item.applied_delta,
+      },
+      ...(canViewCost
+        ? [
+            {
+              key: "value_delta",
+              label: "Giá trị lệch",
+              read: (item: StockCheckItem) => item.value_delta ?? "",
+            },
+          ]
+        : []),
     ];
-    downloadCsvFile(`${selected.stock_check_no}.csv`, createCsv(columns, selected.items));
+    downloadCsvFile(
+      `${selected.stock_check_no}.csv`,
+      createCsv(columns, selected.items),
+    );
   }
 
   const columns: DataColumn<StockCheckRow>[] = [
-    { key: "stock_check_no", label: "Mã phiếu", value: (row) => row.stock_check_no, render: (row) => <button className="stock-check-link" type="button" onClick={() => void openDetail(row)}>{row.stock_check_no}</button> },
-    { key: "created_at", label: "Ngày tạo", value: (row) => row.created_at, render: (row) => formatDateTime(row.created_at) },
+    {
+      key: "stock_check_no",
+      label: "Mã phiếu",
+      value: (row) => row.stock_check_no,
+      render: (row) => (
+        <AppButton
+          variant="ghost"
+          className="stock-check-link"
+          type="button"
+          onClick={() => void openDetail(row)}
+        >
+          {row.stock_check_no}
+        </AppButton>
+      ),
+    },
+    {
+      key: "created_at",
+      label: "Ngày tạo",
+      value: (row) => row.created_at,
+      render: (row) => formatDateTime(row.created_at),
+    },
     { key: "actor_name", label: "Người tạo", render: (row) => row.actor_name },
-    { key: "status", label: "Trạng thái", value: (row) => row.status, render: (row) => <span className={`stock-check-status stock-check-status--${row.status}`}>{statuses[row.status]}</span> },
-    { key: "item_count", label: "Mặt hàng", align: "right", render: (row) => formatQuantity(row.item_count) },
-    { key: "delta_total", label: "SL lệch", align: "right", render: (row) => formatQuantity(row.delta_total) },
-    ...(canViewCost ? [{ key: "value_delta_total", label: "Giá trị lệch", value: (row: StockCheckRow) => row.value_delta_total, align: "right" as const, render: (row: StockCheckRow) => row.value_delta_total == null ? "—" : formatVnd(row.value_delta_total) }] : []),
-    { key: "actions", label: "Thao tác", hideable: false, render: (row) => <div className="stock-check-actions">
-      <AppButton variant="ghost" type="button" aria-label={`Xem ${row.stock_check_no}`} onClick={() => void openDetail(row)}><Eye size={15} /></AppButton>
-      {row.status === "draft" && canUpdate && <AppButton variant="ghost" type="button" aria-label={`Sửa ${row.stock_check_no}`} onClick={() => void startEdit(row)}><Pencil size={15} /></AppButton>}
-      {row.status === "draft" && canUpdate && canComplete && <AppButton variant="primary" type="button" aria-label={`Hoàn thành ${row.stock_check_no}`} onClick={() => void startEdit(row)}><Check size={15} /></AppButton>}
-      {row.status === "draft" && canDelete && <AppButton variant="danger" type="button" aria-label={`Xóa ${row.stock_check_no}`} onClick={() => removeDraft(row)}><Trash2 size={15} /></AppButton>}
-      {row.status === "completed" && canUpdate && canComplete && <AppButton variant="ghost" type="button" aria-label={`Sửa ${row.stock_check_no}`} onClick={() => void startEdit(row)}><Pencil size={15} /></AppButton>}
-      {row.status === "completed" && canDelete && canComplete && <AppButton variant="danger" type="button" aria-label={`Hủy ${row.stock_check_no}`} onClick={() => cancelCompleted(row)}><X size={15} /></AppButton>}
-    </div> },
+    {
+      key: "status",
+      label: "Trạng thái",
+      value: (row) => row.status,
+      render: (row) => (
+        <span
+          className={mergeClassNames(
+            "stock-check-status",
+            `stock-check-status--${row.status}`,
+          )}
+        >
+          {statuses[row.status]}
+        </span>
+      ),
+    },
+    {
+      key: "item_count",
+      label: "Mặt hàng",
+      align: "right",
+      render: (row) => formatQuantity(row.item_count),
+    },
+    {
+      key: "delta_total",
+      label: "SL lệch",
+      align: "right",
+      render: (row) => formatQuantity(row.delta_total),
+    },
+    ...(canViewCost
+      ? [
+          {
+            key: "value_delta_total",
+            label: "Giá trị lệch",
+            value: (row: StockCheckRow) => row.value_delta_total,
+            align: "right" as const,
+            render: (row: StockCheckRow) =>
+              row.value_delta_total == null
+                ? "—"
+                : formatVnd(row.value_delta_total),
+          },
+        ]
+      : []),
+    {
+      key: "actions",
+      label: "Thao tác",
+      hideable: false,
+      render: (row) => (
+        <div className="stock-check-actions">
+          <AppButton
+            variant="ghost"
+            type="button"
+            aria-label={`Xem ${row.stock_check_no}`}
+            onClick={() => void openDetail(row)}
+          >
+            <Eye size={15} />
+          </AppButton>
+          {row.status === "draft" && canUpdate && (
+            <AppButton
+              variant="ghost"
+              type="button"
+              aria-label={`Sửa ${row.stock_check_no}`}
+              onClick={() => void startEdit(row)}
+            >
+              <Pencil size={15} />
+            </AppButton>
+          )}
+          {row.status === "draft" && canUpdate && canComplete && (
+            <AppButton
+              variant="primary"
+              type="button"
+              aria-label={`Hoàn thành ${row.stock_check_no}`}
+              onClick={() => void startEdit(row)}
+            >
+              <Check size={15} />
+            </AppButton>
+          )}
+          {row.status === "draft" && canDelete && (
+            <AppButton
+              variant="danger"
+              type="button"
+              aria-label={`Xóa ${row.stock_check_no}`}
+              onClick={() => removeDraft(row)}
+            >
+              <Trash2 size={15} />
+            </AppButton>
+          )}
+          {row.status === "completed" && canUpdate && canComplete && (
+            <AppButton
+              variant="ghost"
+              type="button"
+              aria-label={`Sửa ${row.stock_check_no}`}
+              onClick={() => void startEdit(row)}
+            >
+              <Pencil size={15} />
+            </AppButton>
+          )}
+          {row.status === "completed" && canDelete && canComplete && (
+            <AppButton
+              variant="danger"
+              type="button"
+              aria-label={`Hủy ${row.stock_check_no}`}
+              onClick={() => cancelCompleted(row)}
+            >
+              <X size={15} />
+            </AppButton>
+          )}
+        </div>
+      ),
+    },
   ];
 
   if (loading && canList) return <LoadingSkeleton rows={8} />;
 
-  return <>
-    <div className="page-heading">
-      <div><h1>Kiểm kho</h1><p>Đối chiếu tồn thực tế và lưu lịch sử chênh lệch hàng hóa.</p></div>
-      <div className="stock-check-heading-actions">
-        {canExport && <AppButton variant="default" type="button" aria-label="Xuất dữ liệu" disabled={exporting || !rows.length} onClick={() => void exportRows()}>{exporting ? "Đang xuất…" : "Xuất dữ liệu"}</AppButton>}
-        {canCreate && <AppButton variant="primary" type="button" aria-label="Tạo phiếu kiểm kho" onClick={startCreate}><Plus size={16} /><span className="mobile-button-label">Tạo phiếu kiểm kho</span></AppButton>}
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Kiểm kho</h1>
+          <p>Đối chiếu tồn thực tế và lưu lịch sử chênh lệch hàng hóa.</p>
+        </div>
+        <div className="stock-check-heading-actions">
+          {canExport && (
+            <AppButton
+              variant="default"
+              type="button"
+              aria-label="Xuất dữ liệu"
+              disabled={exporting || !rows.length}
+              onClick={() => void exportRows()}
+            >
+              {exporting ? "Đang xuất…" : "Xuất dữ liệu"}
+            </AppButton>
+          )}
+          {canCreate && (
+            <AppButton
+              variant="primary"
+              type="button"
+              aria-label="Tạo phiếu kiểm kho"
+              onClick={startCreate}
+            >
+              <Plus size={16} />
+              <span className="mobile-button-label">Tạo phiếu kiểm kho</span>
+            </AppButton>
+          )}
+        </div>
       </div>
-    </div>
-    {error && !formOpen && <div className="alert" role="alert">{error}</div>}
-    {canList ? <div className="stock-check-workspace">
-      <section className="card stock-check-filter" aria-label="Tìm và lọc phiếu kiểm kho">
-        <div className="stock-check-filter-heading">Tìm và lọc phiếu kiểm kho</div>
-        <div className="stock-check-filter-grid">
-          <label><span>Ngày tạo phiếu</span><DateRangeInput start={dateRange.from} end={dateRange.to} onChange={updateDateRange} ariaLabel="Lọc phiếu kiểm kho theo ngày" /></label>
-          <label><span>Mã phiếu hoặc ghi chú</span><SearchInputField value={query} onChange={updateQuery} onClear={() => updateQuery("")} placeholder="Tìm phiếu kiểm kho" aria-label="Tìm phiếu kiểm kho" /></label>
-          <label><span>Trạng thái</span><select className="field" value={status} onChange={(event) => updateStatus(event.target.value as typeof status)} aria-label="Lọc trạng thái phiếu kiểm kho">
-            <option value="all">Tất cả</option><option value="draft">Lưu tạm</option><option value="completed">Đã hoàn thành</option><option value="cancelled">Đã hủy</option>
-          </select></label>
+      {error && !formOpen && (
+        <div className="alert" role="alert">
+          {error}
         </div>
-      </section>
-      <section className="card stock-check-results">
-        <MobileTableToolbarMetrics metrics={[
-          { label: "Số phiếu", value: formatQuantity(total) },
-          { label: "Tổng SL lệch", value: formatQuantity(deltaTotal) },
-          ...(canViewCost ? [{ label: "Giá trị lệch", value: formatVnd(valueTotal) }] : []),
-        ]} />
-        <div className="stock-check-table-wrap">
-          <DataTable
-            rows={pageRows}
-            columns={columns}
-            rowKey={(row) => row.id}
-            empty={error ? <p className="muted">Không tải được phiếu kiểm kho.</p> : <p className="muted">Chưa có phiếu kiểm kho phù hợp.</p>}
-            storageKey="stock-checks"
-            title="Danh sách phiếu kiểm kho"
-            toolbarSummary={<span>{formatQuantity(total)} phiếu</span>}
-            serverSort={{ value: sort, onChange: updateSort }}
-            totalRows={total}
-          />
-          {rows.length > pageSize && <div className="stock-check-pagination">
-            <AppButton variant="default" type="button" disabled={page === 0} onClick={() => setPage((current) => Math.max(current - 1, 0))}>Trước</AppButton>
-            <span>{page + 1} / {Math.ceil(rows.length / pageSize)}</span>
-            <AppButton variant="default" type="button" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage((current) => current + 1)}>Sau</AppButton>
-          </div>}
+      )}
+      {canList ? (
+        <div className="stock-check-workspace">
+          <section
+            className="card stock-check-filter"
+            aria-label="Tìm và lọc phiếu kiểm kho"
+          >
+            <div className="stock-check-filter-heading">
+              Tìm và lọc phiếu kiểm kho
+            </div>
+            <div className="stock-check-filter-grid">
+              <label>
+                <span>Ngày tạo phiếu</span>
+                <DateRangeInput
+                  start={dateRange.from}
+                  end={dateRange.to}
+                  onChange={updateDateRange}
+                  ariaLabel="Lọc phiếu kiểm kho theo ngày"
+                />
+              </label>
+              <label>
+                <span>Mã phiếu hoặc ghi chú</span>
+                <SearchInputField
+                  value={query}
+                  onChange={updateQuery}
+                  onClear={() => updateQuery("")}
+                  placeholder="Tìm phiếu kiểm kho"
+                  aria-label="Tìm phiếu kiểm kho"
+                />
+              </label>
+              <label>
+                <span>Trạng thái</span>
+                <select
+                  className="field"
+                  value={status}
+                  onChange={(event) =>
+                    updateStatus(event.target.value as typeof status)
+                  }
+                  aria-label="Lọc trạng thái phiếu kiểm kho"
+                >
+                  <option value="all">Tất cả</option>
+                  <option value="draft">Lưu tạm</option>
+                  <option value="completed">Đã hoàn thành</option>
+                  <option value="cancelled">Đã hủy</option>
+                </select>
+              </label>
+            </div>
+          </section>
+          <section className="card stock-check-results">
+            <MobileTableToolbarMetrics
+              metrics={[
+                { label: "Số phiếu", value: formatQuantity(total) },
+                { label: "Tổng SL lệch", value: formatQuantity(deltaTotal) },
+                ...(canViewCost
+                  ? [{ label: "Giá trị lệch", value: formatVnd(valueTotal) }]
+                  : []),
+              ]}
+            />
+            <div className="stock-check-table-wrap">
+              <DataTable
+                rows={pageRows}
+                columns={columns}
+                rowKey={(row) => row.id}
+                empty={
+                  error ? (
+                    <p className="muted">Không tải được phiếu kiểm kho.</p>
+                  ) : (
+                    <p className="muted">Chưa có phiếu kiểm kho phù hợp.</p>
+                  )
+                }
+                storageKey="stock-checks"
+                title="Danh sách phiếu kiểm kho"
+                toolbarSummary={<span>{formatQuantity(total)} phiếu</span>}
+                serverSort={{ value: sort, onChange: updateSort }}
+                totalRows={total}
+              />
+              {rows.length > pageSize && (
+                <div className="stock-check-pagination">
+                  <AppButton
+                    variant="default"
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() =>
+                      setPage((current) => Math.max(current - 1, 0))
+                    }
+                  >
+                    Trước
+                  </AppButton>
+                  <span>
+                    {page + 1} / {Math.ceil(rows.length / pageSize)}
+                  </span>
+                  <AppButton
+                    variant="default"
+                    type="button"
+                    disabled={(page + 1) * pageSize >= rows.length}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Sau
+                  </AppButton>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
-    </div> : <div className="card stock-check-create-only"><p>Bạn được cấp quyền tạo phiếu kiểm kho.</p></div>}
+      ) : (
+        <div className="card stock-check-create-only">
+          <p>Bạn được cấp quyền tạo phiếu kiểm kho.</p>
+        </div>
+      )}
 
-    {formOpen && <div className="modal-backdrop stock-check-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setFormOpen(false); }}>
-      <form ref={formRef} className="modal card stock-check-form" role="dialog" aria-modal="true" aria-label={formId ? `Sửa ${formNo}` : "Tạo phiếu kiểm kho"} onSubmit={(event) => { event.preventDefault(); void save(formId && selected?.status === "completed" ? "complete" : "draft"); }}>
-        <div className="modal-title"><div><h2>{formNo || "Phiếu kiểm kho mới"}</h2><p className="muted">{formId && selected ? `${formatDateTime(selected.created_at)} · ${statuses[selected.status]}` : "Nhập số lượng thực tế của từng mặt hàng."}</p></div><AppButton variant="ghost" type="button" aria-label="Đóng" disabled={busy} onClick={() => setFormOpen(false)}><X size={18} /></AppButton></div>
-        <div className="stock-check-product-search">
-          <label htmlFor="stock-check-product-search">Tìm hàng hóa</label>
-          <SearchInputField id="stock-check-product-search" value={productQuery} onChange={setProductQuery} onClear={() => setProductQuery("")} placeholder="Tìm theo mã hoặc tên hàng" aria-label="Tìm hàng hóa để kiểm kho" />
-          {!!productQueryDebounced && <div className="stock-check-product-results" role="listbox" aria-label="Kết quả hàng hóa">
-            {products.filter((product) => !lines.some((line) => line.product.product_id === product.id)).map((product) => <button key={product.id} type="button" role="option" onClick={() => addProduct(product)}><span><strong>{product.name}</strong><small>{product.sku} · {product.unit}</small></span><span>Tồn: {formatQuantity(product.stock)}</span></button>)}
-            {!products.length && <p className="muted">Không tìm thấy hàng hóa.</p>}
-          </div>}
+      {formOpen && (
+        <div
+          className="modal-backdrop stock-check-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy)
+              setFormOpen(false);
+          }}
+        >
+          <form
+            ref={formRef}
+            className="modal card stock-check-form"
+            role="dialog"
+            aria-modal="true"
+            aria-label={formId ? `Sửa ${formNo}` : "Tạo phiếu kiểm kho"}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save(
+                formId && selected?.status === "completed"
+                  ? "complete"
+                  : "draft",
+              );
+            }}
+          >
+            <div className="modal-title">
+              <div>
+                <h2>{formNo || "Phiếu kiểm kho mới"}</h2>
+                <p className="muted">
+                  {formId && selected
+                    ? `${formatDateTime(selected.created_at)} · ${statuses[selected.status]}`
+                    : "Nhập số lượng thực tế của từng mặt hàng."}
+                </p>
+              </div>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng"
+                disabled={busy}
+                onClick={() => setFormOpen(false)}
+              >
+                <X size={18} />
+              </AppButton>
+            </div>
+            <div className="stock-check-product-search">
+              <label htmlFor="stock-check-product-search">Tìm hàng hóa</label>
+              <SearchInputField
+                id="stock-check-product-search"
+                value={productQuery}
+                onChange={setProductQuery}
+                onClear={() => setProductQuery("")}
+                placeholder="Tìm theo mã hoặc tên hàng"
+                aria-label="Tìm hàng hóa để kiểm kho"
+              />
+              {!!productQueryDebounced && (
+                <div
+                  className="stock-check-product-results"
+                  role="listbox"
+                  aria-label="Kết quả hàng hóa"
+                >
+                  {products
+                    .filter(
+                      (product) =>
+                        !lines.some(
+                          (line) => line.product.product_id === product.id,
+                        ),
+                    )
+                    .map((product) => (
+                      <AppButton
+                        variant="ghost"
+                        key={product.id}
+                        type="button"
+                        role="option"
+                        onClick={() => addProduct(product)}
+                      >
+                        <span>
+                          <strong>{product.name}</strong>
+                          <small>
+                            {product.sku} · {product.unit}
+                          </small>
+                        </span>
+                        <span>Tồn: {formatQuantity(product.stock)}</span>
+                      </AppButton>
+                    ))}
+                  {!products.length && (
+                    <p className="muted">Không tìm thấy hàng hóa.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <label className="stock-check-note">
+              <span>Ghi chú</span>
+              <AppTextarea
+                noBorder
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                rows={2}
+                maxLength={2000}
+                placeholder="Ghi chú cho phiếu kiểm kho"
+              />
+            </label>
+            <div className="stock-check-lines-scroll">
+              <table className="stock-check-lines">
+                <thead>
+                  <tr>
+                    <th>STT</th>
+                    <th>Mã hàng</th>
+                    <th>Tên hàng</th>
+                    <th>ĐVT</th>
+                    <th>Tồn kho</th>
+                    <th>Thực tế</th>
+                    <th>SL lệch</th>
+                    {canViewCost && <th>Giá trị lệch</th>}
+                    <th aria-label="Xóa mặt hàng" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((line, index) => {
+                    const before = line.product.stock_before;
+                    const actual =
+                      line.actual.trim() === "" ? null : Number(line.actual);
+                    const delta =
+                      actual == null || before == null
+                        ? null
+                        : actual - Number(before);
+                    const cost = line.product.unit_cost;
+                    return (
+                      <tr key={line.product.product_id || line.product.sku}>
+                        <td>{index + 1}</td>
+                        <td>{line.product.sku}</td>
+                        <td>{line.product.name}</td>
+                        <td>{line.product.unit}</td>
+                        <td className="number-cell">
+                          {before == null ? "—" : formatQuantity(before)}
+                        </td>
+                        <td>
+                          <AppInput
+                            type="number"
+                            min="0"
+                            step="0.001"
+                            inputMode="decimal"
+                            aria-label={`Số lượng thực tế ${line.product.name}`}
+                            value={line.actual}
+                            onChange={(event) =>
+                              setLines((current) =>
+                                current.map((item, itemIndex) =>
+                                  itemIndex === index
+                                    ? { ...item, actual: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                            placeholder="Nhập số lượng"
+                          />
+                        </td>
+                        <td className="number-cell">
+                          {delta == null ? "—" : formatQuantity(delta)}
+                        </td>
+                        {canViewCost && (
+                          <td className="number-cell">
+                            {delta == null || cost == null
+                              ? "—"
+                              : formatVnd(delta * cost)}
+                          </td>
+                        )}
+                        <td>
+                          <AppButton
+                            variant="ghost"
+                            type="button"
+                            aria-label={`Xóa ${line.product.name}`}
+                            onClick={() =>
+                              setLines((current) =>
+                                current.filter(
+                                  (_, itemIndex) => itemIndex !== index,
+                                ),
+                              )
+                            }
+                          >
+                            <Trash2 size={15} />
+                          </AppButton>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!lines.length && (
+                    <tr>
+                      <td colSpan={canViewCost ? 9 : 8} className="muted">
+                        Tìm và chọn hàng hóa để bắt đầu kiểm kho.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {formId && selected?.status === "completed" && (
+              <p className="stock-check-concurrency-note">
+                Khi hoàn thành lại, chỉ phần chênh lệch thay đổi sẽ cộng hoặc
+                trừ vào tồn hiện tại. Giao dịch phát sinh sau lần kiểm trước
+                được giữ nguyên.
+              </p>
+            )}
+            {error && (
+              <div className="alert" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="stock-check-form-footer">
+              {(!formId || selected?.status === "draft") && (
+                <AppButton
+                  variant="default"
+                  type="button"
+                  disabled={
+                    busy ||
+                    (!formId && !canCreate) ||
+                    (Boolean(formId) && !canUpdate)
+                  }
+                  onClick={() => void save("draft")}
+                >
+                  {busy ? "Đang lưu…" : "Lưu tạm"}
+                </AppButton>
+              )}
+              <AppButton
+                variant="primary"
+                type="button"
+                disabled={
+                  busy ||
+                  !canComplete ||
+                  (!formId && !canCreate) ||
+                  (Boolean(formId) && !canUpdate)
+                }
+                onClick={() => void save("complete")}
+              >
+                {busy
+                  ? "Đang lưu…"
+                  : formId && selected?.status === "completed"
+                    ? "Lưu thay đổi"
+                    : "Hoàn thành"}
+              </AppButton>
+            </div>
+          </form>
         </div>
-        <label className="stock-check-note"><span>Ghi chú</span><textarea className="field" value={note} onChange={(event) => setNote(event.target.value)} rows={2} maxLength={2000} placeholder="Ghi chú cho phiếu kiểm kho" /></label>
-        <div className="stock-check-lines-scroll"><table className="stock-check-lines"><thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th><th>Tồn kho</th><th>Thực tế</th><th>SL lệch</th>{canViewCost && <th>Giá trị lệch</th>}<th aria-label="Xóa mặt hàng" /></tr></thead><tbody>
-          {lines.map((line, index) => {
-            const before = line.product.stock_before;
-            const actual = line.actual.trim() === "" ? null : Number(line.actual);
-            const delta = actual == null || before == null ? null : actual - Number(before);
-            const cost = line.product.unit_cost;
-            return <tr key={line.product.product_id || line.product.sku}>
-              <td>{index + 1}</td><td>{line.product.sku}</td><td>{line.product.name}</td><td>{line.product.unit}</td><td className="number-cell">{before == null ? "—" : formatQuantity(before)}</td>
-              <td><AppInput type="number" min="0" step="0.001" inputMode="decimal" aria-label={`Số lượng thực tế ${line.product.name}`} value={line.actual} onChange={(event) => setLines((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, actual: event.target.value } : item))} placeholder="Nhập số lượng" /></td>
-              <td className="number-cell">{delta == null ? "—" : formatQuantity(delta)}</td>
-              {canViewCost && <td className="number-cell">{delta == null || cost == null ? "—" : formatVnd(delta * cost)}</td>}
-              <td><AppButton variant="ghost" type="button" aria-label={`Xóa ${line.product.name}`} onClick={() => setLines((current) => current.filter((_, itemIndex) => itemIndex !== index))}><Trash2 size={15} /></AppButton></td>
-            </tr>;
-          })}
-          {!lines.length && <tr><td colSpan={canViewCost ? 9 : 8} className="muted">Tìm và chọn hàng hóa để bắt đầu kiểm kho.</td></tr>}
-        </tbody></table></div>
-        {formId && selected?.status === "completed" && <p className="stock-check-concurrency-note">Khi hoàn thành lại, chỉ phần chênh lệch thay đổi sẽ cộng hoặc trừ vào tồn hiện tại. Giao dịch phát sinh sau lần kiểm trước được giữ nguyên.</p>}
-        {error && <div className="alert" role="alert">{error}</div>}
-        <div className="stock-check-form-footer">{(!formId || selected?.status === "draft") && <AppButton variant="default" type="button" disabled={busy || (!formId && !canCreate) || (Boolean(formId) && !canUpdate)} onClick={() => void save("draft")}>{busy ? "Đang lưu…" : "Lưu tạm"}</AppButton>}<AppButton variant="primary" type="button" disabled={busy || !canComplete || (!formId && !canCreate) || (Boolean(formId) && !canUpdate)} onClick={() => void save("complete")}>{busy ? "Đang lưu…" : formId && selected?.status === "completed" ? "Lưu thay đổi" : "Hoàn thành"}</AppButton></div>
-      </form>
-    </div>}
+      )}
 
-    {selected && !formOpen && <div className="modal-backdrop stock-check-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}><section className="modal card stock-check-detail" role="dialog" aria-modal="true" aria-label={`Chi tiết ${selected.stock_check_no}`}>
-      <div className="modal-title"><div><h2>{selected.stock_check_no}</h2><p className="muted">{formatDateTime(selected.created_at)} · {statuses[selected.status]} · {selected.actor_name}</p></div><AppButton variant="ghost" type="button" aria-label="Đóng" onClick={() => setSelected(null)}><X size={18} /></AppButton></div>
-      {selected.note && <p className="stock-check-detail-note">{selected.note}</p>}
-      <div className="stock-check-lines-scroll"><table className="stock-check-lines"><thead><tr><th>STT</th><th>Mã hàng</th><th>Tên hàng</th><th>ĐVT</th><th>Tồn kho</th><th>Thực tế</th><th>SL lệch</th>{canViewCost && <th>Giá trị lệch</th>}</tr></thead><tbody>
-        {selected.items.map((item, index) => <tr key={item.id || `${item.sku}-${index}`}><td>{index + 1}</td><td>{item.sku}</td><td>{item.product_name}</td><td>{item.unit}</td><td>{item.stock_before == null ? "—" : formatQuantity(item.stock_before)}</td><td>{item.actual_stock == null ? "—" : formatQuantity(item.actual_stock)}</td><td>{formatQuantity(item.applied_delta)}</td>{canViewCost && <td>{item.value_delta == null ? "—" : formatVnd(item.value_delta)}</td>}</tr>)}
-        {!selected.items.length && <tr><td colSpan={canViewCost ? 8 : 7} className="muted">Phiếu chưa có mặt hàng.</td></tr>}
-      </tbody></table></div>
-      {selected.events.length > 0 && <div className="stock-check-history"><h3>Lịch sử thao tác</h3>{selected.events.map((event, index) => <p key={`${event.created_at}-${index}`}>{formatDateTime(event.created_at)} · {event.actor_name} · {event.event_type === "imported" ? "Chuyển từ lịch sử điều chỉnh tồn kho" : event.event_type === "cancelled" ? "Hủy phiếu" : event.event_type === "completed" ? "Hoàn thành phiếu" : event.event_type === "created" ? "Tạo phiếu" : "Cập nhật phiếu"}</p>)}</div>}
-      <div className="stock-check-form-footer">{canExport && <AppButton variant="default" type="button" onClick={exportDetail}>Xuất chi tiết</AppButton>}{selected.status !== "cancelled" && canUpdate && (selected.status === "draft" || canComplete) && <AppButton variant="default" type="button" onClick={() => void startEdit(selected)}><Pencil size={15} />Sửa phiếu</AppButton>}{selected.status === "completed" && canDelete && canComplete && <AppButton variant="danger" type="button" onClick={() => cancelCompleted(selected)}><X size={15} />Hủy phiếu</AppButton>}<AppButton variant="secondary" type="button" onClick={() => setSelected(null)}>Đóng</AppButton></div>
-    </section></div>}
-    <ConfirmDialog request={confirmRequest} onCancel={() => setConfirmRequest(null)} onConfirm={() => void confirmAction?.()} />
-  </>;
+      {selected && !formOpen && (
+        <div
+          className="modal-backdrop stock-check-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelected(null);
+          }}
+        >
+          <section
+            className="modal card stock-check-detail"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Chi tiết ${selected.stock_check_no}`}
+          >
+            <div className="modal-title">
+              <div>
+                <h2>{selected.stock_check_no}</h2>
+                <p className="muted">
+                  {formatDateTime(selected.created_at)} ·{" "}
+                  {statuses[selected.status]} · {selected.actor_name}
+                </p>
+              </div>
+              <AppButton
+                variant="ghost"
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setSelected(null)}
+              >
+                <X size={18} />
+              </AppButton>
+            </div>
+            {selected.note && (
+              <p className="stock-check-detail-note">{selected.note}</p>
+            )}
+            <div className="stock-check-lines-scroll">
+              <table className="stock-check-lines">
+                <thead>
+                  <tr>
+                    <th>STT</th>
+                    <th>Mã hàng</th>
+                    <th>Tên hàng</th>
+                    <th>ĐVT</th>
+                    <th>Tồn kho</th>
+                    <th>Thực tế</th>
+                    <th>SL lệch</th>
+                    {canViewCost && <th>Giá trị lệch</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.items.map((item, index) => (
+                    <tr key={item.id || `${item.sku}-${index}`}>
+                      <td>{index + 1}</td>
+                      <td>{item.sku}</td>
+                      <td>{item.product_name}</td>
+                      <td>{item.unit}</td>
+                      <td>
+                        {item.stock_before == null
+                          ? "—"
+                          : formatQuantity(item.stock_before)}
+                      </td>
+                      <td>
+                        {item.actual_stock == null
+                          ? "—"
+                          : formatQuantity(item.actual_stock)}
+                      </td>
+                      <td>{formatQuantity(item.applied_delta)}</td>
+                      {canViewCost && (
+                        <td>
+                          {item.value_delta == null
+                            ? "—"
+                            : formatVnd(item.value_delta)}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                  {!selected.items.length && (
+                    <tr>
+                      <td colSpan={canViewCost ? 8 : 7} className="muted">
+                        Phiếu chưa có mặt hàng.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {selected.events.length > 0 && (
+              <div className="stock-check-history">
+                <h3>Lịch sử thao tác</h3>
+                {selected.events.map((event, index) => (
+                  <p key={`${event.created_at}-${index}`}>
+                    {formatDateTime(event.created_at)} · {event.actor_name} ·{" "}
+                    {event.event_type === "imported"
+                      ? "Chuyển từ lịch sử điều chỉnh tồn kho"
+                      : event.event_type === "cancelled"
+                        ? "Hủy phiếu"
+                        : event.event_type === "completed"
+                          ? "Hoàn thành phiếu"
+                          : event.event_type === "created"
+                            ? "Tạo phiếu"
+                            : "Cập nhật phiếu"}
+                  </p>
+                ))}
+              </div>
+            )}
+            <div className="stock-check-form-footer">
+              {canExport && (
+                <AppButton
+                  variant="default"
+                  type="button"
+                  onClick={exportDetail}
+                >
+                  Xuất chi tiết
+                </AppButton>
+              )}
+              {selected.status !== "cancelled" &&
+                canUpdate &&
+                (selected.status === "draft" || canComplete) && (
+                  <AppButton
+                    variant="default"
+                    type="button"
+                    onClick={() => void startEdit(selected)}
+                  >
+                    <Pencil size={15} />
+                    Sửa phiếu
+                  </AppButton>
+                )}
+              {selected.status === "completed" && canDelete && canComplete && (
+                <AppButton
+                  variant="danger"
+                  type="button"
+                  onClick={() => cancelCompleted(selected)}
+                >
+                  <X size={15} />
+                  Hủy phiếu
+                </AppButton>
+              )}
+              <AppButton
+                variant="secondary"
+                type="button"
+                onClick={() => setSelected(null)}
+              >
+                Đóng
+              </AppButton>
+            </div>
+          </section>
+        </div>
+      )}
+      <ConfirmDialog
+        request={confirmRequest}
+        onCancel={() => setConfirmRequest(null)}
+        onConfirm={() => void confirmAction?.()}
+      />
+    </>
+  );
 }
+

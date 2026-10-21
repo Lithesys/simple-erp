@@ -1,0 +1,17 @@
+*Update:
+- Textarea:
+	- Đồng bộ styling (border, hover, active,...) giống với inputfield.
+	- Thêm 1 atr "no border" cho những textarea nằm trong "card pos-bottom" và những card khác
+	- Tạo global component cho nó
+- Dashboard:
+	- Bây giờ chỉ hiển thị khung giờ có hoá đơn thay vì hiện từ 0h đến 23h59
+- Fields:
+	- Đồng bộ border, ring, hover, active, background, font-size (12px)
+	- Với button chỉ có icon:
+		- max-height 32px, square aspect, icon size 16px
+		- Nếu chỉ có 1 icon button thì sử dụng ghost, nếu có nhiều icon buttons thì dùng loại transparent border đen.
+	- daterange picker: Với màn mobile chỉ hiển thị "drp-calendar left" để tránh tràn màn hình.
+- Code maintain:
+	- "import { twMerge } from 'tailwind-merge'
+	- Use this to merge every className instead of using plain string joining.
+	- Check for any use of <button that are not using AppButton and replace for me

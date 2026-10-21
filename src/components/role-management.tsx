@@ -30,7 +30,10 @@ const permissionCategories = [
     permissions: [
       { permission: "products.read", label: "Xem hàng hóa" },
       { permission: "products.create", label: "Tạo hàng hóa" },
-      { permission: "products.update", label: "Sửa tên, đơn vị và giá hàng hóa" },
+      {
+        permission: "products.update",
+        label: "Sửa tên, đơn vị và giá hàng hóa",
+      },
       { permission: "products.archive", label: "Ngừng kinh doanh hàng hóa" },
       { permission: "products.cost.read", label: "Xem giá vốn" },
     ],
@@ -96,10 +99,19 @@ const permissionCategories = [
     category: "Kiểm kho",
     permissions: [
       { permission: "stock_checks.read", label: "Xem phiếu kiểm kho" },
-      { permission: "stock_checks.create", label: "Tạo và lưu tạm phiếu kiểm kho" },
+      {
+        permission: "stock_checks.create",
+        label: "Tạo và lưu tạm phiếu kiểm kho",
+      },
       { permission: "stock_checks.update", label: "Sửa phiếu kiểm kho" },
-      { permission: "stock_checks.delete", label: "Xóa phiếu tạm hoặc hủy phiếu đã xong" },
-      { permission: "stock_checks.complete", label: "Hoàn thành hoặc hủy phiếu, cập nhật tồn kho" },
+      {
+        permission: "stock_checks.delete",
+        label: "Xóa phiếu tạm hoặc hủy phiếu đã xong",
+      },
+      {
+        permission: "stock_checks.complete",
+        label: "Hoàn thành hoặc hủy phiếu, cập nhật tồn kho",
+      },
       { permission: "stock_checks.export", label: "Xuất dữ liệu kiểm kho" },
     ],
   },
@@ -286,11 +298,7 @@ export function RoleManagement() {
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 650 }}>
                   {role.name}
-                  {role.is_system && (
-                    <span className="badge" style={{ marginLeft: 8 }}>
-                      Hệ thống
-                    </span>
-                  )}
+                  {role.is_system && <span className="badge">Hệ thống</span>}
                 </div>
                 <p
                   className="muted"
@@ -313,7 +321,7 @@ export function RoleManagement() {
               </div>
               <AppButton
                 variant="ghost"
-
+                className="aspect-square my-auto"
                 title="Chỉnh sửa quyền"
                 disabled={role.is_system}
                 onClick={() => {
@@ -321,11 +329,11 @@ export function RoleManagement() {
                   setEditing(role);
                 }}
               >
-                <Pencil size={16} />
+                <Pencil size={14} />
               </AppButton>
               <AppButton
                 variant="ghost"
-
+                className="aspect-square my-auto"
                 title="Xóa vai trò"
                 disabled={role.is_system}
                 onClick={() => remove(role)}

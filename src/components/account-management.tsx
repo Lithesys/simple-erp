@@ -2,6 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { mergeClassNames } from "@/lib/class-names";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -350,12 +351,12 @@ export function AccountManagement() {
                     summary: `${activeTotal} hoạt động · ${total - activeTotal} đã khóa`,
                     render: (user) => (
                       <span
-                        className={
-                          "badge " +
-                          (user.profile?.is_active
+                        className={mergeClassNames(
+                          "badge",
+                          user.profile?.is_active
                             ? "badge-green"
-                            : "badge-amber")
-                        }
+                            : "badge-amber",
+                        )}
                       >
                         {user.profile?.is_active ? "Đang hoạt động" : "Đã khóa"}
                       </span>

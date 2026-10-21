@@ -34,6 +34,7 @@ const styles: StylesConfig<
   control: (base, state) => ({
     ...base,
     minHeight: 32,
+    fontSize: 12,
     borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
     borderRadius: "var(--radius-input)",
     backgroundColor: state.isDisabled
@@ -41,6 +42,10 @@ const styles: StylesConfig<
       : "var(--surface)",
     boxShadow: state.isFocused ? "var(--shadow-focus)" : "none",
     "&:hover": { borderColor: "var(--primary)" },
+    "&:active": {
+      borderColor: "var(--primary)",
+      boxShadow: "var(--shadow-focus)",
+    },
   }),
   valueContainer: (base) => ({
     ...base,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AppInput } from "@/components/app-input";
+import { mergeClassNames } from "@/lib/class-names";
 
 export function InlineEditField({
   value,
@@ -45,7 +46,10 @@ export function InlineEditField({
     <AppInput
       ref={inputRef}
       type="text"
-      className={`field inline-edit-field${editing ? " is-editing" : ""}`}
+      className={mergeClassNames(
+        "field inline-edit-field",
+        editing && "is-editing",
+      )}
       aria-label={ariaLabel}
       aria-readonly={!editing}
       readOnly={!editing || disabled}

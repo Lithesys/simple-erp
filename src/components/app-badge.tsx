@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from "react";
+import { mergeClassNames } from "@/lib/class-names";
 
 type AppBadgeProps = HTMLAttributes<HTMLSpanElement> & {
   tone?: "neutral" | "success" | "warning" | "danger";
@@ -21,7 +22,7 @@ export function AppBadge({
   return (
     <span
       {...props}
-      className={["badge", toneClass, className].filter(Boolean).join(" ")}
+      className={mergeClassNames("badge", toneClass, className)}
     />
   );
 }
