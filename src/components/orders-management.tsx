@@ -187,6 +187,7 @@ export function OrdersManagement({
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
+  const isMobileDetailRoute = Boolean(detailOrderId && isMobileRoute);
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -748,7 +749,7 @@ export function OrdersManagement({
       router.push(
         mobileDetailReturnHref(
           window.location.search,
-          "/mobile/management/orders",
+          isMobileRoute ? "/mobile/management/orders" : "/management/orders",
         ),
       );
     }
@@ -1311,7 +1312,7 @@ export function OrdersManagement({
   return (
     <>
       <div className="page-heading">
-        {detailOrderId ? (
+        {isMobileDetailRoute ? (
           <div className="mobile-record-detail-heading">
             <AppButton
               variant="ghost"
@@ -1353,10 +1354,10 @@ export function OrdersManagement({
       <div
         className={mergeClassNames(
           "orders-workspace",
-          detailOrderId && "order-detail-workspace",
+          isMobileDetailRoute && "order-detail-workspace",
         )}
       >
-        {!detailOrderId && (
+        {!isMobileDetailRoute && (
           <aside
             ref={filterRootRef}
             className="product-filters card orders-filter"
@@ -1614,7 +1615,7 @@ export function OrdersManagement({
             )}
           </aside>
         )}
-        <div className={detailOrderId ? "order-detail-list-hidden" : ""}>
+        <div className={isMobileDetailRoute ? "order-detail-list-hidden" : ""}>
           {error && (
             <div className="alert" style={{ marginBottom: 12 }}>
               {error}
@@ -1784,29 +1785,45 @@ export function OrdersManagement({
         </div>
       </div>
       {detailOrderId && !selected && (
-        <section className="card order-detail-loading">
-          {detailLoading || loading ? (
-            <LoadingSkeleton rows={3} />
-          ) : (
-            <p className={error ? "alert" : "muted"}>
-              {error || "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
-            </p>
-          )}
-        </section>
+        isMobileDetailRoute ? (
+          <section className="card order-detail-loading">
+            {detailLoading || loading ? (
+              <LoadingSkeleton rows={3} />
+            ) : (
+              <p className={error ? "alert" : "muted"}>
+                {error ||
+                  "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
+              </p>
+            )}
+          </section>
+        ) : (
+          <div className="modal-backdrop no-print">
+            <section className="modal card order-detail-modal order-detail-loading">
+              {detailLoading || loading ? (
+                <LoadingSkeleton rows={3} />
+              ) : (
+                <p className={error ? "alert" : "muted"}>
+                  {error ||
+                    "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
+                </p>
+              )}
+            </section>
+          </div>
+        )
       )}
       {selected && (
         <div
           className={mergeClassNames(
             "modal-backdrop no-print",
-            detailOrderId && "order-detail-page-backdrop",
+            isMobileDetailRoute && "order-detail-page-backdrop",
           )}
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
+            if (!isMobileDetailRoute && event.target === event.currentTarget) {
               closeOrderDetail();
             }
           }}
           onClick={(event) => {
-            if (event.target === event.currentTarget) {
+            if (!isMobileDetailRoute && event.target === event.currentTarget) {
               closeOrderDetail();
             }
           }}
@@ -1814,7 +1831,8 @@ export function OrdersManagement({
           <form
             className={mergeClassNames(
               "modal card",
-              detailOrderId && "order-detail-page",
+              isMobileDetailRoute && "order-detail-page",
+              detailOrderId && !isMobileDetailRoute && "order-detail-modal",
             )}
             onSubmit={orderEditForm.handleSubmit(saveOrderEdit)}
             onTouchStart={(event) => {
@@ -1880,7 +1898,7 @@ export function OrdersManagement({
                     <Pencil size={16} />
                   </AppButton>
                 )}
-                {detailOrderId ? (
+                {isMobileDetailRoute ? (
                   <AppButton
                     variant="ghost"
                     type="button"
@@ -1893,7 +1911,6 @@ export function OrdersManagement({
                   <AppButton
                     variant="ghost"
                     type="button"
-
                     aria-label="Đóng chi tiết"
                     onClick={closeOrderDetail}
                   >
