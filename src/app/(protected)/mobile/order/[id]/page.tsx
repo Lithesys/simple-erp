@@ -1,9 +1,15 @@
-"use client";
+import { redirectLegacyDetailRoute } from "@/lib/legacy-detail-route";
 
-import { useParams } from "next/navigation";
-import { OrdersPage } from "../../../management/orders/page";
-
-export default function MobileOrderDetailsPage() {
-  const { id } = useParams<{ id: string }>();
-  return <OrdersPage detailOrderId={id} />;
+export default function LegacyMobileOrderDetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return redirectLegacyDetailRoute(
+    params,
+    searchParams,
+    "/mobile/management/orders",
+  );
 }

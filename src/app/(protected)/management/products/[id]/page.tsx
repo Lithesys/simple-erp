@@ -1,9 +1,11 @@
-"use client";
+import { redirectLegacyDetailRoute } from "@/lib/legacy-detail-route";
 
-import { useParams } from "next/navigation";
-import { ProductsPage } from "../page";
-
-export default function ProductDetailsPage() {
-  const { id } = useParams<{ id: string }>();
-  return <ProductsPage detailProductId={id} />;
+export default function LegacyProductDetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return redirectLegacyDetailRoute(params, searchParams, "/management/products");
 }

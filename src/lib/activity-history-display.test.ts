@@ -88,7 +88,7 @@ describe("getInvoiceDetailPresentation", () => {
           related_entity_id: "product-id",
         },
       ]),
-    ).toBe("/mobile/product/product-id");
+    ).toBe("/mobile/management/products?id=product-id");
   });
 
   it("opens the order for grouped order-line activity", () => {
@@ -101,7 +101,7 @@ describe("getInvoiceDetailPresentation", () => {
           related_entity_id: "order-id",
         },
       ]),
-    ).toBe("/mobile/order/order-id");
+    ).toBe("/mobile/management/orders?id=order-id");
   });
 
   it("opens the related purchase and debt records", () => {
@@ -114,7 +114,7 @@ describe("getInvoiceDetailPresentation", () => {
           related_entity_id: "purchase-id",
         },
       ]),
-    ).toBe("/mobile/management/purchase?purchaseOrderId=purchase-id");
+    ).toBe("/mobile/purchases?id=purchase-id");
     expect(
       getActivityHistoryTargetHref([
         {
@@ -123,6 +123,6 @@ describe("getInvoiceDetailPresentation", () => {
           entity_label: "Nợ hàng",
         },
       ]),
-    ).toBe("/mobile/debt/debt-id");
+    ).toBe("/mobile/debt?id=debt-id");
   });
 });

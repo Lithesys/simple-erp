@@ -17,6 +17,8 @@ import { DateRangeInput } from "@/components/date-range-input";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useDebounce } from "@/lib/debounce";
@@ -112,6 +114,7 @@ export function StockCheckManagement({
 }) {
   const pathname = usePathname();
   const isMobile = pathname.startsWith("/mobile/");
+  const detailModal = useEntityDetailId();
   const supabase = createClient();
   const {
     canList,
@@ -131,6 +134,10 @@ export function StockCheckManagement({
   const [sort, setSort] = useState<DataTableSort>(defaultSort);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<StockCheckDetail | null>(null);
+  const [detailLoadError, setDetailLoadError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formId, setFormId] = useState<string | null>(null);
   const [formNo, setFormNo] = useState("");
@@ -202,24 +209,43 @@ export function StockCheckManagement({
     return () => window.clearTimeout(timer);
   }, [load]);
   useEffect(() => {
-    const stockCheckId = new URLSearchParams(window.location.search).get(
-      "stockCheckId",
-    );
-    if (
-      !stockCheckId ||
-      !canList ||
-      openedStockCheckId.current === stockCheckId
-    )
+    const params = new URLSearchParams(window.location.search);
+    const legacyId = params.get("stockCheckId");
+    if (legacyId) {
+      detailModal.replace(detailModal.id || legacyId, ["stockCheckId"]);
       return;
-    openedStockCheckId.current = stockCheckId;
+    }
+    const id = detailModal.id;
+    if (!id) {
+      openedStockCheckId.current = null;
+      return;
+    }
+    if (!canList) return;
+    if (openedStockCheckId.current === id) return;
+    let active = true;
+    openedStockCheckId.current = id;
     void (async () => {
       const result = await supabase.rpc("get_stock_check", {
-        p_stock_check_id: stockCheckId,
+        p_stock_check_id: id,
       });
-      if (result.error) toast.error(result.error.message);
-      else if (result.data) setSelected(result.data as StockCheckDetail);
+      if (!active) return;
+      if (result.error) {
+        setDetailLoadError({ id, message: result.error.message });
+        toast.error(result.error.message);
+      } else if (result.data) {
+        setSelected(result.data as StockCheckDetail);
+        setDetailLoadError(null);
+      } else {
+        setDetailLoadError({
+          id,
+          message: "Không tìm thấy phiếu kiểm kho hoặc không có quyền xem.",
+        });
+      }
     })();
-  }, [canList, supabase]);
+    return () => {
+      active = false;
+    };
+  }, [canList, detailModal, supabase]);
   useEffect(() => {
     if (!formOpen) return;
     let active = true;
@@ -251,16 +277,20 @@ export function StockCheckManagement({
     [rows],
   );
 
-  async function openDetail(row: StockCheckRow) {
-    const { data, error: detailError } = await supabase.rpc("get_stock_check", {
-      p_stock_check_id: row.id,
-    });
-    if (detailError) {
-      toast.error(detailError.message);
-      return;
-    }
-    setSelected(data as StockCheckDetail);
+  function openDetail(row: StockCheckRow) {
+    if (detailModal.id === row.id) return;
+    setSelected(null);
+    setDetailLoadError(null);
+    detailModal.open(row.id);
   }
+
+  function closeStockCheckDetail() {
+    detailModal.close();
+    setSelected(null);
+    setDetailLoadError(null);
+  }
+
+  const activeSelected = selected?.id === detailModal.id ? selected : null;
 
   function startCreate() {
     setSelected(null);
@@ -307,6 +337,7 @@ export function StockCheckManagement({
       );
       return;
     }
+    detailModal.close();
     setSelected(detail);
     setFormId(detail.id);
     setFormNo(detail.stock_check_no);
@@ -399,7 +430,10 @@ export function StockCheckManagement({
         const { data: detail } = await supabase.rpc("get_stock_check", {
           p_stock_check_id: data,
         });
-        if (detail) setSelected(detail as StockCheckDetail);
+        if (detail) {
+          setSelected(detail as StockCheckDetail);
+          detailModal.open(String(data));
+        }
       }
     } catch (caught) {
       const message =
@@ -1089,19 +1123,15 @@ export function StockCheckManagement({
         </div>
       )}
 
-      {selected && !formOpen && (
-        <div
-          className="modal-backdrop stock-check-modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
-        >
-          <section
-            className="modal card stock-check-detail"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Chi tiết ${selected.stock_check_no}`}
-          >
+      <EntityDetailModal
+        open={Boolean(detailModal.id && activeSelected && !formOpen)}
+        onClose={closeStockCheckDetail}
+        className="stock-check-modal-backdrop"
+        panelClassName="stock-check-detail"
+        ariaLabel={`Chi tiết ${activeSelected?.stock_check_no || "phiếu kiểm kho"}`}
+      >
+        {selected && selected.id === detailModal.id && !formOpen && (
+          <>
             <div className="modal-title">
               <div>
                 <h2>{selected.stock_check_no}</h2>
@@ -1114,7 +1144,7 @@ export function StockCheckManagement({
                 variant="ghost"
                 type="button"
                 aria-label="Đóng"
-                onClick={() => setSelected(null)}
+                onClick={closeStockCheckDetail}
               >
                 <X size={18} />
               </AppButton>
@@ -1227,14 +1257,31 @@ export function StockCheckManagement({
               <AppButton
                 variant="secondary"
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={closeStockCheckDetail}
               >
                 Đóng
               </AppButton>
             </div>
-          </section>
-        </div>
-      )}
+          </>
+        )}
+      </EntityDetailModal>
+      <EntityDetailModal
+        open={Boolean(detailModal.id && !activeSelected && !formOpen)}
+        onClose={closeStockCheckDetail}
+        className="stock-check-modal-backdrop"
+        panelClassName="stock-check-detail"
+        ariaLabel="Chi tiết phiếu kiểm kho"
+      >
+        {!canList ? (
+          <p className="alert">
+            Tài khoản không có quyền xem phiếu kiểm kho này.
+          </p>
+        ) : detailModal.id && detailLoadError?.id === detailModal.id ? (
+          <p className="alert">{detailLoadError.message}</p>
+        ) : (
+          <LoadingSkeleton rows={4} />
+        )}
+      </EntityDetailModal>
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => setConfirmRequest(null)}
@@ -1243,4 +1290,3 @@ export function StockCheckManagement({
     </>
   );
 }
-

@@ -6,7 +6,7 @@ import { OrdersManagement } from "@/components/orders-management";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { canAccessPage, canPerformAction } from "@/lib/access-control";
 
-export function OrdersPage({ detailOrderId }: { detailOrderId?: string } = {}) {
+export function OrdersPage() {
   const [access, setAccess] =
     useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
   useEffect(() => {
@@ -26,7 +26,6 @@ export function OrdersPage({ detailOrderId }: { detailOrderId?: string } = {}) {
         access.permissions,
       )}
       userId={access.user.id}
-      detailOrderId={detailOrderId}
     />
   );
 }

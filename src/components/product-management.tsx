@@ -52,11 +52,11 @@ import {
   type DataExportFieldGroup,
 } from "@/components/data-export-controls";
 import { usePathname, useRouter } from "next/navigation";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import {
-  mobileDetailReturnHref,
   orderDetailsHref,
   mobileOrderDetailsHref,
-  mobileProductDetailsHref,
   productManagementListHref,
   purchaseOrderDetailsHref,
 } from "@/lib/management-navigation";
@@ -136,7 +136,6 @@ export function ProductManagement({
   canUpdateCost,
   canViewCost,
   canArchive,
-  detailProductId,
 }: {
   canCreate: boolean;
   canUpdate: boolean;
@@ -145,10 +144,12 @@ export function ProductManagement({
   canUpdateCost: boolean;
   canViewCost: boolean;
   canArchive: boolean;
-  detailProductId?: string;
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
+  const detailModal = useEntityDetailId();
+  const detailProductId = detailModal.id;
+  const isMobileDetailRoute = Boolean(detailProductId && isMobileRoute);
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -182,6 +183,9 @@ export function ProductManagement({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailProductLoading, setDetailProductLoading] = useState(false);
+  const [detailProductError, setDetailProductError] = useState("");
   const [activeTab, setActiveTab] = useState<"history" | "stats">("history");
   const [movements, setMovements] = useState<Movement[]>([]);
   const [movementSummary, setMovementSummary] = useState({
@@ -200,7 +204,6 @@ export function ProductManagement({
   } | null>(null);
   const expandedProductRef = useRef<string | null>(null);
   const historyRequestRef = useRef(0);
-  const openedProductIdRef = useRef<string | null>(null);
   const salesRequestRef = useRef(0);
   const [statsFrom, setStatsFrom] = useState(todayLocal());
   const [statsTo, setStatsTo] = useState(todayLocal());
@@ -319,27 +322,8 @@ export function ProductManagement({
               initialSort?.key,
               initialSort?.direction,
               canViewCost,
-              detailProductId || null,
             ],
             async () => {
-              if (detailProductId) {
-                const detailResult = await supabase
-                  .from("products")
-                  .select(
-                    "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
-                      (canViewCost ? ",product_costs(cost)" : ""),
-                  )
-                  .eq("id", detailProductId)
-                  .maybeSingle();
-                if (detailResult.error) throw detailResult.error;
-                const detailProducts = detailResult.data
-                  ? await attachProductBundleItems(supabase, [
-                      detailResult.data as unknown as Product,
-                    ])
-                  : [];
-                return { data: detailProducts, count: detailProducts.length };
-              }
-
               const pageResult = await supabase.rpc("get_products_page", {
                 p_query: initialSearch,
                 p_stock_filter: initialStockFilter,
@@ -452,14 +436,7 @@ export function ProductManagement({
       );
     }
     finishInitialLoad();
-  }, [
-    canViewCost,
-    detailProductId,
-    finishInitialLoad,
-    queryClient,
-    setSort,
-    supabase,
-  ]);
+  }, [canViewCost, finishInitialLoad, queryClient, setSort, supabase]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -474,6 +451,74 @@ export function ProductManagement({
       window.removeEventListener("popstate", syncFromUrl);
     };
   }, [load]);
+  useEffect(() => {
+    if (!detailProductId) {
+      setDetailProduct(null);
+      setDetailProductError("");
+      setDetailProductLoading(false);
+      return;
+    }
+
+    const listedProduct = rows.find(
+      (product) => product.id === detailProductId,
+    );
+    if (listedProduct) {
+      setDetailProduct(listedProduct);
+      setDetailProductError("");
+      setDetailProductLoading(false);
+      return;
+    }
+    if (loading) return;
+
+    let active = true;
+    setDetailProduct(null);
+    setDetailProductError("");
+    setDetailProductLoading(true);
+    void queryClient
+      .fetchQuery({
+        queryKey: ["product-detail-modal", detailProductId, canViewCost],
+        staleTime: 30_000,
+        queryFn: async () => {
+          const result = await supabase
+            .from("products")
+            .select(
+              "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+                (canViewCost ? ",product_costs(cost)" : ""),
+            )
+            .eq("id", detailProductId)
+            .maybeSingle();
+          if (result.error) throw result.error;
+          if (!result.data) return null;
+          const [product] = await attachProductBundleItems(supabase, [
+            result.data as unknown as Product,
+          ]);
+          return product ?? null;
+        },
+      })
+      .then((product) => {
+        if (!active) return;
+        if (product) setDetailProduct(product);
+        else
+          setDetailProductError(
+            "Không tìm thấy hàng hóa hoặc bạn không có quyền xem.",
+          );
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        setDetailProductError(
+          caught instanceof Error
+            ? caught.message
+            : "Không tải được chi tiết hàng hóa.",
+        );
+      })
+      .finally(() => {
+        if (active) setDetailProductLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [canViewCost, detailProductId, loading, queryClient, rows, supabase]);
   useEffect(() => {
     if (!addMenuOpen) return;
     function closeAddMenu(event: PointerEvent) {
@@ -589,11 +634,10 @@ export function ProductManagement({
         values.kind === "product" &&
         values.originalStock !== undefined &&
         stock !== Number(values.originalStock);
-      if (
-        stockChangedByUser &&
-        !canAdjustStock
-      )
-        throw new Error("Cần quyền tạo và hoàn thành phiếu kiểm kho để điều chỉnh tồn.");
+      if (stockChangedByUser && !canAdjustStock)
+        throw new Error(
+          "Cần quyền tạo và hoàn thành phiếu kiểm kho để điều chỉnh tồn.",
+        );
       if (
         values.kind === "product" &&
         (!Number.isFinite(stock) || !Number.isFinite(cost) || cost < 0)
@@ -985,66 +1029,64 @@ export function ProductManagement({
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const productId = params.get("openProduct");
-    if (!productId || openedProductIdRef.current === productId) return;
-    const product = rows.find((row) => row.id === productId);
-    if (!product) return;
-
-    openedProductIdRef.current = productId;
-    void toggleExpanded(product);
-    params.delete("openProduct");
-    const next =
-      window.location.pathname +
-      (params.size ? `?${params.toString()}` : "") +
-      window.location.hash;
-    window.history.replaceState(window.history.state, "", next);
-  }, [rows, toggleExpanded]);
+    const legacyProductId = params.get("openProduct");
+    if (!legacyProductId) return;
+    detailModal.replace(detailProductId || legacyProductId, ["openProduct"]);
+  }, [detailModal, detailProductId]);
 
   useEffect(() => {
-    if (!detailProductId || expandedId === detailProductId) return;
-    const product = rows.find((row) => row.id === detailProductId);
-    if (product) void toggleExpanded(product);
-  }, [detailProductId, expandedId, rows, toggleExpanded]);
-
-  function openProduct(product: Product) {
-    if (detailProductId) return;
-    if (isMobileRoute) {
-      announceAppNavigationStart();
-      router.push(
-        mobileProductDetailsHref(
-          product.id,
-          window.location.pathname +
-            window.location.search +
-            window.location.hash,
-        ),
-      );
+    if (!detailProductId) {
+      if (expandedId) {
+        expandedProductRef.current = null;
+        historyRequestRef.current += 1;
+        salesRequestRef.current += 1;
+        setExpandedId(null);
+        setHistoryBusy(false);
+        setStatsBusy(false);
+      }
       return;
     }
-    void toggleExpanded(product);
+    if (expandedId === detailProductId) return;
+    const product =
+      (detailProduct?.id === detailProductId ? detailProduct : null) ||
+      rows.find((row) => row.id === detailProductId);
+    if (product) void toggleExpanded(product);
+  }, [detailProduct, detailProductId, expandedId, rows, toggleExpanded]);
+
+  function openProduct(product: Product) {
+    if (detailProductId === product.id) return;
+    detailModal.open(product.id);
+  }
+
+  function closeProductDetail() {
+    detailModal.close();
+    expandedProductRef.current = null;
+    historyRequestRef.current += 1;
+    salesRequestRef.current += 1;
+    setExpandedId(null);
+    setHistoryBusy(false);
+    setStatsBusy(false);
   }
 
   function openMovementSource(movement: Movement) {
     if (movement.stock_check_id && canViewStockChecks) {
-      const query = new URLSearchParams({ stockCheckId: movement.stock_check_id });
+      const query = new URLSearchParams({ id: movement.stock_check_id });
       announceAppNavigationStart();
-      router.push(`${isMobileRoute ? "/mobile/stock-check" : "/stock-check"}?${query}`);
+      router.push(
+        `${isMobileRoute ? "/mobile/stock-check" : "/stock-check"}?${query}`,
+      );
       return;
     }
     if (movement.order_id) {
       announceAppNavigationStart();
       router.push(
         isMobileRoute
-          ? mobileOrderDetailsHref(
-              movement.order_id,
-              window.location.pathname +
-                window.location.search +
-                window.location.hash,
-            )
+          ? mobileOrderDetailsHref(movement.order_id)
           : orderDetailsHref(
-          movement.order_id,
-          movement.order_no,
-          movement.source_date,
-        ),
+              movement.order_id,
+              movement.order_no,
+              movement.source_date,
+            ),
       );
       return;
     }
@@ -1329,7 +1371,17 @@ export function ProductManagement({
   const visibleColumns = orderedColumns.filter(
     (column) => !hiddenColumns.includes(column.key),
   );
-  const visibleProducts = rows;
+  const selectedDetailProduct =
+    detailProduct?.id === detailProductId ? detailProduct : null;
+  const visibleProducts =
+    selectedDetailProduct &&
+    !rows.some((row) => row.id === selectedDetailProduct.id)
+      ? [...rows, selectedDetailProduct]
+      : rows;
+  const renderedProducts =
+    isMobileDetailRoute && selectedDetailProduct
+      ? [selectedDetailProduct]
+      : visibleProducts;
   const visibleStockTotal = apiTotals.stockTotal;
   const visibleInventoryCapital = apiTotals.inventoryCapital;
   function moveProductColumn(
@@ -1518,90 +1570,78 @@ export function ProductManagement({
   return (
     <>
       <div className="page-heading">
-        {detailProductId ? (
+        {isMobileDetailRoute ? (
           <div className="mobile-record-detail-heading">
             <AppButton
               variant="ghost"
               type="button"
               aria-label="Quay lại danh sách hàng hóa"
-              onClick={() => {
-                announceAppNavigationStart();
-                router.push(
-                  mobileDetailReturnHref(
-                    window.location.search,
-                    "/mobile/management/products",
-                  ),
-                )
-              }}
+              onClick={closeProductDetail}
             >
               <ArrowLeft size={18} />
             </AppButton>
             <div>
-              <h1>
-                {rows.find((product) => product.id === detailProductId)?.name ||
-                  "Chi tiết hàng hóa"}
-              </h1>
+              <h1>{selectedDetailProduct?.name || "Chi tiết hàng hóa"}</h1>
               <p>
-                {rows.find((product) => product.id === detailProductId)?.sku ||
-                  "Thông tin và nhật ký tồn kho"}
+                {selectedDetailProduct?.sku || "Thông tin và nhật ký tồn kho"}
               </p>
             </div>
           </div>
         ) : (
           <>
-        <div>
-          <h1>Hàng hóa</h1>
-          <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <DataExportMenu
-            disabled={loading || !columnOrderLoaded}
-            busy={exportBusy}
-            onOverview={handleExportProductOverview}
-            onDetails={handleOpenProductExport}
-          />
-          {canCreate && (
-            <div className="product-add-menu" ref={addMenuRef}>
-              <AppButton
-                variant="default"
-                aria-label="Thêm hàng hóa"
-                aria-haspopup="menu"
-                aria-expanded={addMenuOpen}
-                onClick={() => setAddMenuOpen((open) => !open)}
-              >
-                <Plus size={16} />
-                <span className="mobile-button-label">Thêm</span>
-                <ChevronDown size={14} />
-              </AppButton>
-              {addMenuOpen && (
-                <div className="product-add-menu__items" role="menu">
+            <div>
+              <h1>Hàng hóa</h1>
+              <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <DataExportMenu
+                disabled={loading || !columnOrderLoaded}
+                busy={exportBusy}
+                onOverview={handleExportProductOverview}
+                onDetails={handleOpenProductExport}
+              />
+              {canCreate && (
+                <div className="product-add-menu" ref={addMenuRef}>
                   <AppButton
-                    variant="ghost"
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAddMenuOpen(false);
-                      startEdit(undefined, "product");
-                    }}
+                    variant="default"
+                    aria-label="Thêm hàng hóa"
+                    aria-haspopup="menu"
+                    aria-expanded={addMenuOpen}
+                    onClick={() => setAddMenuOpen((open) => !open)}
                   >
-                    Hàng hóa
+                    <Plus size={16} />
+                    <span className="mobile-button-label">Thêm</span>
+                    <ChevronDown size={14} />
                   </AppButton>
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAddMenuOpen(false);
-                      startEdit(undefined, "combo");
-                    }}
-                  >
-                    Combo
-                  </AppButton>
+                  {addMenuOpen && (
+                    <div className="product-add-menu__items" role="menu">
+                      <AppButton
+                        variant="ghost"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAddMenuOpen(false);
+                          startEdit(undefined, "product");
+                        }}
+                      >
+                        Hàng hóa
+                      </AppButton>
+                      <AppButton
+                        variant="ghost"
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAddMenuOpen(false);
+                          startEdit(undefined, "combo");
+                        }}
+                      >
+                        Combo
+                      </AppButton>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-          )}
-        </div>
           </>
         )}
       </div>
@@ -1613,67 +1653,67 @@ export function ProductManagement({
       <div
         className={mergeClassNames(
           "product-workspace",
-          detailProductId && "mobile-product-detail-page",
+          isMobileDetailRoute && "mobile-product-detail-page",
         )}
       >
-        {!detailProductId && (
-        <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
-          <div className="filter-panel-title">
-            <Boxes size={17} />
-            <span>Bộ lọc</span>
-          </div>
-          <label className="filter-label" htmlFor="product-search">
-            Tìm hàng hóa
-          </label>
-          <div className="product-search">
-            <SearchInputField
-              id="product-search"
-              showSearchIcon={false}
-              aria-label="Tìm hàng hóa"
-              placeholder="Tên hàng hóa"
-              value={search}
-              onChange={setSearch}
-              onClear={() => setSearch("")}
-            />
-          </div>
-          <fieldset className="filter-group">
-            <legend>Tình trạng tồn kho</legend>
-            <label className="filter-option">
-              <AppInput
-                type="radio"
-                name="stock-filter"
-                checked={stockFilter === "all"}
-                onChange={() => updateUrl(1, size, search, "all")}
-              />
-              Tất cả hàng hóa
+        {!isMobileDetailRoute && (
+          <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
+            <div className="filter-panel-title">
+              <Boxes size={17} />
+              <span>Bộ lọc</span>
+            </div>
+            <label className="filter-label" htmlFor="product-search">
+              Tìm hàng hóa
             </label>
-            <label className="filter-option">
-              <AppInput
-                type="radio"
-                name="stock-filter"
-                checked={stockFilter === "in-stock"}
-                onChange={() => updateUrl(1, size, search, "in-stock")}
+            <div className="product-search">
+              <SearchInputField
+                id="product-search"
+                showSearchIcon={false}
+                aria-label="Tìm hàng hóa"
+                placeholder="Tên hàng hóa"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch("")}
               />
-              Còn hàng
-            </label>
-            <label className="filter-option">
-              <AppInput
-                type="radio"
-                name="stock-filter"
-                checked={stockFilter === "out-of-stock"}
-                onChange={() => updateUrl(1, size, search, "out-of-stock")}
-              />
-              Hết hàng
-            </label>
-          </fieldset>
-          <AppButton
-            variant="ghost"
-            className="filter-reset"
-            onClick={() => updateUrl(1, size, "", "all")}
-          >
-            Xóa bộ lọc
-          </AppButton>
-        </aside>
+            </div>
+            <fieldset className="filter-group">
+              <legend>Tình trạng tồn kho</legend>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="stock-filter"
+                  checked={stockFilter === "all"}
+                  onChange={() => updateUrl(1, size, search, "all")}
+                />
+                Tất cả hàng hóa
+              </label>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="stock-filter"
+                  checked={stockFilter === "in-stock"}
+                  onChange={() => updateUrl(1, size, search, "in-stock")}
+                />
+                Còn hàng
+              </label>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="stock-filter"
+                  checked={stockFilter === "out-of-stock"}
+                  onChange={() => updateUrl(1, size, search, "out-of-stock")}
+                />
+                Hết hàng
+              </label>
+            </fieldset>
+            <AppButton
+              variant="ghost"
+              className="filter-reset"
+              onClick={() => updateUrl(1, size, "", "all")}
+            >
+              Xóa bộ lọc
+            </AppButton>
+          </aside>
         )}
         <div
           className={mergeClassNames(
@@ -1681,23 +1721,25 @@ export function ProductManagement({
             isMobileRoute && "mobile-product-list",
           )}
         >
-          {loading ? (
+          {loading || (isMobileDetailRoute && detailProductLoading) ? (
             <LoadingSkeleton rows={8} />
-          ) : detailProductId &&
-            !rows.some((product) => product.id === detailProductId) ? (
+          ) : isMobileDetailRoute &&
+            detailProductId &&
+            !selectedDetailProduct ? (
             <section className="card product-detail-empty">
               <p className="muted">
-                Không tìm thấy hàng hóa hoặc tài khoản không có quyền xem.
+                {detailProductError ||
+                  "Không tìm thấy hàng hóa hoặc tài khoản không có quyền xem."}
               </p>
             </section>
           ) : (
             <section
               className={mergeClassNames(
                 "card table-wrap",
-                detailProductId && "product-detail-card",
+                isMobileDetailRoute && "product-detail-card",
               )}
             >
-              {!detailProductId && (
+              {!isMobileDetailRoute && (
                 <MobileTableToolbarMetrics
                   metrics={[
                     { label: "Mặt hàng", value: total },
@@ -1719,106 +1761,116 @@ export function ProductManagement({
               <AppTable
                 className="product-list-mobile-table"
                 toolbarSummary={
-                  detailProductId ? undefined : (
-                  <div className="product-table-tools-summary">
-                    <span>
-                      <b>{total}</b> mặt hàng
-                    </span>
-                    <span>
-                      Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
-                    </span>
-                    {canViewCost && (
+                  isMobileDetailRoute ? undefined : (
+                    <div className="product-table-tools-summary">
                       <span>
-                        Tổng vốn tồn kho:{" "}
-                        <b>{formatVnd(visibleInventoryCapital)}</b>
+                        <b>{total}</b> mặt hàng
                       </span>
-                    )}
-                  </div>
+                      <span>
+                        Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
+                      </span>
+                      {canViewCost && (
+                        <span>
+                          Tổng vốn tồn kho:{" "}
+                          <b>{formatVnd(visibleInventoryCapital)}</b>
+                        </span>
+                      )}
+                    </div>
                   )
                 }
                 tools={
-                  detailProductId ? undefined : (
-                  <div className="data-table-tools-actions">
-                    <MobileSortControl
-                      columns={tableColumns.map(({ key, label, sortable }) => ({
-                        key,
-                        label,
-                        sortable,
-                      }))}
-                      sort={sort ?? { key: "name", direction: "asc" }}
-                      onChange={setProductSort}
-                    />
-                    <AppButton
-                      variant="default"
-                      type="button"
-                      iconLeft={<FaTable />}
-                      className="column-menu-trigger"
-                      aria-label="Hiện cột"
-                      aria-expanded={columnMenuOpen}
-                      onClick={() => setColumnMenuOpen((value) => !value)}
-                    >
-                      <span className="column-menu-trigger-label">Cột</span>
-                    </AppButton>
-                    {columnMenuOpen && (
-                      <div
-                        className="column-menu"
-                        role="group"
+                  isMobileDetailRoute ? undefined : (
+                    <div className="data-table-tools-actions">
+                      <MobileSortControl
+                        columns={tableColumns.map(
+                          ({ key, label, sortable }) => ({
+                            key,
+                            label,
+                            sortable,
+                          }),
+                        )}
+                        sort={sort ?? { key: "name", direction: "asc" }}
+                        onChange={setProductSort}
+                      />
+                      <AppButton
+                        variant="default"
+                        type="button"
+                        iconLeft={<FaTable />}
+                        className="column-menu-trigger"
                         aria-label="Hiện cột"
+                        aria-expanded={columnMenuOpen}
+                        onClick={() => setColumnMenuOpen((value) => !value)}
                       >
-                        {tableColumns.map((column) => (
-                          <label key={column.key}>
-                            <AppInput
-                              type="checkbox"
-                              checked={!hiddenColumns.includes(column.key)}
-                              onChange={(event) =>
-                                setHiddenColumns((current) =>
-                                  event.target.checked
-                                    ? current.filter(
-                                        (key) => key !== column.key,
-                                      )
-                                    : current.includes(column.key)
-                                      ? current
-                                      : [...current, column.key],
-                                )
-                              }
-                            />
-                            {column.label}
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                        <span className="column-menu-trigger-label">Cột</span>
+                      </AppButton>
+                      {columnMenuOpen && (
+                        <div
+                          className="column-menu"
+                          role="group"
+                          aria-label="Hiện cột"
+                        >
+                          {tableColumns.map((column) => (
+                            <label key={column.key}>
+                              <AppInput
+                                type="checkbox"
+                                checked={!hiddenColumns.includes(column.key)}
+                                onChange={(event) =>
+                                  setHiddenColumns((current) =>
+                                    event.target.checked
+                                      ? current.filter(
+                                          (key) => key !== column.key,
+                                        )
+                                      : current.includes(column.key)
+                                        ? current
+                                        : [...current, column.key],
+                                  )
+                                }
+                              />
+                              {column.label}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )
                 }
               >
-                {!detailProductId && (
-                <AppTable.Header
-                  columns={visibleColumns.map((column) => ({
-                    ...column,
-                    total:
-                      column.key === "stock"
-                        ? formatQuantity(visibleStockTotal)
-                        : column.key === "inventoryCapital"
-                          ? formatVnd(visibleInventoryCapital)
-                          : undefined,
-                  }))}
-                  sort={sort}
-                  onSortChange={setProductSort}
-                  onColumnMove={moveProductColumn}
-                  totalRows={total}
-                  trailingHeaderCell={<th />}
-                />
+                {!isMobileDetailRoute && (
+                  <AppTable.Header
+                    columns={visibleColumns.map((column) => ({
+                      ...column,
+                      total:
+                        column.key === "stock"
+                          ? formatQuantity(visibleStockTotal)
+                          : column.key === "inventoryCapital"
+                            ? formatVnd(visibleInventoryCapital)
+                            : undefined,
+                    }))}
+                    sort={sort}
+                    onSortChange={setProductSort}
+                    onColumnMove={moveProductColumn}
+                    totalRows={total}
+                    trailingHeaderCell={<th />}
+                  />
                 )}
                 <tbody>
-                  {visibleProducts.map((product) => (
+                  {renderedProducts.map((product) => (
                     <Fragment key={product.id}>
                       <tr
                         className={mergeClassNames(
                           "product-row mobile-unified-card",
+                          !isMobileRoute &&
+                            detailProductId === product.id &&
+                            "product-detail-source-row",
                           isMobileRoute &&
                             !detailProductId &&
                             "mobile-unified-card--interactive",
                         )}
+                        style={
+                          !isMobileRoute && detailProductId === product.id
+                            ? { display: "none" }
+                            : undefined
+                        }
                         onClick={() => openProduct(product)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
@@ -1952,383 +2004,437 @@ export function ProductManagement({
                         </td>
                       </tr>
                       {expandedId === product.id && (
-                        <tr className="product-mobile-expanded-row">
+                        <tr
+                          className="product-mobile-expanded-row"
+                          style={
+                            !isMobileRoute && detailProductId === product.id
+                              ? { display: "none" }
+                              : undefined
+                          }
+                        >
                           <td
                             colSpan={visibleColumns.length + 1}
                             style={{ padding: 0 }}
                           >
-                            <div className="product-expanded">
-                              <div
-                                className="stock-tabs"
-                                role="tablist"
-                                aria-label="Thông tin hàng hóa"
-                              >
-                                <AppButton
-                                  variant="ghost"
-                                  type="button"
-                                  className={
-                                    mergeClassNames(
+                            <EntityDetailModal
+                              open={detailProductId === product.id}
+                              onClose={closeProductDetail}
+                              presentation={
+                                isMobileDetailRoute ? "inline" : "overlay"
+                              }
+                              portal={!isMobileDetailRoute}
+                              panelClassName="product-detail-modal"
+                              ariaLabel={`Chi tiết hàng hóa ${product.name}`}
+                            >
+                              <div className="product-expanded">
+                                {!isMobileDetailRoute && (
+                                  <div className="modal-title">
+                                    <div>
+                                      <h2>{product.name}</h2>
+                                      <span className="muted">
+                                        {product.sku}
+                                      </span>
+                                    </div>
+                                    <AppButton
+                                      variant="ghost"
+                                      type="button"
+                                      className="mobile-dialog-close"
+                                      aria-label="Đóng chi tiết hàng hóa"
+                                      iconLeft={<X aria-hidden="true" />}
+                                      onClick={closeProductDetail}
+                                    />
+                                  </div>
+                                )}
+                                <div
+                                  className="stock-tabs"
+                                  role="tablist"
+                                  aria-label="Thông tin hàng hóa"
+                                >
+                                  <AppButton
+                                    variant="ghost"
+                                    type="button"
+                                    className={mergeClassNames(
                                       "stock-tab",
                                       activeTab === "history" && "active",
-                                    )
-                                  }
-                                  role="tab"
-                                  aria-selected={activeTab === "history"}
-                                  onClick={() => setActiveTab("history")}
-                                >
-                                  Nhật ký tồn kho
-                                </AppButton>
-                                <AppButton
-                                  variant="ghost"
-                                  type="button"
-                                  className={
-                                    mergeClassNames(
+                                    )}
+                                    role="tab"
+                                    aria-selected={activeTab === "history"}
+                                    onClick={() => setActiveTab("history")}
+                                  >
+                                    Nhật ký tồn kho
+                                  </AppButton>
+                                  <AppButton
+                                    variant="ghost"
+                                    type="button"
+                                    className={mergeClassNames(
                                       "stock-tab",
                                       activeTab === "stats" && "active",
-                                    )
-                                  }
-                                  role="tab"
-                                  aria-selected={activeTab === "stats"}
-                                  onClick={() => {
-                                    setActiveTab("stats");
-                                    void loadSalesStats(
-                                      product.id,
-                                      statsFrom || todayLocal(),
-                                      statsTo || todayLocal(),
-                                    );
-                                  }}
-                                >
-                                  Thống kê bán
-                                </AppButton>
-                              </div>
-                              {activeTab === "history" ? (
-                                <>
-                                  <div className="product-history-toolbar">
-                                    <DateRangeInput
-                                      start={movementDateRange.from}
-                                      end={movementDateRange.to}
-                                      ariaLabel={`Lọc nhật ký tồn kho của ${product.name}`}
-                                      onChange={(from, to) =>
-                                        setMovementDateRange({ from, to })
-                                      }
-                                    />
-                                    <AppButton
-                                      variant="default"
-                                      type="button"
-                                      disabled={historyBusy}
-                                      data-product-id={product.id}
-                                      aria-label={`Xuất nhật ký tồn kho ${product.name}`}
-                                      onClick={handleInventoryHistoryExport}
-                                    >
-                                      <Download size={15} /> Xuất
-                                    </AppButton>
-                                  </div>
-                                  {isMobileRoute ? (
-                                    <div className="inventory-history-mobile">
-                                      <div className="inventory-history-summary">
-                                        <span>
-                                          <strong>
-                                            {displayedMovementSummary.count}
-                                          </strong>{" "}
-                                          giao dịch
-                                        </span>
-                                        <span>
-                                          Thay đổi{" "}
-                                          <strong>
-                                            {formatQuantity(
-                                              displayedMovementSummary.quantityChange,
-                                            )}
-                                          </strong>
-                                        </span>
-                                      </div>
-                                      <div className="inventory-history-cards">
-                                        {filteredMovements.map((movement) => {
-                                          const hasSource = Boolean(
-                                            movement.order_id ||
-                                            movement.purchase_order_id ||
-                                            (movement.stock_check_id && canViewStockChecks),
-                                          );
-                                          return (
-                                            <article
-                                              key={movement.id}
-                                              className={mergeClassNames(
-                                                "inventory-history-card mobile-unified-card",
-                                                hasSource &&
-                                                  "inventory-history-card--interactive mobile-unified-card--interactive",
-                                                movement.is_cancelled &&
-                                                  "inventory-history-card--cancelled mobile-unified-card--cancelled",
-                                              )}
-                                              role={
-                                                hasSource ? "button" : undefined
-                                              }
-                                              tabIndex={
-                                                hasSource ? 0 : undefined
-                                              }
-                                              title={
-                                                hasSource
-                                                  ? "Mở chứng từ liên quan"
-                                                  : undefined
-                                              }
-                                              onClick={() => {
-                                                if (hasSource)
-                                                  openMovementSource(movement);
-                                              }}
-                                              onKeyDown={(event) => {
-                                                if (
-                                                  !hasSource ||
-                                                  (event.key !== "Enter" &&
-                                                    event.key !== " ")
-                                                )
-                                                  return;
-                                                event.preventDefault();
-                                                openMovementSource(movement);
-                                              }}
-                                            >
-                                              <div className="inventory-history-card-heading">
-                                                <time
-                                                  dateTime={movement.created_at}
-                                                >
-                                                  {formatDateTime(
-                                                    movement.created_at,
-                                                  )}
-                                                </time>
-                                                <strong className="inventory-history-counterparty">
-                                                  {movement.is_cancelled
-                                                    ? "Đã huỷ"
-                                                    : movement.counterparty}
-                                                </strong>
-                                              </div>
-                                              <div className="inventory-history-metrics">
-                                                <div className="inventory-history-change">
-                                                  <span>Thay đổi</span>
-                                                  <strong>
-                                                    {formatQuantity(
-                                                      Number(
-                                                        movement.quantity_change,
-                                                      ),
-                                                    )}
-                                                  </strong>
-                                                </div>
-                                                <div>
-                                                  <span>Tồn sau giao dịch</span>
-                                                  <strong>
-                                                    {movement.stock_after ==
-                                                    null
-                                                      ? "—"
-                                                      : formatQuantity(
-                                                          Number(
-                                                            movement.stock_after,
-                                                          ),
-                                                        )}
-                                                  </strong>
-                                                </div>
-                                              </div>
-                                              <div className="inventory-history-detail">
-                                                <span>Lý do</span>
-                                                <span>{movement.reason}</span>
-                                              </div>
-                                              <div className="inventory-history-detail">
-                                                <span>Người thực hiện</span>
-                                                <span>
-                                                  {movement.actor_name}
-                                                </span>
-                                              </div>
-                                            </article>
-                                          );
-                                        })}
-                                        {!filteredMovements.length && (
-                                          <p className="muted inventory-history-empty">
-                                            {historyBusy
-                                              ? "Đang tải nhật ký…"
-                                              : movementDateRange.from ||
-                                                  movementDateRange.to
-                                                ? "Không có giao dịch trong khoảng ngày đã chọn."
-                                                : "Chưa có giao dịch tồn kho."}
-                                          </p>
-                                        )}
-                                      </div>
+                                    )}
+                                    role="tab"
+                                    aria-selected={activeTab === "stats"}
+                                    onClick={() => {
+                                      setActiveTab("stats");
+                                      void loadSalesStats(
+                                        product.id,
+                                        statsFrom || todayLocal(),
+                                        statsTo || todayLocal(),
+                                      );
+                                    }}
+                                  >
+                                    Thống kê bán
+                                  </AppButton>
+                                </div>
+                                {activeTab === "history" ? (
+                                  <>
+                                    <div className="product-history-toolbar">
+                                      <DateRangeInput
+                                        start={movementDateRange.from}
+                                        end={movementDateRange.to}
+                                        ariaLabel={`Lọc nhật ký tồn kho của ${product.name}`}
+                                        onChange={(from, to) =>
+                                          setMovementDateRange({ from, to })
+                                        }
+                                      />
+                                      <AppButton
+                                        variant="default"
+                                        type="button"
+                                        disabled={historyBusy}
+                                        data-product-id={product.id}
+                                        aria-label={`Xuất nhật ký tồn kho ${product.name}`}
+                                        onClick={handleInventoryHistoryExport}
+                                      >
+                                        <Download size={15} /> Xuất
+                                      </AppButton>
                                     </div>
-                                  ) : (
-                                  <div className="table-wrap">
-                                    <AppTable style={{ minWidth: 600 }}>
-                                      <thead>
-                                        <tr>
-                                          <th>Thời gian</th>
-                                          <th>Khách / đơn nhập</th>
-                                          <th>Thay đổi</th>
-                                          <th>Tồn sau giao dịch</th>
-                                          <th>Người thực hiện</th>
-                                        </tr>
-                                        <tr className="table-summary-row">
-                                          <th>
-                                            Tổng (
-                                            {displayedMovementSummary.count}{" "}
-                                            giao dịch)
-                                          </th>
-                                          <th></th>
-                                          <th>
-                                            {formatQuantity(
-                                              displayedMovementSummary.quantityChange,
-                                            )}
-                                          </th>
-                                          <th></th>
-                                          <th></th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {filteredMovements.map((movement) => {
-                                          const hasSource = Boolean(
-                                            movement.order_id ||
-                                            movement.purchase_order_id ||
-                                            (movement.stock_check_id && canViewStockChecks),
-                                          );
-                                          return (
-                                            <tr
-                                              key={movement.id}
-                                              aria-label={
-                                                hasSource
-                                                  ? "Mở chứng từ liên quan"
-                                                  : undefined
-                                              }
-                                              tabIndex={
-                                                hasSource ? 0 : undefined
-                                              }
-                                              title={
-                                                hasSource
-                                                  ? "Mở chứng từ liên quan"
-                                                  : undefined
-                                              }
-                                              style={
-                                                hasSource
-                                                  ? { cursor: "pointer" }
-                                                  : undefined
-                                              }
-                                              onClick={() => {
-                                                if (hasSource)
+                                    {isMobileRoute ? (
+                                      <div className="inventory-history-mobile">
+                                        <div className="inventory-history-summary">
+                                          <span>
+                                            <strong>
+                                              {displayedMovementSummary.count}
+                                            </strong>{" "}
+                                            giao dịch
+                                          </span>
+                                          <span>
+                                            Thay đổi{" "}
+                                            <strong>
+                                              {formatQuantity(
+                                                displayedMovementSummary.quantityChange,
+                                              )}
+                                            </strong>
+                                          </span>
+                                        </div>
+                                        <div className="inventory-history-cards">
+                                          {filteredMovements.map((movement) => {
+                                            const hasSource = Boolean(
+                                              movement.order_id ||
+                                              movement.purchase_order_id ||
+                                              (movement.stock_check_id &&
+                                                canViewStockChecks),
+                                            );
+                                            return (
+                                              <article
+                                                key={movement.id}
+                                                className={mergeClassNames(
+                                                  "inventory-history-card mobile-unified-card",
+                                                  hasSource &&
+                                                    "inventory-history-card--interactive mobile-unified-card--interactive",
+                                                  movement.is_cancelled &&
+                                                    "inventory-history-card--cancelled mobile-unified-card--cancelled",
+                                                )}
+                                                role={
+                                                  hasSource
+                                                    ? "button"
+                                                    : undefined
+                                                }
+                                                tabIndex={
+                                                  hasSource ? 0 : undefined
+                                                }
+                                                title={
+                                                  hasSource
+                                                    ? "Mở chứng từ liên quan"
+                                                    : undefined
+                                                }
+                                                onClick={() => {
+                                                  if (hasSource)
                                                     openMovementSource(
                                                       movement,
                                                     );
-                                              }}
-                                              onKeyDown={(event) => {
-                                                if (
-                                                  !hasSource ||
-                                                  (event.key !== "Enter" &&
-                                                    event.key !== " ")
-                                                )
-                                                  return;
-                                                event.preventDefault();
-                                                openMovementSource(movement);
-                                              }}
-                                            >
-                                              <td>
-                                                {formatDateTime(
-                                                  movement.created_at,
-                                                )}
-                                              </td>
-                                              <td>{movement.counterparty}</td>
-                                              <td>
-                                                {formatQuantity(
-                                                  Number(
-                                                    movement.quantity_change,
-                                                  ),
-                                                )}{" "}
-                                                · {movement.reason}
-                                              </td>
-                                              <td>
-                                                {movement.stock_after == null
-                                                  ? "—"
-                                                  : formatQuantity(
-                                                      Number(
-                                                        movement.stock_after,
-                                                      ),
+                                                }}
+                                                onKeyDown={(event) => {
+                                                  if (
+                                                    !hasSource ||
+                                                    (event.key !== "Enter" &&
+                                                      event.key !== " ")
+                                                  )
+                                                    return;
+                                                  event.preventDefault();
+                                                  openMovementSource(movement);
+                                                }}
+                                              >
+                                                <div className="inventory-history-card-heading">
+                                                  <time
+                                                    dateTime={
+                                                      movement.created_at
+                                                    }
+                                                  >
+                                                    {formatDateTime(
+                                                      movement.created_at,
                                                     )}
-                                              </td>
-                                              <td>{movement.actor_name}</td>
-                                            </tr>
-                                          );
-                                        })}
-                                        {!filteredMovements.length && (
-                                          <tr>
-                                            <td
-                                              colSpan={5}
-                                              className="muted"
-                                              style={{ textAlign: "center" }}
-                                            >
+                                                  </time>
+                                                  <strong className="inventory-history-counterparty">
+                                                    {movement.is_cancelled
+                                                      ? "Đã huỷ"
+                                                      : movement.counterparty}
+                                                  </strong>
+                                                </div>
+                                                <div className="inventory-history-metrics">
+                                                  <div className="inventory-history-change">
+                                                    <span>Thay đổi</span>
+                                                    <strong>
+                                                      {formatQuantity(
+                                                        Number(
+                                                          movement.quantity_change,
+                                                        ),
+                                                      )}
+                                                    </strong>
+                                                  </div>
+                                                  <div>
+                                                    <span>
+                                                      Tồn sau giao dịch
+                                                    </span>
+                                                    <strong>
+                                                      {movement.stock_after ==
+                                                      null
+                                                        ? "—"
+                                                        : formatQuantity(
+                                                            Number(
+                                                              movement.stock_after,
+                                                            ),
+                                                          )}
+                                                    </strong>
+                                                  </div>
+                                                </div>
+                                                <div className="inventory-history-detail">
+                                                  <span>Lý do</span>
+                                                  <span>{movement.reason}</span>
+                                                </div>
+                                                <div className="inventory-history-detail">
+                                                  <span>Người thực hiện</span>
+                                                  <span>
+                                                    {movement.actor_name}
+                                                  </span>
+                                                </div>
+                                              </article>
+                                            );
+                                          })}
+                                          {!filteredMovements.length && (
+                                            <p className="muted inventory-history-empty">
                                               {historyBusy
                                                 ? "Đang tải nhật ký…"
                                                 : movementDateRange.from ||
                                                     movementDateRange.to
                                                   ? "Không có giao dịch trong khoảng ngày đã chọn."
                                                   : "Chưa có giao dịch tồn kho."}
-                                            </td>
-                                          </tr>
-                                        )}
-                                      </tbody>
-                                    </AppTable>
-                                  </div>
-                                  )}
-                                </>
-                              ) : (
-                                <div style={{ display: "grid", gap: 12 }}>
-                                  <DateRangeInput
-                                    start={statsFrom}
-                                    end={statsTo}
-                                    ariaLabel="Khoảng thời gian thống kê bán"
-                                    onChange={changeStatsRange}
-                                  />
-                                  <div
-                                    className="card"
-                                    style={{
-                                      padding: 14,
-                                      display: "grid",
-                                      gridTemplateColumns: "1fr 1fr",
-                                      gap: 12,
-                                    }}
-                                  >
-                                    <div>
-                                      <div
-                                        className="muted"
-                                        style={{ fontSize: 12 }}
-                                      >
-                                        {statsBusy
-                                          ? "Đang tính…"
-                                          : "Số lượng bán trong kỳ"}
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
-                                      <b>
-                                        {salesStats
-                                          ? formatQuantity(
-                                              Number(salesStats.quantity),
-                                            ) +
-                                            " " +
-                                            product.unit
-                                          : "—"}
-                                      </b>
-                                    </div>
-                                    <div>
-                                      <div
-                                        className="muted"
-                                        style={{ fontSize: 12 }}
-                                      >
-                                        Doanh thu trong kỳ
+                                    ) : (
+                                      <div className="table-wrap">
+                                        <AppTable style={{ minWidth: 600 }}>
+                                          <thead>
+                                            <tr>
+                                              <th>Thời gian</th>
+                                              <th>Khách / đơn nhập</th>
+                                              <th>Thay đổi</th>
+                                              <th>Tồn sau giao dịch</th>
+                                              <th>Người thực hiện</th>
+                                            </tr>
+                                            <tr className="table-summary-row">
+                                              <th>
+                                                Tổng (
+                                                {displayedMovementSummary.count}{" "}
+                                                giao dịch)
+                                              </th>
+                                              <th></th>
+                                              <th>
+                                                {formatQuantity(
+                                                  displayedMovementSummary.quantityChange,
+                                                )}
+                                              </th>
+                                              <th></th>
+                                              <th></th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>
+                                            {filteredMovements.map(
+                                              (movement) => {
+                                                const hasSource = Boolean(
+                                                  movement.order_id ||
+                                                  movement.purchase_order_id ||
+                                                  (movement.stock_check_id &&
+                                                    canViewStockChecks),
+                                                );
+                                                return (
+                                                  <tr
+                                                    key={movement.id}
+                                                    aria-label={
+                                                      hasSource
+                                                        ? "Mở chứng từ liên quan"
+                                                        : undefined
+                                                    }
+                                                    tabIndex={
+                                                      hasSource ? 0 : undefined
+                                                    }
+                                                    title={
+                                                      hasSource
+                                                        ? "Mở chứng từ liên quan"
+                                                        : undefined
+                                                    }
+                                                    style={
+                                                      hasSource
+                                                        ? { cursor: "pointer" }
+                                                        : undefined
+                                                    }
+                                                    onClick={() => {
+                                                      if (hasSource)
+                                                        openMovementSource(
+                                                          movement,
+                                                        );
+                                                    }}
+                                                    onKeyDown={(event) => {
+                                                      if (
+                                                        !hasSource ||
+                                                        (event.key !==
+                                                          "Enter" &&
+                                                          event.key !== " ")
+                                                      )
+                                                        return;
+                                                      event.preventDefault();
+                                                      openMovementSource(
+                                                        movement,
+                                                      );
+                                                    }}
+                                                  >
+                                                    <td>
+                                                      {formatDateTime(
+                                                        movement.created_at,
+                                                      )}
+                                                    </td>
+                                                    <td>
+                                                      {movement.counterparty}
+                                                    </td>
+                                                    <td>
+                                                      {formatQuantity(
+                                                        Number(
+                                                          movement.quantity_change,
+                                                        ),
+                                                      )}{" "}
+                                                      · {movement.reason}
+                                                    </td>
+                                                    <td>
+                                                      {movement.stock_after ==
+                                                      null
+                                                        ? "—"
+                                                        : formatQuantity(
+                                                            Number(
+                                                              movement.stock_after,
+                                                            ),
+                                                          )}
+                                                    </td>
+                                                    <td>
+                                                      {movement.actor_name}
+                                                    </td>
+                                                  </tr>
+                                                );
+                                              },
+                                            )}
+                                            {!filteredMovements.length && (
+                                              <tr>
+                                                <td
+                                                  colSpan={5}
+                                                  className="muted"
+                                                  style={{
+                                                    textAlign: "center",
+                                                  }}
+                                                >
+                                                  {historyBusy
+                                                    ? "Đang tải nhật ký…"
+                                                    : movementDateRange.from ||
+                                                        movementDateRange.to
+                                                      ? "Không có giao dịch trong khoảng ngày đã chọn."
+                                                      : "Chưa có giao dịch tồn kho."}
+                                                </td>
+                                              </tr>
+                                            )}
+                                          </tbody>
+                                        </AppTable>
                                       </div>
-                                      <b>
-                                        {salesStats
-                                          ? formatVnd(
-                                              Number(salesStats.revenue),
-                                            )
-                                          : "—"}
-                                      </b>
+                                    )}
+                                  </>
+                                ) : (
+                                  <div style={{ display: "grid", gap: 12 }}>
+                                    <DateRangeInput
+                                      start={statsFrom}
+                                      end={statsTo}
+                                      ariaLabel="Khoảng thời gian thống kê bán"
+                                      onChange={changeStatsRange}
+                                    />
+                                    <div
+                                      className="card"
+                                      style={{
+                                        padding: 14,
+                                        display: "grid",
+                                        gridTemplateColumns: "1fr 1fr",
+                                        gap: 12,
+                                      }}
+                                    >
+                                      <div>
+                                        <div
+                                          className="muted"
+                                          style={{ fontSize: 12 }}
+                                        >
+                                          {statsBusy
+                                            ? "Đang tính…"
+                                            : "Số lượng bán trong kỳ"}
+                                        </div>
+                                        <b>
+                                          {salesStats
+                                            ? formatQuantity(
+                                                Number(salesStats.quantity),
+                                              ) +
+                                              " " +
+                                              product.unit
+                                            : "—"}
+                                        </b>
+                                      </div>
+                                      <div>
+                                        <div
+                                          className="muted"
+                                          style={{ fontSize: 12 }}
+                                        >
+                                          Doanh thu trong kỳ
+                                        </div>
+                                        <b>
+                                          {salesStats
+                                            ? formatVnd(
+                                                Number(salesStats.revenue),
+                                              )
+                                            : "—"}
+                                        </b>
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              )}
-                            </div>
+                                )}
+                              </div>
+                            </EntityDetailModal>
                           </td>
                         </tr>
                       )}
                     </Fragment>
                   ))}
-                  {rows.length === 0 && (
+                  {renderedProducts.length === 0 && (
                     <tr>
                       <td
                         colSpan={Math.max(
@@ -2345,47 +2451,67 @@ export function ProductManagement({
                 </tbody>
               </AppTable>
               {!detailProductId && (
-              <div className="pagination">
-                <div>
-                  Trang {page} · {total} kết quả
-                </div>
+                <div className="pagination">
+                  <div>
+                    Trang {page} · {total} kết quả
+                  </div>
                   <div
                     style={{ display: "flex", alignItems: "center", gap: 9 }}
                   >
-                  <div style={{ width: 120 }}>
-                    <AppSelect
-                      ariaLabel="Số hàng hóa trên trang"
-                      value={size}
-                      options={[20, 50, 100].map((value) => ({
-                        value: String(value),
-                        label: value + " / trang",
-                      }))}
-                      onChange={(value) => updateUrl(1, Number(value))}
-                    />
+                    <div style={{ width: 120 }}>
+                      <AppSelect
+                        ariaLabel="Số hàng hóa trên trang"
+                        value={size}
+                        options={[20, 50, 100].map((value) => ({
+                          value: String(value),
+                          label: value + " / trang",
+                        }))}
+                        onChange={(value) => updateUrl(1, Number(value))}
+                      />
+                    </div>
+                    <AppButton
+                      variant="secondary"
+
+                      style={{ minHeight: 32, padding: "0 8px" }}
+                      disabled={page <= 1}
+                      onClick={() => updateUrl(page - 1)}
+                    >
+                      <ChevronLeft size={15} />
+                    </AppButton>
+                    <AppButton
+                      variant="secondary"
+
+                      style={{ minHeight: 32, padding: "0 8px" }}
+                      disabled={page * size >= total}
+                      onClick={() => updateUrl(page + 1)}
+                    >
+                      <ChevronRight size={15} />
+                    </AppButton>
                   </div>
-                  <AppButton
-                    variant="secondary"
-
-                    style={{ minHeight: 32, padding: "0 8px" }}
-                    disabled={page <= 1}
-                    onClick={() => updateUrl(page - 1)}
-                  >
-                    <ChevronLeft size={15} />
-                  </AppButton>
-                  <AppButton
-                    variant="secondary"
-
-                    style={{ minHeight: 32, padding: "0 8px" }}
-                    disabled={page * size >= total}
-                    onClick={() => updateUrl(page + 1)}
-                  >
-                    <ChevronRight size={15} />
-                  </AppButton>
                 </div>
-              </div>
               )}
             </section>
           )}
+          <EntityDetailModal
+            open={Boolean(
+              detailProductId &&
+              !isMobileDetailRoute &&
+              (detailProductLoading ||
+                detailProductError ||
+                !selectedDetailProduct),
+            )}
+            onClose={closeProductDetail}
+            panelClassName="product-detail-modal"
+            ariaLabel="Chi tiết hàng hóa"
+            portal
+          >
+            <div className="product-detail-loading">
+              {detailProductLoading
+                ? "Đang tải chi tiết hàng hóa…"
+                : detailProductError ||
+                  "Không tìm thấy hàng hóa hoặc không có quyền xem."}
+            </div>
+          </EntityDetailModal>
           <ConfirmDialog
             request={confirmRequest}
             onCancel={() => {

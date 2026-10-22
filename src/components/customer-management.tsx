@@ -35,6 +35,8 @@ import type { DataColumn } from "@/components/data-table";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
 import { usePathname } from "next/navigation";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
@@ -49,6 +51,7 @@ export function CustomerManagement({
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
+  const detailModal = useEntityDetailId();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Customer[]>([]);
@@ -68,6 +71,10 @@ export function CustomerManagement({
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [viewingCustomer, setViewingCustomer] = useState<Customer | null>(null);
+  const [detailLoadError, setDetailLoadError] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
   const { register, handleSubmit, reset } = useForm<Customer>({
     defaultValues: { id: "", name: "", phone: "", address: "" },
   });
@@ -78,6 +85,63 @@ export function CustomerManagement({
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const id = detailModal.id;
+    if (!id || rows.some((customer) => customer.id === id)) return;
+
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error: detailError } = await supabase
+          .from("customers")
+          .select("id,name,phone,address")
+          .eq("id", id)
+          .maybeSingle();
+        if (!active) return;
+        setViewingCustomer(data as Customer | null);
+        if (detailError || !data)
+          setDetailLoadError({
+            id,
+            message:
+              detailError?.message ||
+              "Không tìm thấy khách hàng hoặc không có quyền xem.",
+          });
+      } catch (caught) {
+        if (!active) return;
+        setDetailLoadError({
+          id,
+          message:
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được thông tin khách hàng.",
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [detailModal, rows, supabase]);
+
+  const activeCustomer =
+    (detailModal.id
+      ? rows.find((customer) => customer.id === detailModal.id)
+      : null) ||
+    (viewingCustomer?.id === detailModal.id ? viewingCustomer : null);
+  const detailLoading = Boolean(
+    detailModal.id && !activeCustomer && detailLoadError?.id !== detailModal.id,
+  );
+
+  function openCustomer(customer: Customer) {
+    setViewingCustomer(customer);
+    setDetailLoadError(null);
+    detailModal.open(customer.id);
+  }
+
+  function closeCustomerDetail() {
+    detailModal.close();
+    setViewingCustomer(null);
+  }
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
@@ -407,7 +471,7 @@ export function CustomerManagement({
           />
         </aside>
         <div>
-          {error && (
+          {error && !detailModal.id && (
             <div className="alert" role="alert">
               {error}
             </div>
@@ -445,7 +509,7 @@ export function CustomerManagement({
                           variant="ghost"
                           className="mobile-record-card customer-mobile-card"
                           type="button"
-                          onClick={() => setViewingCustomer(customer)}
+                          onClick={() => openCustomer(customer)}
                           aria-label={`Xem thông tin khách hàng ${customer.name}`}
                         >
                           <strong>{customer.name}</strong>
@@ -511,6 +575,7 @@ export function CustomerManagement({
                     </span>
                   }
                   columns={customerColumns}
+                  onRowClick={openCustomer}
                 />
               </div>
               <div className="pagination">
@@ -554,29 +619,25 @@ export function CustomerManagement({
           onExport={handleExportDetails}
         />
       )}
-      {viewingCustomer && (
-        <div
-          className="modal-backdrop no-print"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setViewingCustomer(null);
-          }}
-        >
-          <section
-            className="modal card mobile-customer-detail"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Thông tin khách hàng ${viewingCustomer.name}`}
-          >
+      <EntityDetailModal
+        open={Boolean(detailModal.id && activeCustomer)}
+        onClose={closeCustomerDetail}
+        panelClassName="mobile-customer-detail"
+        ariaLabel={`Thông tin khách hàng ${activeCustomer?.name || ""}`}
+        portal
+      >
+        {activeCustomer && (
+          <>
             <div className="modal-title">
               <div>
-                <h2>{viewingCustomer.name}</h2>
+                <h2>{activeCustomer.name}</h2>
                 <p className="muted">Thông tin khách hàng</p>
               </div>
               <AppButton
                 variant="ghost"
                 type="button"
                 aria-label="Đóng thông tin khách hàng"
-                onClick={() => setViewingCustomer(null)}
+                onClick={closeCustomerDetail}
               >
                 <X size={18} />
               </AppButton>
@@ -585,9 +646,9 @@ export function CustomerManagement({
               <div>
                 <dt>Số điện thoại</dt>
                 <dd>
-                  {viewingCustomer.phone ? (
-                    <a href={`tel:${viewingCustomer.phone}`}>
-                      {viewingCustomer.phone}
+                  {activeCustomer.phone ? (
+                    <a href={`tel:${activeCustomer.phone}`}>
+                      {activeCustomer.phone}
                     </a>
                   ) : (
                     "Chưa có"
@@ -596,7 +657,7 @@ export function CustomerManagement({
               </div>
               <div>
                 <dt>Địa chỉ</dt>
-                <dd>{viewingCustomer.address || "Chưa có"}</dd>
+                <dd>{activeCustomer.address || "Chưa có"}</dd>
               </div>
             </dl>
             {(canUpdate || canDelete) && (
@@ -607,8 +668,8 @@ export function CustomerManagement({
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      const customer = viewingCustomer;
-                      setViewingCustomer(null);
+                      const customer = activeCustomer;
+                      closeCustomerDetail();
                       remove(customer);
                     }}
                   >
@@ -621,9 +682,9 @@ export function CustomerManagement({
                     type="button"
                     onClick={() => {
                       setError("");
-                      reset(viewingCustomer);
-                      setEditing(viewingCustomer);
-                      setViewingCustomer(null);
+                      reset(activeCustomer);
+                      setEditing(activeCustomer);
+                      closeCustomerDetail();
                     }}
                   >
                     <Pencil size={16} /> Sửa thông tin
@@ -631,9 +692,24 @@ export function CustomerManagement({
                 )}
               </div>
             )}
-          </section>
+          </>
+        )}
+      </EntityDetailModal>
+      <EntityDetailModal
+        open={Boolean(detailModal.id && !activeCustomer)}
+        onClose={closeCustomerDetail}
+        panelClassName="mobile-customer-detail"
+        ariaLabel="Thông tin khách hàng"
+        portal
+      >
+        <div className="entity-detail-loading">
+          {detailLoading
+            ? "Đang tải thông tin khách hàng…"
+            : detailModal.id && detailLoadError?.id === detailModal.id
+              ? detailLoadError.message
+              : "Không tìm thấy khách hàng hoặc không có quyền xem."}
         </div>
-      )}
+      </EntityDetailModal>
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => {

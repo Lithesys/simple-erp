@@ -1,7 +1,7 @@
 export function productDetailsHref(productSku: string, productId: string) {
   const params = new URLSearchParams({
     q: productSku,
-    openProduct: productId,
+    id: productId,
   });
   return `/management/products?${params.toString()}`;
 }
@@ -18,37 +18,20 @@ export function productManagementListHref(
   return `${pathname}${query ? `?${query}` : ""}${hash}`;
 }
 
-function mobileDetailsHref(
-  kind: "product" | "order",
-  id: string,
-  returnTo?: string,
-) {
-  const params = new URLSearchParams();
-  if (returnTo?.startsWith("/mobile/") && !returnTo.startsWith("//"))
-    params.set("returnTo", returnTo);
-  const query = params.toString();
-  return `/mobile/${kind}/${encodeURIComponent(id)}${query ? `?${query}` : ""}`;
+function mobileDetailsHref(kind: "product" | "order", id: string) {
+  const listPath =
+    kind === "product"
+      ? "/mobile/management/products"
+      : "/mobile/management/orders";
+  return `${listPath}?${new URLSearchParams({ id }).toString()}`;
 }
 
-export function mobileProductDetailsHref(productId: string, returnTo?: string) {
-  return mobileDetailsHref("product", productId, returnTo);
+export function mobileProductDetailsHref(productId: string) {
+  return mobileDetailsHref("product", productId);
 }
 
-export function mobileOrderDetailsHref(orderId: string, returnTo?: string) {
-  return mobileDetailsHref("order", orderId, returnTo);
-}
-
-export function mobileDetailReturnHref(search: string, fallback: string) {
-  const returnTo = new URLSearchParams(search).get("returnTo");
-  if (!returnTo?.startsWith("/mobile/") || returnTo.startsWith("//"))
-    return fallback;
-  const parsed = new URL(returnTo, "https://mobile.invalid");
-  if (
-    parsed.origin !== "https://mobile.invalid" ||
-    !parsed.pathname.startsWith("/mobile/")
-  )
-    return fallback;
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+export function mobileOrderDetailsHref(orderId: string) {
+  return mobileDetailsHref("order", orderId);
 }
 
 export function orderDetailsHref(
@@ -57,7 +40,7 @@ export function orderDetailsHref(
   sourceDate: string | null,
 ) {
   const params = new URLSearchParams({
-    orderId,
+    id: orderId,
     status: "all",
   });
   if (orderNo) params.set("invoice", orderNo);
@@ -73,7 +56,7 @@ export function purchaseOrderDetailsHref(
   purchaseNo: string | null,
 ) {
   const params = new URLSearchParams({
-    purchaseOrderId,
+    id: purchaseOrderId,
     status: "all",
   });
   if (purchaseNo) params.set("q", purchaseNo);

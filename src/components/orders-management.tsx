@@ -37,11 +37,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
-  mobileDetailReturnHref,
-  mobileOrderDetailsHref,
   mobileProductDetailsHref,
   productDetailsHref,
 } from "@/lib/management-navigation";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
 import {
   ConfirmDialog,
@@ -175,7 +175,6 @@ export function OrdersManagement({
   canEdit,
   canSearchCustomers,
   userId,
-  detailOrderId,
 }: {
   canReadAll: boolean;
   canViewProfit: boolean;
@@ -183,10 +182,11 @@ export function OrdersManagement({
   canEdit: boolean;
   canSearchCustomers: boolean;
   userId: string;
-  detailOrderId?: string;
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
+  const detailModal = useEntityDetailId();
+  const detailOrderId = detailModal.id;
   const isMobileDetailRoute = Boolean(detailOrderId && isMobileRoute);
   const router = useRouter();
   const supabase = createClient();
@@ -232,7 +232,6 @@ export function OrdersManagement({
     loadedProductSearch !== safeFilterText(debouncedProductSearch) ||
     safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
   const [selected, setSelected] = useState<Order | null>(null);
-  const openedOrderIdRef = useRef<string | null>(null);
   const loadedDetailOrderIdRef = useRef<string | null>(null);
   const detailRequestIdRef = useRef(0);
   const [detailLoading, setDetailLoading] = useState(Boolean(detailOrderId));
@@ -409,15 +408,10 @@ export function OrdersManagement({
       if (urlFilters.invoice) next.set("invoice", urlFilters.invoice);
       if (urlFilters.customer) next.set("customer", urlFilters.customer);
       for (const sku of urlFilters.productSkus) next.append("sku", sku);
-      const requestedOrderId = new URLSearchParams(window.location.search).get(
-        "orderId",
-      );
-      if (requestedOrderId) next.set("orderId", requestedOrderId);
-      const returnTo = new URLSearchParams(window.location.search).get(
-        "returnTo",
-      );
-      if (returnTo?.startsWith("/mobile/") && !returnTo.startsWith("//"))
-        next.set("returnTo", returnTo);
+      const currentParams = new URLSearchParams(window.location.search);
+      const requestedOrderId =
+        currentParams.get("id") || currentParams.get("orderId");
+      if (requestedOrderId) next.set("id", requestedOrderId);
       if (urlFilters.statuses.length)
         for (const status of urlFilters.statuses) next.append("status", status);
       else next.set("status", "all");
@@ -576,11 +570,9 @@ export function OrdersManagement({
     setFiltersOpen(false);
     setProductPickerOpen(false);
   });
-  const open = useCallback(
-    async (order: Order) => {
+  const loadOrderDetail = useCallback(
+    async (order: Order, requestId: number) => {
       setOriginalItems([]);
-      setSelected(null);
-      setEditing(false);
       try {
         const data = await fetchCachedQuery(
           queryClient,
@@ -629,6 +621,7 @@ export function OrdersManagement({
             }));
           },
         );
+        if (detailRequestIdRef.current !== requestId) return;
         const lines = (data || []) as Line[];
         setOriginalItems(lines);
         orderEditForm.reset({
@@ -640,32 +633,35 @@ export function OrdersManagement({
         });
         setSelected(order);
       } catch (caught) {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : "Không tải được chi tiết đơn hàng.",
-        );
+        if (detailRequestIdRef.current === requestId)
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được chi tiết đơn hàng.",
+          );
       }
     },
     [queryClient, supabase, orderEditForm],
   );
 
-  useEffect(() => {
-    const orderId = new URLSearchParams(window.location.search).get("orderId");
-    if (!orderId || openedOrderIdRef.current === orderId) return;
-    const order = rows.find((row) => row.id === orderId);
-    if (!order) return;
+  const open = useCallback(
+    (order: Order) => {
+      if (detailOrderId === order.id) return;
+      setSelected(null);
+      setEditing(false);
+      if (detailOrderId) detailModal.replace(order.id);
+      else detailModal.open(order.id);
+    },
+    [detailModal, detailOrderId],
+  );
 
-    openedOrderIdRef.current = orderId;
-    const params = new URLSearchParams(window.location.search);
-    params.delete("orderId");
-    const next =
-      window.location.pathname +
-      (params.size ? `?${params.toString()}` : "") +
-      window.location.hash;
-    window.history.replaceState(window.history.state, "", next);
-    void open(order);
-  }, [open, rows]);
+  useEffect(() => {
+    const legacyOrderId = new URLSearchParams(window.location.search).get(
+      "orderId",
+    );
+    if (legacyOrderId)
+      detailModal.replace(detailOrderId || legacyOrderId, ["orderId"]);
+  }, [detailModal, detailOrderId]);
 
   useEffect(() => {
     if (!detailOrderId) {
@@ -681,6 +677,7 @@ export function OrdersManagement({
     if (loadedDetailOrderIdRef.current === detailOrderId) return;
     loadedDetailOrderIdRef.current = detailOrderId;
     const requestId = ++detailRequestIdRef.current;
+    setSelected(null);
     setDetailLoading(true);
     setError("");
     void (async () => {
@@ -709,10 +706,13 @@ export function OrdersManagement({
           setError("Không tìm thấy đơn hàng hoặc bạn không có quyền xem.");
           return;
         }
-        await open({
-          ...order,
-          profit: order.order_profit_snapshots?.profit ?? null,
-        });
+        await loadOrderDetail(
+          {
+            ...order,
+            profit: order.order_profit_snapshots?.profit ?? null,
+          },
+          requestId,
+        );
       } catch (caught) {
         if (detailRequestIdRef.current === requestId)
           setError(
@@ -724,19 +724,21 @@ export function OrdersManagement({
         if (detailRequestIdRef.current === requestId) setDetailLoading(false);
       }
     })();
-  }, [canViewProfit, detailOrderId, open, queryClient, supabase, userId]);
+  }, [
+    canViewProfit,
+    detailOrderId,
+    loadOrderDetail,
+    queryClient,
+    supabase,
+    userId,
+  ]);
 
   function openOrderProduct(item: Line) {
     if (!item.product_id) return;
     announceAppNavigationStart();
     router.push(
       isMobileRoute
-        ? mobileProductDetailsHref(
-            item.product_id,
-            window.location.pathname +
-              window.location.search +
-              window.location.hash,
-          )
+        ? mobileProductDetailsHref(item.product_id)
         : productDetailsHref(item.sku, item.product_id),
     );
   }
@@ -744,15 +746,7 @@ export function OrdersManagement({
   function closeOrderDetail() {
     setSelected(null);
     setEditing(false);
-    if (detailOrderId) {
-      announceAppNavigationStart();
-      router.push(
-        mobileDetailReturnHref(
-          window.location.search,
-          isMobileRoute ? "/mobile/management/orders" : "/management/orders",
-        ),
-      );
-    }
+    detailModal.close();
   }
 
   async function saveOrderEdit(values: OrderEditValues) {
@@ -847,15 +841,7 @@ export function OrdersManagement({
       toast.success(
         "Đã xóa " + removedOrder.order_no + " và hoàn số lượng về kho.",
       );
-      if (detailOrderId) {
-        announceAppNavigationStart();
-        router.push(
-          mobileDetailReturnHref(
-            window.location.search,
-            "/mobile/management/orders",
-          ),
-        );
-      }
+      if (detailOrderId) closeOrderDetail();
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
         queryKey: ["orders-summary-filtered"],
@@ -1667,17 +1653,7 @@ export function OrdersManagement({
                         )}
                         type="button"
                         key={order.id}
-                        onClick={() => {
-                          announceAppNavigationStart();
-                          router.push(
-                            mobileOrderDetailsHref(
-                              order.id,
-                              window.location.pathname +
-                                window.location.search +
-                                window.location.hash,
-                            ),
-                          );
-                        }}
+                        onClick={() => void open(order)}
                         aria-label={`Xem đơn ${order.order_no}, ${order.customer_name}, ${formatVnd(order.total)}`}
                       >
                         <span className="order-mobile-card-meta">
@@ -1784,9 +1760,18 @@ export function OrdersManagement({
           )}
         </div>
       </div>
-      {detailOrderId && !selected && (
-        isMobileDetailRoute ? (
-          <section className="card order-detail-loading">
+      <EntityDetailModal
+        open={Boolean(detailOrderId && !selected)}
+        onClose={closeOrderDetail}
+        presentation={isMobileDetailRoute ? "inline" : "overlay"}
+      >
+        {isMobileDetailRoute ? (
+          <section
+            className="card order-detail-loading"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Đang tải chi tiết đơn hàng"
+          >
             {detailLoading || loading ? (
               <LoadingSkeleton rows={3} />
             ) : (
@@ -1797,43 +1782,38 @@ export function OrdersManagement({
             )}
           </section>
         ) : (
-          <div className="modal-backdrop no-print">
-            <section className="modal card order-detail-modal order-detail-loading">
-              {detailLoading || loading ? (
-                <LoadingSkeleton rows={3} />
-              ) : (
-                <p className={error ? "alert" : "muted"}>
-                  {error ||
-                    "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
-                </p>
-              )}
-            </section>
-          </div>
-        )
-      )}
-      {selected && (
-        <div
-          className={mergeClassNames(
-            "modal-backdrop no-print",
-            isMobileDetailRoute && "order-detail-page-backdrop",
-          )}
-          onMouseDown={(event) => {
-            if (!isMobileDetailRoute && event.target === event.currentTarget) {
-              closeOrderDetail();
-            }
-          }}
-          onClick={(event) => {
-            if (!isMobileDetailRoute && event.target === event.currentTarget) {
-              closeOrderDetail();
-            }
-          }}
-        >
+          <section
+            className="modal card order-detail-modal order-detail-loading"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Đang tải chi tiết đơn hàng"
+          >
+            {detailLoading || loading ? (
+              <LoadingSkeleton rows={3} />
+            ) : (
+              <p className={error ? "alert" : "muted"}>
+                {error ||
+                  "Không tìm thấy đơn hàng hoặc bạn không có quyền xem."}
+              </p>
+            )}
+          </section>
+        )}
+      </EntityDetailModal>
+      <EntityDetailModal
+        open={Boolean(selected)}
+        onClose={closeOrderDetail}
+        presentation={isMobileDetailRoute ? "inline" : "overlay"}
+      >
+        {selected && (
           <form
             className={mergeClassNames(
               "modal card",
               isMobileDetailRoute && "order-detail-page",
               detailOrderId && !isMobileDetailRoute && "order-detail-modal",
             )}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Chi tiết đơn hàng ${selected.order_no}`}
             onSubmit={orderEditForm.handleSubmit(saveOrderEdit)}
             onTouchStart={(event) => {
               (event.currentTarget as HTMLElement).dataset.touchY = String(
@@ -1861,16 +1841,7 @@ export function OrdersManagement({
                   return;
                 const next = rows[index + (deltaX < 0 ? 1 : -1)];
                 if (!next) return;
-                const requestedReturnTo = new URLSearchParams(
-                  window.location.search,
-                ).get("returnTo");
-                const returnTo =
-                  requestedReturnTo?.startsWith("/mobile/") &&
-                  !requestedReturnTo.startsWith("//")
-                    ? requestedReturnTo
-                    : "/mobile/management/orders";
-                announceAppNavigationStart();
-                router.replace(mobileOrderDetailsHref(next.id, returnTo));
+                detailModal.replace(next.id);
                 return;
               }
               if (Math.abs(deltaY) < 60) return;
@@ -2312,8 +2283,8 @@ export function OrdersManagement({
               )}
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </EntityDetailModal>
       {detailExportOpen && (
         <DataExportFieldModal
           title="Tùy chọn cột xuất file"

@@ -257,6 +257,10 @@ select:not(:disabled),
   padding: 14px 16px 17px;
   background: var(--surface-subtle);
 }
+.entity-detail-loading {
+  padding: 8px 0;
+  line-height: 1.5;
+}
 .product-history-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -295,4 +299,3 @@ select:not(:disabled),
     grid-template-columns: minmax(0, 1fr) 1fr;
   }
 }
-

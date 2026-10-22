@@ -4,6 +4,20 @@
   align-items: start;
   gap: 10px;
 }
+.modal.product-detail-modal {
+  width: min(880px, calc(100vw - 32px));
+  max-height: 90vh;
+  overflow: auto;
+  padding: 16px;
+}
+.product-detail-modal .product-expanded {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.product-detail-modal .product-history-toolbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .product-add-menu {
   position: relative;
 }
@@ -300,4 +314,3 @@
 .pos-line-drop-after::after {
   bottom: -5px;
 }
-

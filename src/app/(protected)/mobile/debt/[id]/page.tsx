@@ -1,9 +1,11 @@
-"use client";
+import { redirectLegacyDetailRoute } from "@/lib/legacy-detail-route";
 
-import { useParams } from "next/navigation";
-import { DebtPage } from "../../../debt/page";
-
-export default function MobileDebtDetailsPage() {
-  const { id } = useParams<{ id: string }>();
-  return <DebtPage detailDebtId={id} />;
+export default function LegacyMobileDebtDetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return redirectLegacyDetailRoute(params, searchParams, "/mobile/debt");
 }

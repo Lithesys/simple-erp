@@ -21,6 +21,8 @@ import { createClient } from "@/lib/supabase/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { MobileSortControl } from "@/components/mobile-sort-control";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
@@ -117,6 +119,7 @@ export function PurchaseManagement({
 }) {
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
+  const detailModal = useEntityDetailId();
   const {
     canRead,
     canList: canListOrders,
@@ -146,6 +149,8 @@ export function PurchaseManagement({
     null,
   );
   const openedPurchaseOrderIdRef = useRef<string | null>(null);
+  const purchaseDetailRequestIdRef = useRef(0);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [selectedItems, setSelectedItems] = useState<PurchaseItem[]>([]);
   const editLines = lines;
   const priceWrites = useRef(new Map<string, Promise<unknown>>());
@@ -715,8 +720,12 @@ export function PurchaseManagement({
   const openOrder = useCallback(
     async (order: PurchaseOrder) => {
       if (!canRead) return;
+      const requestId = ++purchaseDetailRequestIdRef.current;
+      openedPurchaseOrderIdRef.current = order.id;
+      detailModal.open(order.id);
       setSelectedOrder(order);
       setSelectedItems([]);
+      setDetailLoading(true);
       setError("");
       try {
         const data = await fetchCachedQuery(
@@ -731,6 +740,7 @@ export function PurchaseManagement({
             return result.data;
           },
         );
+        if (purchaseDetailRequestIdRef.current !== requestId) return;
         setSelectedItems(
           (
             (data || []) as (Omit<PurchaseItem, "unit_cost" | "line_total"> & {
@@ -743,43 +753,120 @@ export function PurchaseManagement({
             line_total: Number(item.line_total || 0),
           })),
         );
+        setDetailLoading(false);
       } catch (caught) {
+        if (purchaseDetailRequestIdRef.current === requestId) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Không tải được chi tiết đơn nhập.",
+          );
+          setDetailLoading(false);
+        }
+      }
+    },
+    [canRead, canViewCost, detailModal, queryClient, supabase],
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const legacyId = params.get("purchaseOrderId");
+    if (legacyId) {
+      detailModal.replace(detailModal.id || legacyId, ["purchaseOrderId"]);
+      return;
+    }
+    const id = detailModal.id;
+    if (!id) {
+      if (!editingOrderId) {
+        openedPurchaseOrderIdRef.current = null;
+        purchaseDetailRequestIdRef.current += 1;
+        setDetailLoading(false);
+        setSelectedOrder(null);
+        setSelectedItems([]);
+      }
+      return;
+    }
+    if (!canRead) {
+      setError("Tài khoản không có quyền xem đơn nhập này.");
+      setDetailLoading(false);
+      return;
+    }
+    if (openedPurchaseOrderIdRef.current === id) return;
+
+    let active = true;
+    openedPurchaseOrderIdRef.current = id;
+    const requestId = ++purchaseDetailRequestIdRef.current;
+    setSelectedOrder(null);
+    setSelectedItems([]);
+    setDetailLoading(true);
+    setError("");
+    void (async () => {
+      try {
+        let order = orders.find((row) => row.id === id);
+        if (!order) {
+          const result = await supabase
+            .from("purchase_orders")
+            .select(
+              "id,purchase_no,purchased_at,created_at,received_at,status" +
+                (canViewCost ? ",total" : ""),
+            )
+            .eq("id", id)
+            .maybeSingle();
+          if (result.error) throw result.error;
+          order = result.data ? (result.data as PurchaseOrder) : undefined;
+        }
+        if (!active || purchaseDetailRequestIdRef.current !== requestId) return;
+        if (!order) {
+          setError(
+            "Không tìm thấy đơn nhập hoặc tài khoản không có quyền xem.",
+          );
+          setDetailLoading(false);
+          return;
+        }
+        void openOrder(order);
+      } catch (caught) {
+        if (!active || purchaseDetailRequestIdRef.current !== requestId) return;
         setError(
           caught instanceof Error
             ? caught.message
             : "Không tải được chi tiết đơn nhập.",
         );
+        setDetailLoading(false);
       }
-    },
-    [canRead, canViewCost, queryClient, supabase],
-  );
+    })();
+    return () => {
+      active = false;
+      if (
+        purchaseDetailRequestIdRef.current === requestId &&
+        openedPurchaseOrderIdRef.current === id
+      ) {
+        openedPurchaseOrderIdRef.current = null;
+        purchaseDetailRequestIdRef.current += 1;
+      }
+    };
+  }, [
+    canRead,
+    canViewCost,
+    detailModal,
+    editingOrderId,
+    openOrder,
+    orders,
+    supabase,
+  ]);
 
-  useEffect(() => {
-    if (!canRead) return;
-    const purchaseOrderId = new URLSearchParams(window.location.search).get(
-      "purchaseOrderId",
-    );
-    if (
-      !purchaseOrderId ||
-      openedPurchaseOrderIdRef.current === purchaseOrderId
-    )
-      return;
-    const order = orders.find((row) => row.id === purchaseOrderId);
-    if (!order) return;
-
-    openedPurchaseOrderIdRef.current = purchaseOrderId;
-    const params = new URLSearchParams(window.location.search);
-    params.delete("purchaseOrderId");
-    const next =
-      window.location.pathname +
-      (params.size ? `?${params.toString()}` : "") +
-      window.location.hash;
-    window.history.replaceState(window.history.state, "", next);
-    void openOrder(order);
-  }, [canRead, openOrder, orders]);
+  function closePurchaseDetail() {
+    detailModal.close();
+    openedPurchaseOrderIdRef.current = null;
+    purchaseDetailRequestIdRef.current += 1;
+    setDetailLoading(false);
+    setSelectedOrder(null);
+    setSelectedItems([]);
+    setError("");
+  }
 
   async function editOrder(order: PurchaseOrder) {
     if (order.status === "cancelled" || !canEditOrder) return;
+    detailModal.close();
     setSelectedItems([]);
     setSelectedOrder(order);
     setEditingOrderId(order.id);
@@ -997,7 +1084,7 @@ export function PurchaseManagement({
           )}
         </div>
       </div>
-      {error && !createOpen && !selectedOrder && (
+      {error && !createOpen && !selectedOrder && !detailModal.id && (
         <div className="alert" style={{ marginBottom: 12 }} role="alert">
           {error}
         </div>
@@ -1254,6 +1341,7 @@ export function PurchaseManagement({
                   rows={visibleOrders}
                   rowKey={(order) => order.id}
                   totalRows={orderTotal}
+                  onRowClick={(order) => void openOrder(order)}
                   empty="Chưa có đơn nhập hàng phù hợp."
                   toolbarSummary={
                     <>
@@ -1720,14 +1808,15 @@ export function PurchaseManagement({
         </div>
       )}
 
-      {selectedOrder && !editingOrderId && (
-        <div className="modal-backdrop">
-          <section
-            className="modal card"
-            role="dialog"
-            aria-modal="true"
-            aria-label={"Chi tiết " + selectedOrder.purchase_no}
-          >
+      <EntityDetailModal
+        open={Boolean(detailModal.id && selectedOrder && !editingOrderId)}
+        onClose={closePurchaseDetail}
+        panelClassName="purchase-detail-modal"
+        ariaLabel={`Chi tiết ${selectedOrder?.purchase_no || "đơn nhập"}`}
+        portal
+      >
+        {selectedOrder && !editingOrderId && (
+          <>
             <div className="modal-title">
               <div>
                 <h2>{selectedOrder.purchase_no}</h2>
@@ -1744,8 +1833,7 @@ export function PurchaseManagement({
                 variant="ghost"
 
                 onClick={() => {
-                  setSelectedOrder(null);
-                  setError("");
+                  closePurchaseDetail();
                 }}
               >
                 <X size={18} />
@@ -1795,26 +1883,34 @@ export function PurchaseManagement({
                   </tr>
                 </thead>
                 <tbody>
-                  {selectedItems.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        {item.product_name}
-                        <div className="muted" style={{ fontSize: 11 }}>
-                          {item.sku}
-                        </div>
+                  {detailLoading ? (
+                    <tr>
+                      <td colSpan={canViewCost ? 4 : 2}>
+                        <LoadingSkeleton rows={2} />
                       </td>
-                      <td>
-                        {formatQuantity(Number(item.quantity))} {item.unit}
-                      </td>
-                      {canViewCost && (
-                        <>
-                          <td>{formatVnd(Number(item.unit_cost))}</td>
-                          <td>{formatVnd(Number(item.line_total))}</td>
-                        </>
-                      )}
                     </tr>
-                  ))}
-                  {!selectedItems.length && (
+                  ) : (
+                    selectedItems.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          {item.product_name}
+                          <div className="muted" style={{ fontSize: 11 }}>
+                            {item.sku}
+                          </div>
+                        </td>
+                        <td>
+                          {formatQuantity(Number(item.quantity))} {item.unit}
+                        </td>
+                        {canViewCost && (
+                          <>
+                            <td>{formatVnd(Number(item.unit_cost))}</td>
+                            <td>{formatVnd(Number(item.line_total))}</td>
+                          </>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                  {!detailLoading && !selectedItems.length && (
                     <tr>
                       <td
                         colSpan={canViewCost ? 4 : 2}
@@ -1837,7 +1933,7 @@ export function PurchaseManagement({
               <AppButton
                 variant="secondary"
 
-                onClick={() => setSelectedOrder(null)}
+                onClick={closePurchaseDetail}
               >
                 Đóng
               </AppButton>
@@ -1852,9 +1948,26 @@ export function PurchaseManagement({
                 </AppButton>
               )}
             </div>
-          </section>
-        </div>
-      )}
+          </>
+        )}
+      </EntityDetailModal>
+      <EntityDetailModal
+        open={Boolean(detailModal.id && (!selectedOrder || editingOrderId))}
+        onClose={closePurchaseDetail}
+        panelClassName="purchase-detail-modal"
+        ariaLabel="Chi tiết đơn nhập"
+        portal
+      >
+        {editingOrderId ? (
+          <p>Đang mở biểu mẫu chỉnh sửa…</p>
+        ) : detailLoading && !error ? (
+          <LoadingSkeleton rows={3} />
+        ) : (
+          <p className={error ? "alert" : "muted"}>
+            {error || "Không tìm thấy đơn nhập hoặc không có quyền xem."}
+          </p>
+        )}
+      </EntityDetailModal>
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => {
@@ -1871,4 +1984,3 @@ export function PurchaseManagement({
     </>
   );
 }
-

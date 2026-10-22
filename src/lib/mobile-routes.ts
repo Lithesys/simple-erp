@@ -14,18 +14,30 @@ const routePairs = [
   ["/pos", "/mobile/pos"],
 ] as const;
 
-const desktopDetailFallbacks = [
-  ["/mobile/product", "/management/products"],
-  ["/mobile/order", "/management/orders"],
-  ["/mobile/debt", "/debt"],
+const legacyDetailPairs = [
+  [
+    "/management/products",
+    "/management/products",
+    "/mobile/management/products",
+  ],
+  ["/management/orders", "/management/orders", "/mobile/management/orders"],
+  ["/debt", "/debt", "/mobile/debt"],
+  [
+    "/mobile/management/products",
+    "/management/products",
+    "/mobile/management/products",
+  ],
+  [
+    "/mobile/management/orders",
+    "/management/orders",
+    "/mobile/management/orders",
+  ],
+  ["/mobile/product", "/management/products", "/mobile/management/products"],
+  ["/mobile/order", "/management/orders", "/mobile/management/orders"],
+  ["/mobile/debt", "/debt", "/mobile/debt"],
 ] as const;
 
-const desktopMobileDetailRoutes = [
-  ["/management/products", "/mobile/product"],
-  ["/management/orders", "/mobile/order"],
-] as const;
-
-const legacyMobileRoutes = [
+const legacyPurchaseRoutes = [
   ["/mobile/management/purchase", "/management/purchase", "/mobile/purchases"],
 ] as const;
 
@@ -36,15 +48,45 @@ function mapRoute(pathname: string, from: string, to: string) {
   return null;
 }
 
-export function toMobileRoute(pathname: string) {
-  for (const [legacyRoute, , mobileRoute] of legacyMobileRoutes) {
-    const mapped = mapRoute(pathname, legacyRoute, mobileRoute);
+function getLegacyDetail(pathname: string, useMobilePath: boolean) {
+  for (const [legacyPath, desktopPath, mobilePath] of legacyDetailPairs) {
+    if (!pathname.startsWith(`${legacyPath}/`)) continue;
+    const id = pathname.slice(legacyPath.length + 1);
+    if (!id || id.includes("/")) continue;
+    return {
+      path: useMobilePath ? mobilePath : desktopPath,
+      id: safeDecodeURIComponent(id),
+    };
+  }
+  return null;
+}
+
+function safeDecodeURIComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function mapLegacyPurchase(pathname: string, useMobilePath: boolean) {
+  for (const [legacyPath, desktopPath, mobilePath] of legacyPurchaseRoutes) {
+    const mapped = mapRoute(
+      pathname,
+      legacyPath,
+      useMobilePath ? mobilePath : desktopPath,
+    );
     if (mapped) return mapped;
   }
-  for (const [desktopRoute, mobileRoute] of desktopMobileDetailRoutes) {
-    if (pathname.startsWith(`${desktopRoute}/`))
-      return `${mobileRoute}${pathname.slice(desktopRoute.length)}`;
-  }
+  return null;
+}
+
+export function toMobileRoute(pathname: string) {
+  const legacyDetail = getLegacyDetail(pathname, true);
+  if (legacyDetail)
+    return `${legacyDetail.path}?${new URLSearchParams({ id: legacyDetail.id })}`;
+  const legacyPurchase = mapLegacyPurchase(pathname, true);
+  if (legacyPurchase) return legacyPurchase;
   for (const [desktopRoute, mobileRoute] of routePairs) {
     const mapped = mapRoute(pathname, desktopRoute, mobileRoute);
     if (mapped) return mapped;
@@ -53,17 +95,14 @@ export function toMobileRoute(pathname: string) {
 }
 
 export function toDesktopRoute(pathname: string) {
-  for (const [legacyRoute, desktopRoute] of legacyMobileRoutes) {
-    const mapped = mapRoute(pathname, legacyRoute, desktopRoute);
-    if (mapped) return mapped;
-  }
+  const legacyDetail = getLegacyDetail(pathname, false);
+  if (legacyDetail)
+    return `${legacyDetail.path}?${new URLSearchParams({ id: legacyDetail.id })}`;
+  const legacyPurchase = mapLegacyPurchase(pathname, false);
+  if (legacyPurchase) return legacyPurchase;
   for (const [desktopRoute, mobileRoute] of routePairs) {
     const mapped = mapRoute(pathname, mobileRoute, desktopRoute);
     if (mapped) return mapped;
-  }
-  for (const [mobileDetailRoute, desktopListRoute] of desktopDetailFallbacks) {
-    const mapped = mapRoute(pathname, mobileDetailRoute, desktopListRoute);
-    if (mapped && pathname !== mobileDetailRoute) return mapped;
   }
   return pathname;
 }
@@ -72,19 +111,40 @@ export function getResponsiveRoute(pathname: string, isMobile: boolean) {
   return isMobile ? toMobileRoute(pathname) : toDesktopRoute(pathname);
 }
 
-function getMobileReturnTo(search: string) {
-  const returnTo = new URLSearchParams(search).get("returnTo");
-  if (!returnTo?.startsWith("/mobile/") || returnTo.startsWith("//"))
-    return null;
+function mergeRouteSearch(route: string, search: string, pathname: string) {
+  const routeUrl = new URL(route, "https://routes.invalid");
+  const params = new URLSearchParams(routeUrl.search);
+  const incoming = new URLSearchParams(search);
+  const legacyDetail =
+    getLegacyDetail(pathname, false) || getLegacyDetail(pathname, true);
+  const returnTo = incoming.get("returnTo");
 
-  const parsed = new URL(returnTo, "https://mobile.invalid");
   if (
-    parsed.origin !== "https://mobile.invalid" ||
-    !parsed.pathname.startsWith("/mobile/")
-  )
-    return null;
+    legacyDetail &&
+    returnTo?.startsWith("/mobile/") &&
+    !returnTo.startsWith("//")
+  ) {
+    try {
+      const parsedReturnTo = new URL(returnTo, "https://mobile.invalid");
+      if (parsedReturnTo.origin === "https://mobile.invalid") {
+        for (const [key, value] of parsedReturnTo.searchParams) {
+          if (key !== "id" && key !== "returnTo" && !params.has(key))
+            params.append(key, value);
+        }
+      }
+    } catch {
+      // Ignore malformed legacy return targets.
+    }
+  }
 
-  return parsed;
+  for (const [key, value] of incoming) {
+    if (key === "returnTo") continue;
+    if (key === "id" && legacyDetail) continue;
+    if (!params.has(key)) params.append(key, value);
+  }
+
+  const query = params.toString();
+  return `${routeUrl.pathname}${query ? `?${query}` : ""}`;
 }
 
 export function getResponsiveHref(
@@ -93,28 +153,8 @@ export function getResponsiveHref(
   hash: string,
   isMobile: boolean,
 ) {
-  const nextPath = getResponsiveRoute(pathname, isMobile);
-  if (!nextPath) return `${pathname}${search}${hash}`;
-  if (isMobile || !pathname.startsWith("/mobile/"))
-    return `${nextPath}${search}${hash}`;
-
-  const detailFallback = desktopDetailFallbacks.find(([mobileRoute]) =>
-    pathname.startsWith(`${mobileRoute}/`),
-  );
-  if (!detailFallback) return `${nextPath}${search}${hash}`;
-
-  const returnTo = getMobileReturnTo(search);
-  if (returnTo) {
-    const desktopReturnPath = toDesktopRoute(returnTo.pathname);
-    if (desktopReturnPath !== returnTo.pathname) {
-      return `${desktopReturnPath}${returnTo.search}${returnTo.hash}`;
-    }
-  }
-
-  const safeSearchParams = new URLSearchParams(search);
-  safeSearchParams.delete("returnTo");
-  const safeSearch = safeSearchParams.size
-    ? `?${safeSearchParams.toString()}`
-    : "";
-  return `${detailFallback[1]}${pathname.slice(detailFallback[0].length)}${safeSearch}${hash}`;
+  const route = getResponsiveRoute(pathname, isMobile);
+  if (!route) return `${pathname}${search}${hash}`;
+  const next = mergeRouteSearch(route, search, pathname);
+  return `${next}${hash}`;
 }

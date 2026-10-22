@@ -30,9 +30,7 @@ type InvoiceItemPresentation = {
 };
 
 export type InvoiceDetailPresentation =
-  | InvoiceOrderPresentation
-  | InvoiceItemPresentation
-  | null;
+  InvoiceOrderPresentation | InvoiceItemPresentation | null;
 
 function currentValue(change: ActivityHistoryChange | undefined) {
   if (!change) return undefined;
@@ -97,23 +95,23 @@ export function getActivityHistoryTargetHref(
       detail.entity_type === "order_items" && detail.related_entity_id,
   );
   const orderId = order?.entity_id || orderItem?.related_entity_id;
-  if (orderId) return `/mobile/order/${encodeURIComponent(orderId)}`;
+  if (orderId)
+    return `/mobile/management/orders?${new URLSearchParams({ id: orderId })}`;
 
   const purchase = details.find(
     (detail) => detail.entity_type === "purchase_orders",
   );
   const purchaseItem = details.find(
     (detail) =>
-      detail.entity_type === "purchase_order_items" &&
-      detail.related_entity_id,
+      detail.entity_type === "purchase_order_items" && detail.related_entity_id,
   );
   const purchaseId = purchase?.entity_id || purchaseItem?.related_entity_id;
   if (purchaseId)
-    return `/mobile/management/purchase?purchaseOrderId=${encodeURIComponent(purchaseId)}`;
+    return `/mobile/purchases?${new URLSearchParams({ id: purchaseId })}`;
 
   const debt = details.find((detail) => detail.entity_type === "debts");
   if (debt?.entity_id)
-    return `/mobile/debt/${encodeURIComponent(debt.entity_id)}`;
+    return `/mobile/debt?${new URLSearchParams({ id: debt.entity_id })}`;
 
   const product = details.find((detail) =>
     [
@@ -126,7 +124,7 @@ export function getActivityHistoryTargetHref(
   );
   const productId = product?.related_entity_id || product?.entity_id;
   if (productId)
-    return `/mobile/product/${encodeURIComponent(productId)}`;
+    return `/mobile/management/products?${new URLSearchParams({ id: productId })}`;
 
   return null;
 }
