@@ -19,7 +19,7 @@ export function OrdersPage() {
     <OrdersManagement
       canReadAll={canPerformAction("orders.readAll", access.permissions)}
       canViewProfit={canPerformAction("products.viewCost", access.permissions)}
-      canDelete={canPerformAction("orders.delete", access.permissions)}
+      canCancel={canPerformAction("orders.delete", access.permissions)}
       canEdit={canPerformAction("orders.edit", access.permissions)}
       canSearchCustomers={canPerformAction(
         "orders.searchCustomers",

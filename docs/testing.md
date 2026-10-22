@@ -28,8 +28,10 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 - Trên hàng thêm nhanh của Công nợ, xác nhận có ghi chú “Thêm nhanh”; hover để đọc hướng dẫn nhấn Enter sau khi điền đủ thông tin. Không gửi khoản nợ trong kiểm tra chỉ đọc.
 - Trên Dashboard, đổi khoảng ngày và xác nhận doanh thu, số đơn, biểu đồ và sản lượng cùng cập nhật. Chỉ xác nhận chỉ số Tiền lời xuất hiện với tài khoản có `products.cost.read`; tài khoản thiếu quyền không được thấy giá trị này.
 - Ở Hàng hóa, xác nhận cột Tên hàng có biểu tượng sắp xếp tăng dần; ẩn rồi hiện lại một cột; kéo đổi vị trí hai cột rồi trả về thứ tự ban đầu.
+- Ở Hàng hóa, dùng bộ lọc **Tình trạng kinh doanh** để xem hàng đang kinh doanh và hàng đã ngừng. Với vai trò có `products.archive`, xác nhận hàng đã ngừng có nút **Kinh doanh lại**; không bấm nút này trên dữ liệu dùng chung.
 - Ở Hàng hóa, mở menu Thêm và chọn Combo; xác nhận form cho phép chọn hàng hóa có sẵn, nhập số lượng lẻ tối đa 3 chữ số thập phân và giá theo từng bảng giá. Đóng form mà không lưu. Nếu cửa hàng đã có Combo, xác nhận POS hiển thị thành phần và số lượng thực tế dưới dòng Combo; xem chi tiết Đơn hàng để xác nhận thành phần được lưu cùng giao dịch. Không thanh toán, sửa hoặc xóa đơn trong kiểm tra chỉ đọc.
 - Ở Đơn hàng và Nhập hàng, mở/đóng bộ lọc, kiểm tra ngày, trạng thái, mã đơn và URL sau khi áp dụng/xóa bộ lọc. Xác nhận nút Áp dụng trong bộ chọn ngày tự tải lại Đơn hàng mà không cần bấm Tìm kiếm lần nữa. Không gửi thao tác cập nhật dữ liệu.
+- Ở Đơn hàng, xác nhận danh sách mặc định giữ cả đơn hoàn thành và đã hủy. Đơn đã hủy phải còn mở được, hiện trạng thái **Đã hủy**, không có thao tác sửa hoặc hủy lần nữa; không bấm thao tác hủy trong kiểm tra chỉ đọc.
 - Ở Kiểm kho, xác nhận tìm kiếm, lọc ngày/trạng thái, sắp xếp, mở chi tiết phiếu và trạng thái tải xong. Không lưu, hoàn thành, sửa hoặc hủy phiếu trên dữ liệu dùng chung.
 - Ở Bảng giá, Tài khoản và Vai trò, xác nhận danh sách hoặc thẻ tải xong.
 

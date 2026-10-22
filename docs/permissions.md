@@ -9,13 +9,13 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 | Hàng hóa   | `products.read`      | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá.                        |
 | Hàng hóa   | `products.create`    | Tạo hàng hóa.                                                                         |
 | Hàng hóa   | `products.update`    | Sửa tên, đơn vị và giá hàng hóa. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
-| Hàng hóa   | `products.archive`   | Ngừng kinh doanh hàng hóa.                                                            |
+| Hàng hóa   | `products.archive`   | Ngừng kinh doanh hoặc mở bán lại hàng hóa.                                             |
 | Hàng hóa   | `products.cost.read` | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                 |
 | Bán hàng   | `sales.create`       | Tạo và thanh toán đơn hàng.                                                           |
 | Đơn hàng   | `orders.read_own`    | Xem đơn hàng do tài khoản tạo.                                                        |
 | Đơn hàng   | `orders.read_all`    | Xem toàn bộ đơn hàng.                                                                 |
 | Đơn hàng   | `orders.edit`        | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng.                             |
-| Đơn hàng   | `orders.delete`      | Xóa đơn hàng theo quy tắc hoàn tồn kho.                                               |
+| Đơn hàng   | `orders.delete`      | Hủy đơn, cộng lại tồn kho và không thể khôi phục đơn đã hủy.                           |
 | Nhập hàng  | `purchases.read`     | Xem danh sách và chi tiết đơn nhập.                                                   |
 | Nhập hàng  | `purchases.create`   | Tạo đơn nhập chờ duyệt.                                                               |
 | Nhập hàng  | `purchases.update`   | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.    |
@@ -48,6 +48,12 @@ Tạo phiếu tạm yêu cầu `stock_checks.create`; sửa phiếu yêu cầu `
 ## Lợi nhuận đơn hàng
 
 Cột **Tiền lời** trong danh sách đơn hàng và chỉ số **Tiền lời** trên Dashboard chỉ dành cho tài khoản có `products.cost.read` và quyền xem đơn tương ứng. Truy vấn lợi nhuận chỉ chạy khi quyền này có mặt; RLS tiếp tục giới hạn dữ liệu theo quyền xem đơn. Giá vốn được chụp lại theo từng mặt hàng khi thanh toán; lợi nhuận không đổi khi giá vốn danh mục thay đổi và được tính lại khi đơn hàng được chỉnh sửa.
+
+## Trạng thái hàng hóa và đơn hàng
+
+Ngừng kinh doanh chỉ đổi trạng thái hàng hóa; bản ghi, đơn giá và lịch sử vẫn được giữ. Người có `products.archive` có thể mở bộ lọc **Tình trạng kinh doanh** để xem hàng đã ngừng và kinh doanh lại.
+
+Hủy đơn giữ nguyên hóa đơn và các dòng hàng, đổi trạng thái thành **Đã hủy**, đồng thời cộng số lượng đã bán lại vào kho. Đơn đã hủy không thể mở lại và không bị xóa khỏi danh sách. Quyền `orders.delete` chỉ còn cho phép hủy đơn; database chặn xóa cứng.
 
 ## Vai trò mặc định
 

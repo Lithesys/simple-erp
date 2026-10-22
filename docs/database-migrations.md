@@ -37,3 +37,7 @@ The prepared script is [20261010074000_product_combos.sql](../supabase/rollbacks
 ## Negative inventory checkout fix
 
 The prepared rollback for [20261010081009_allow_negative_inventory_sales.sql](../supabase/rollbacks/20261010081009_allow_negative_inventory_sales.sql) restores the prior `checkout_order` implementation, including its stock check. Applying the fix changes only that function: it retains Combo component snapshots, stable inventory row locks, price/permission checks, and stock deductions while allowing direct products and Combo components to go below zero. It does not rewrite existing orders or stock. The regression test [negative_inventory_checkout.sql](../supabase/tests/negative_inventory_checkout.sql) checks both direct and Combo sales inside a transaction that rolls back its fixtures.
+
+## Order cancellation and product reactivation
+
+The migration [20261022100312_soft_cancel_orders_restore_products.sql](../migrations/20261022100312_soft_cancel_orders_restore_products.sql) adds the product status filter and reactivation RPC, converts order deletion RPCs to irreversible cancellation, and blocks hard deletes and reopening canceled orders. Cancellation restores sold quantities to stock and retains the order and item snapshots. The rollback [20261022100312_soft_cancel_orders_restore_products.sql](../rollbacks/20261022100312_soft_cancel_orders_restore_products.sql) restores hard-delete behavior; review the warning in that script before applying it.

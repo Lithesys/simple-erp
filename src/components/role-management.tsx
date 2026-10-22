@@ -34,7 +34,10 @@ const permissionCategories = [
         permission: "products.update",
         label: "Sửa tên, đơn vị và giá hàng hóa",
       },
-      { permission: "products.archive", label: "Ngừng kinh doanh hàng hóa" },
+      {
+        permission: "products.archive",
+        label: "Ngừng kinh doanh hoặc mở bán lại hàng hóa",
+      },
       { permission: "products.cost.read", label: "Xem giá vốn" },
     ],
   },
@@ -49,7 +52,7 @@ const permissionCategories = [
       },
       {
         permission: "orders.delete",
-        label: "Xóa đơn hàng và hoàn hàng vào kho",
+        label: "Hủy đơn hàng, cộng lại tồn kho và không thể khôi phục",
       },
     ],
   },

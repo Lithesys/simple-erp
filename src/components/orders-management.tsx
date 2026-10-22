@@ -157,7 +157,7 @@ const defaultOrderFilters = (): OrderFilters => ({
   invoice: "",
   customer: "",
   productSkus: [],
-  statuses: ["completed"],
+  statuses: ["completed", "cancelled"],
   from: todayBangkok(),
   to: todayBangkok(),
 });
@@ -173,14 +173,14 @@ const normalizeOrderUnitPrice = (value: number | string) =>
 export function OrdersManagement({
   canReadAll,
   canViewProfit,
-  canDelete,
+  canCancel,
   canEdit,
   canSearchCustomers,
   userId,
 }: {
   canReadAll: boolean;
   canViewProfit: boolean;
-  canDelete: boolean;
+  canCancel: boolean;
   canEdit: boolean;
   canSearchCustomers: boolean;
   userId: string;
@@ -261,7 +261,7 @@ export function OrdersManagement({
     total: 0,
     profit: 0,
   });
-  const [deleting, setDeleting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const [editing, setEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -820,34 +820,29 @@ export function OrdersManagement({
     });
     void load(page, size, filters);
   }
-  async function deleteOrder() {
-    if (!selected || !canDelete || deleting) return;
+  async function cancelOrder() {
+    if (
+      !selected ||
+      !canCancel ||
+      selected.status !== "completed" ||
+      cancelling
+    )
+      return;
     const target = selected;
     confirmAction.current = async () => {
-      setDeleting(true);
+      setCancelling(true);
       setError("");
-      const removedOrder = target;
-      const { error: deleteError } = await supabase.rpc("delete_order", {
-        p_order_id: removedOrder.id,
+      const { error: cancelError } = await supabase.rpc("cancel_order", {
+        p_order_id: target.id,
       });
-      setDeleting(false);
-      if (deleteError) {
-        setError(deleteError.message);
-        toast.error("Không xóa được đơn hàng.");
+      setCancelling(false);
+      if (cancelError) {
+        setError(cancelError.message);
+        toast.error("Không hủy được đơn hàng.");
         return;
       }
-      setSelected(null);
-      orderEditForm.reset({
-        customerName: "",
-        customerPhone: "",
-        customerAddress: "",
-        discount: "0",
-        items: [],
-      });
-      toast.success(
-        "Đã xóa " + removedOrder.order_no + " và hoàn số lượng về kho.",
-      );
-      if (detailOrderId) closeOrderDetail();
+      setSelected({ ...target, status: "cancelled" });
+      toast.success("Đã hủy " + target.order_no + " và cộng lại tồn kho.");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
         queryKey: ["orders-summary-filtered"],
@@ -856,15 +851,15 @@ export function OrdersManagement({
         queryKey: ["order-product-filter-options"],
       });
       await load(
-        rows.length === 1 && page > 1 ? page - 1 : page,
+        page,
         size,
         filters,
       );
     };
     setConfirmRequest({
-      title: "Xóa đơn hàng?",
-      message: `Xóa ${target.order_no}? Số lượng hàng sẽ được hoàn lại kho.`,
-      confirmLabel: "Xóa đơn",
+      title: "Hủy đơn hàng?",
+      message: `Hủy ${target.order_no}? Đơn vẫn được lưu trong hệ thống, không thể mở lại và tồn kho sẽ được cộng lại theo số lượng đã bán.`,
+      confirmLabel: "Hủy đơn hàng",
     });
   }
   function change(next: Partial<{ page: number; size: number }>) {
@@ -1671,6 +1666,9 @@ export function OrdersManagement({
                         <strong className="order-mobile-customer">
                           {order.customer_name || "Khách lẻ"}
                         </strong>
+                        {order.status === "cancelled" && (
+                          <span className="order-mobile-status">Đã hủy</span>
+                        )}
                         {order.note?.trim() && (
                           <span className="order-mobile-note">
                             Ghi chú: {order.note}
@@ -1861,10 +1859,17 @@ export function OrdersManagement({
                 <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>
                   {formatDateTime(selected.created_at)} ·{" "}
                   {selected.customer_name}
+                  {selected.status === "cancelled" && (
+                    <strong
+                      style={{ color: "#b42318", marginInlineStart: 8 }}
+                    >
+                      · Đã hủy
+                    </strong>
+                  )}
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center" }}>
-                {canEdit && !editing && (
+                {canEdit && selected.status === "completed" && !editing && (
                   <AppButton
                     variant="ghost"
                     type="button"
@@ -2316,15 +2321,15 @@ export function OrdersManagement({
                 </>
               ) : (
                 <>
-                  {canDelete && (
+                  {canCancel && selected.status === "completed" && (
                     <AppButton
                       variant="danger"
                       type="button"
 
-                      disabled={deleting}
-                      onClick={() => void deleteOrder()}
+                      disabled={cancelling}
+                      onClick={() => void cancelOrder()}
                     >
-                      {deleting ? "Đang xóa…" : "Xóa đơn hàng"}
+                      {cancelling ? "Đang hủy…" : "Hủy đơn hàng"}
                     </AppButton>
                   )}
                   <AppButton

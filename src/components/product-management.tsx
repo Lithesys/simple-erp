@@ -16,6 +16,7 @@ import {
   Boxes,
   Download,
   ArrowLeft,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/supabase/client";
@@ -118,6 +119,7 @@ type ExportFormValues = {
   to: string;
   fields: string[];
 };
+type ProductStatusFilter = "active" | "inactive" | "all";
 const emptyDraft = (
   lists: PriceList[],
   kind: Draft["kind"] = "product",
@@ -175,6 +177,8 @@ export function ProductManagement({
   const [stockFilter, setStockFilter] = useState<
     "all" | "in-stock" | "out-of-stock"
   >("all");
+  const [businessStatusFilter, setBusinessStatusFilter] =
+    useState<ProductStatusFilter>("active");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -286,6 +290,11 @@ export function ProductManagement({
         ? params.get("stock")
         : "all"
     ) as "all" | "in-stock" | "out-of-stock";
+    const initialBusinessStatusFilter = (
+      ["active", "inactive", "all"].includes(params.get("status") || "")
+        ? params.get("status")
+        : "active"
+    ) as ProductStatusFilter;
     const sortableFields = ["sku", "name", "unit", "stock"] as const;
     const requestedSort = params.get("sort");
     const initialSort =
@@ -303,6 +312,7 @@ export function ProductManagement({
     setSize(initialSize);
     setSearch(initialSearch);
     setStockFilter(initialStockFilter);
+    setBusinessStatusFilter(initialBusinessStatusFilter);
     setSort(initialSort);
     try {
       const [productsResult, listsResult, summaryResult, componentsResult] =
@@ -316,6 +326,7 @@ export function ProductManagement({
               initialSize,
               initialSearch,
               initialStockFilter,
+              initialBusinessStatusFilter,
               initialSort?.key,
               initialSort?.direction,
               canViewCost,
@@ -328,6 +339,7 @@ export function ProductManagement({
                 p_page_size: initialSize,
                 p_sort: initialSort?.key || "name",
                 p_direction: initialSort?.direction || "asc",
+                p_status_filter: initialBusinessStatusFilter,
               });
               if (pageResult.error) throw pageResult.error;
               const ids = (pageResult.data?.ids || []) as string[];
@@ -382,12 +394,14 @@ export function ProductManagement({
               "products-summary",
               initialSearch,
               initialStockFilter,
+              initialBusinessStatusFilter,
               canViewCost,
             ],
             async () => {
               const result = await supabase.rpc("get_products_page_summary", {
                 p_query: initialSearch,
                 p_stock_filter: initialStockFilter,
+                p_status_filter: initialBusinessStatusFilter,
               });
               if (result.error) throw result.error;
               return result.data as {
@@ -537,11 +551,13 @@ export function ProductManagement({
     nextSearch = search,
     nextStockFilter = stockFilter,
     nextSort = sort,
+    nextBusinessStatusFilter = businessStatusFilter,
   ) {
     setPage(nextPage);
     setSize(nextSize);
     setSearch(nextSearch);
     setStockFilter(nextStockFilter);
+    setBusinessStatusFilter(nextBusinessStatusFilter);
     const params = new URLSearchParams(window.location.search);
     if (nextPage > 1) params.set("page", String(nextPage));
     else params.delete("page");
@@ -551,6 +567,9 @@ export function ProductManagement({
     else params.delete("q");
     if (nextStockFilter !== "all") params.set("stock", nextStockFilter);
     else params.delete("stock");
+    if (nextBusinessStatusFilter !== "active")
+      params.set("status", nextBusinessStatusFilter);
+    else params.delete("status");
     if (nextSort) {
       params.set("sort", nextSort.key);
       params.set("dir", nextSort.direction);
@@ -804,6 +823,24 @@ export function ProductManagement({
       title: "Ngừng kinh doanh hàng hóa?",
       message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`,
       confirmLabel: "Ngừng kinh doanh",
+    });
+  }
+
+  async function reactivate(product: Product) {
+    confirmAction.current = async () => {
+      const { error: updateError } = await supabase.rpc("reactivate_product", {
+        p_product_id: product.id,
+      });
+      if (updateError) setError(updateError.message);
+      else {
+        await invalidateProductCaches();
+        await load();
+      }
+    };
+    setConfirmRequest({
+      title: "Kinh doanh lại hàng hóa?",
+      message: `Mở bán lại "${product.name}"? Lịch sử hàng hóa sẽ được giữ nguyên.`,
+      confirmLabel: "Kinh doanh lại",
     });
   }
 
@@ -1487,6 +1524,7 @@ export function ProductManagement({
         p_page_size: 100,
         p_sort: sort?.key || "name",
         p_direction: sort?.direction || "asc",
+        p_status_filter: businessStatusFilter,
       });
       if (result.error) throw result.error;
       const pageData = result.data as {
@@ -1774,10 +1812,46 @@ export function ProductManagement({
                 Hết hàng
               </label>
             </fieldset>
+            <fieldset className="filter-group">
+              <legend>Tình trạng kinh doanh</legend>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="product-status-filter"
+                  checked={businessStatusFilter === "active"}
+                  onChange={() =>
+                    updateUrl(1, size, search, stockFilter, sort, "active")
+                  }
+                />
+                Đang kinh doanh
+              </label>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="product-status-filter"
+                  checked={businessStatusFilter === "inactive"}
+                  onChange={() =>
+                    updateUrl(1, size, search, stockFilter, sort, "inactive")
+                  }
+                />
+                Ngừng kinh doanh
+              </label>
+              <label className="filter-option">
+                <AppInput
+                  type="radio"
+                  name="product-status-filter"
+                  checked={businessStatusFilter === "all"}
+                  onChange={() =>
+                    updateUrl(1, size, search, stockFilter, sort, "all")
+                  }
+                />
+                Tất cả trạng thái
+              </label>
+            </fieldset>
             <AppButton
               variant="ghost"
               className="filter-reset"
-              onClick={() => updateUrl(1, size, "", "all")}
+              onClick={() => updateUrl(1, size, "", "all", sort, "active")}
             >
               Xóa bộ lọc
             </AppButton>
@@ -2050,24 +2124,40 @@ export function ProductManagement({
                                 </span>
                               </AppButton>
                             )}
-                            {canArchive && (
-                              <AppButton
-                                variant="danger"
-                                iconOnly
-
-                                title="Ngừng kinh doanh"
-                                aria-label={"Ngừng kinh doanh " + product.name}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void archive(product);
-                                }}
-                              >
-                                <X size={16} />
-                                <span className="product-mobile-action-label">
-                                  Ngừng kinh doanh
-                                </span>
-                              </AppButton>
-                            )}
+                            {canArchive &&
+                              (product.is_active ? (
+                                <AppButton
+                                  variant="danger"
+                                  iconOnly
+                                  title="Ngừng kinh doanh"
+                                  aria-label={"Ngừng kinh doanh " + product.name}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void archive(product);
+                                  }}
+                                >
+                                  <X size={16} />
+                                  <span className="product-mobile-action-label">
+                                    Ngừng kinh doanh
+                                  </span>
+                                </AppButton>
+                              ) : (
+                                <AppButton
+                                  variant="ghost"
+                                  iconOnly
+                                  title="Kinh doanh lại"
+                                  aria-label={"Kinh doanh lại " + product.name}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void reactivate(product);
+                                  }}
+                                >
+                                  <RotateCcw size={16} />
+                                  <span className="product-mobile-action-label">
+                                    Kinh doanh lại
+                                  </span>
+                                </AppButton>
+                              ))}
                           </div>
                         </td>
                       </tr>

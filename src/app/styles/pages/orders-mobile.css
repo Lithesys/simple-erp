@@ -14,6 +14,12 @@
     overflow-wrap: anywhere;
   }
 
+  .order-mobile-status {
+    color: #b42318;
+    font-size: var(--font-size-xs);
+    font-weight: var(--weight-semibold);
+  }
+
   .order-detail-items {
     display: grid;
     min-width: 0;
