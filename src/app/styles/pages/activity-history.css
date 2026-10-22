@@ -81,11 +81,6 @@
   text-align: left;
 }
 
-.activity-details--price-update ul {
-  padding-left: 0;
-  list-style: none;
-}
-
 .activity-details + .activity-details {
   padding-top: 8px;
   border-top: 1px solid var(--border);
@@ -176,6 +171,15 @@
 .activity-details li {
   padding-left: 2px;
   overflow-wrap: anywhere;
+}
+
+.activity-details.activity-details--price-update ul {
+  padding-left: 0;
+  list-style: none;
+}
+
+.activity-details.activity-details--price-update li {
+  padding-left: 0;
 }
 
 .activity-details li > span:first-child {
