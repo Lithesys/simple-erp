@@ -2102,8 +2102,9 @@ export function ProductManagement({
                                         data-product-id={product.id}
                                         aria-label={`Xuất nhật ký tồn kho ${product.name}`}
                                         onClick={handleInventoryHistoryExport}
+                                        iconLeft={<Download size={15} />}
                                       >
-                                        <Download size={15} /> Xuất
+                                        <span>Xuất</span>
                                       </AppButton>
                                     </div>
                                     {isMobileRoute ? (
