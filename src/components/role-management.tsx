@@ -126,6 +126,10 @@ const permissionCategories = [
     permissions: [
       { permission: "accounts.manage", label: "Quản lý tài khoản" },
       { permission: "roles.manage", label: "Quản lý vai trò" },
+      {
+        permission: "activity_history.read",
+        label: "Xem toàn bộ lịch sử thao tác, bao gồm giá vốn và giá bán",
+      },
     ],
   },
 ];

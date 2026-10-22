@@ -8,6 +8,10 @@ import {
 
 describe("responsive route mapping", () => {
   it("maps protected management routes to their mobile counterparts", () => {
+    expect(toMobileRoute("/activity-history")).toBe("/mobile/activity-history");
+    expect(toDesktopRoute("/mobile/activity-history")).toBe(
+      "/activity-history",
+    );
     expect(toMobileRoute("/management/products")).toBe(
       "/mobile/management/products",
     );
@@ -46,12 +50,10 @@ describe("responsive route mapping", () => {
     expect(toDesktopRoute("/mobile/product/product-1")).toBe(
       "/management/products",
     );
-    expect(toDesktopRoute("/mobile/order/order-1")).toBe(
-      "/management/orders",
+    expect(toDesktopRoute("/mobile/order/order-1")).toBe("/management/orders");
+    expect(getResponsiveHref("/mobile/product/product-1", "", "", false)).toBe(
+      "/management/products",
     );
-    expect(
-      getResponsiveHref("/mobile/product/product-1", "", "", false),
-    ).toBe("/management/products");
     expect(getResponsiveHref("/mobile/order/order-1", "", "", false)).toBe(
       "/management/orders",
     );

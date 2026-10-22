@@ -87,6 +87,16 @@ export const APP_NAVIGATION: NavGroup[] = [
     label: "Vai trò",
     children: [{ href: "/management/roles", label: "Vai trò", page: "roles" }],
   },
+  {
+    label: "Hệ thống",
+    children: [
+      {
+        href: "/activity-history",
+        label: "Lịch sử thao tác",
+        page: "activityHistory",
+      },
+    ],
+  },
 ];
 
 export function getPageTitle(desktopPathname: string) {

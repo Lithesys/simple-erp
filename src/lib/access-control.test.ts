@@ -57,6 +57,7 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
   priceLists: { allOf: ["price_lists.manage"] },
   accounts: { allOf: ["accounts.manage"] },
   roles: { allOf: ["roles.manage"] },
+  activityHistory: { allOf: ["activity_history.read"] },
   account: { allOf: [] },
 };
 
@@ -102,7 +103,12 @@ const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   "purchases.approve": { allOf: ["purchases.approve", "products.cost.read"] },
   "purchases.viewCost": { allOf: ["products.cost.read"] },
   "stockChecks.list": {
-    anyOf: ["stock_checks.read", "stock_checks.update", "stock_checks.delete", "stock_checks.complete"],
+    anyOf: [
+      "stock_checks.read",
+      "stock_checks.update",
+      "stock_checks.delete",
+      "stock_checks.complete",
+    ],
   },
   "stockChecks.read": { allOf: ["stock_checks.read"] },
   "stockChecks.create": { allOf: ["stock_checks.create"] },
@@ -182,6 +188,7 @@ describe("protected page permission rules", () => {
     );
     expect(getLandingPath(["accounts.manage"])).toBe("/management/accounts");
     expect(getLandingPath(["roles.manage"])).toBe("/management/roles");
+    expect(getLandingPath(["activity_history.read"])).toBe("/activity-history");
     expect(getLandingPath([])).toBe("/account");
   });
 

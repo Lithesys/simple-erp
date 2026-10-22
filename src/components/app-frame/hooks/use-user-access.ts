@@ -28,6 +28,20 @@ export function useUserAccess() {
   }, [router, supabase]);
 
   const signOut = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) {
+      try {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${data.session.access_token}`,
+          },
+          signal: AbortSignal.timeout(2000),
+        });
+      } catch {
+        // Keep logout responsive if activity logging is unavailable.
+      }
+    }
     await supabase.auth.signOut({ scope: "local" });
     router.replace("/login");
   }, [router, supabase]);

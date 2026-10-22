@@ -32,7 +32,8 @@ export type Permission =
   | "products.cost.read"
   | "price_lists.manage"
   | "accounts.manage"
-  | "roles.manage";
+  | "roles.manage"
+  | "activity_history.read";
 
 export type Product = {
   id: string;

@@ -51,7 +51,10 @@ export async function POST(request: NextRequest) {
     const loginUrl = new URL("/api/auth/login", request.url);
     const loginResponse = await fetch(loginUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "user-agent": request.headers.get("user-agent") ?? "",
+      },
       body: JSON.stringify({ username, password }),
       cache: "no-store",
     });

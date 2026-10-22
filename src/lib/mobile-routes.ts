@@ -1,5 +1,6 @@
 const routePairs = [
   ["/account", "/mobile/account"],
+  ["/activity-history", "/mobile/activity-history"],
   ["/dashboard", "/mobile/dashboard"],
   ["/debt", "/mobile/debt"],
   ["/management/accounts", "/mobile/management/accounts"],

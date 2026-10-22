@@ -35,6 +35,7 @@ export const PERMISSION_CATALOG = [
   "price_lists.manage",
   "accounts.manage",
   "roles.manage",
+  "activity_history.read",
 ] as const satisfies readonly Permission[];
 
 type Assert<T extends true> = T;
@@ -93,6 +94,7 @@ export const PAGE_ACCESS_RULES = {
   priceLists: { allOf: ["price_lists.manage"] },
   accounts: { allOf: ["accounts.manage"] },
   roles: { allOf: ["roles.manage"] },
+  activityHistory: { allOf: ["activity_history.read"] },
   account: { allOf: [] },
 } as const satisfies Record<string, PermissionPolicy>;
 
@@ -110,6 +112,7 @@ export const PAGE_PATHS: Record<PageAccessKey, string> = {
   priceLists: "/management/price-lists",
   accounts: "/management/accounts",
   roles: "/management/roles",
+  activityHistory: "/activity-history",
   account: "/account",
 };
 
@@ -155,7 +158,12 @@ export const ACTION_ACCESS_RULES = {
   "purchases.approve": { allOf: ["purchases.approve", "products.cost.read"] },
   "purchases.viewCost": { allOf: ["products.cost.read"] },
   "stockChecks.list": {
-    anyOf: ["stock_checks.read", "stock_checks.update", "stock_checks.delete", "stock_checks.complete"],
+    anyOf: [
+      "stock_checks.read",
+      "stock_checks.update",
+      "stock_checks.delete",
+      "stock_checks.complete",
+    ],
   },
   "stockChecks.read": { allOf: ["stock_checks.read"] },
   "stockChecks.create": { allOf: ["stock_checks.create"] },
@@ -207,6 +215,7 @@ export function getLandingPath(permissions: readonly Permission[]) {
     "priceLists",
     "accounts",
     "roles",
+    "activityHistory",
     "account",
   ];
   const page = preference.find((candidate) =>

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/server";
+import { recordActivityAuthEvent } from "@/lib/activity-auth";
 
 export async function POST(request: NextRequest) {
   try {
@@ -55,6 +56,12 @@ export async function POST(request: NextRequest) {
         { error: "Tên đăng nhập hoặc mật khẩu chưa chính xác." },
         { status: 401 },
       );
+    await recordActivityAuthEvent({
+      userId: profile.id,
+      accessToken: data.session.access_token,
+      event: "login",
+      userAgent: request.headers.get("user-agent"),
+    });
     return NextResponse.json({
       access_token: data.session.access_token,
       refresh_token: data.session.refresh_token,
