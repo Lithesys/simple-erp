@@ -20,7 +20,6 @@ import { APP_TIME_ZONE } from "@/lib/date";
 import { todayLocal } from "@/lib/format";
 import { mergeClassNames } from "@/lib/class-names";
 import {
-  formatInvoiceItemQuantityAdjustment,
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
   type ActivityHistoryChange,
@@ -133,7 +132,11 @@ function displayValue(value: unknown, key: string) {
   if (value === "cancelled") return "Đã hủy";
   if (currencyFields.has(key)) {
     const amount = typeof value === "number" ? value : Number(value);
-    if (Number.isFinite(amount)) return `${amount.toLocaleString("vi-VN")} ₫`;
+    if (Number.isFinite(amount)) {
+      return `${amount.toLocaleString("vi-VN", {
+        maximumFractionDigits: key === "unit_price" ? 2 : 0,
+      })} ₫`;
+    }
   }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -207,6 +210,7 @@ function ActivityDetailContent({
       "customer_name",
     );
     const amountDue = formatActivityChange(presentation.amountDue, "total");
+    const note = formatActivityChange(presentation.note, "note");
     const orderIdentity = [presentation.orderNumber, customerName]
       .filter(Boolean)
       .join(" - ");
@@ -226,10 +230,10 @@ function ActivityDetailContent({
             )}
           </div>
         </div>
-        {presentation.note && (
+        {note && note !== "—" && (
           <p className="activity-invoice-note">
             <strong>Ghi chú đơn hàng</strong>
-            <span>{formatActivityChange(presentation.note, "note")}</span>
+            <span>{note}</span>
           </p>
         )}
       </section>
@@ -243,18 +247,38 @@ function ActivityDetailContent({
       presentation.quantity?.before !== undefined &&
       presentation.quantity?.after !== null &&
       presentation.quantity?.after !== undefined
-        ? formatInvoiceItemQuantityAdjustment(
-            presentation.productName,
-            presentation.quantity,
-          )
+        ? presentation.quantity
         : null;
     const quantity = formatActivityChange(presentation.quantity, "quantity");
-    const lineTotal = formatActivityChange(presentation.lineTotal, "line_total");
+    const unitPriceChange =
+      presentation.unitPrice ??
+      deriveInvoiceUnitPrice(presentation.quantity, presentation.lineTotal);
+    const unitPrice = formatActivityChange(unitPriceChange, "unit_price");
+    const lineTotal = formatActivityChange(
+      presentation.lineTotal,
+      "line_total",
+    );
     return (
       <section className="activity-details">
         <p className="activity-invoice-item">
-          {quantityAdjustment ??
-            `${presentation.productName} - ${quantity ?? "—"} - ${lineTotal ?? "—"}`}
+          {quantityAdjustment ? (
+            <>
+              Điều chỉnh {presentation.productName} từ{" "}
+              <strong>
+                {displayValue(quantityAdjustment.before, "quantity")}
+              </strong>{" "}
+              qua{" "}
+              <strong>
+                {displayValue(quantityAdjustment.after, "quantity")}
+              </strong>
+            </>
+          ) : (
+            <>
+              {presentation.productName} - <strong>{quantity ?? "—"}</strong>
+            </>
+          )}
+          {" - "}Đơn giá {unitPrice ?? "—"} - Thành tiền{" "}
+          <strong>{lineTotal ?? "—"}</strong>
         </p>
       </section>
     );
@@ -265,7 +289,9 @@ function ActivityDetailContent({
       <div className="activity-details-title">
         <strong>{detail.action}</strong>
         {detail.entity_label && <span>{detail.entity_label}</span>}
-        {detail.device && <span className="activity-device">{detail.device}</span>}
+        {detail.device && (
+          <span className="activity-device">{detail.device}</span>
+        )}
       </div>
       {Object.keys(detail.changed_fields ?? {}).length > 0 && (
         <ul>
@@ -274,7 +300,8 @@ function ActivityDetailContent({
               <span>{fieldLabels[key] ?? key}</span>
               {change.before !== null && change.before !== undefined ? (
                 <span>
-                  {displayValue(change.before, key)} → {displayValue(change.after, key)}
+                  {displayValue(change.before, key)} →{" "}
+                  {displayValue(change.after, key)}
                 </span>
               ) : (
                 <span>{displayValue(change.after, key)}</span>
@@ -285,6 +312,25 @@ function ActivityDetailContent({
       )}
     </section>
   );
+}
+
+function deriveInvoiceUnitPrice(
+  quantity: ActivityHistoryChange | null,
+  lineTotal: ActivityHistoryChange | null,
+): ActivityHistoryChange | null {
+  const derive = (amount: unknown, units: unknown) => {
+    const numericAmount = Number(amount);
+    const numericUnits = Number(units);
+    return Number.isFinite(numericAmount) &&
+      Number.isFinite(numericUnits) &&
+      numericUnits !== 0
+      ? numericAmount / numericUnits
+      : null;
+  };
+  const before = derive(lineTotal?.before, quantity?.before);
+  const after = derive(lineTotal?.after, quantity?.after);
+  if (before === null && after === null) return null;
+  return { before, after };
 }
 
 function ActivityDetails({ row }: { row: ActivityRow }) {
@@ -667,16 +713,16 @@ export function ActivityHistoryManagement() {
                       openActivityTarget(row);
                     }}
                   >
-                  <div className="activity-history-card-meta">
-                    <strong>{row.actor_name}</strong>
-                    <time dateTime={row.occurred_at}>
-                      {formatActivityTime(row.occurred_at)}
-                    </time>
-                  </div>
-                  <div className="activity-history-card-feature">
-                    {row.feature}
-                  </div>
-                  <ActivityDetails row={row} />
+                    <div className="activity-history-card-meta">
+                      <strong>{row.actor_name}</strong>
+                      <time dateTime={row.occurred_at}>
+                        {formatActivityTime(row.occurred_at)}
+                      </time>
+                    </div>
+                    <div className="activity-history-card-feature">
+                      {row.feature}
+                    </div>
+                    <ActivityDetails row={row} />
                   </article>
                 );
               })

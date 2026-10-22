@@ -26,6 +26,7 @@ type InvoiceItemPresentation = {
   kind: "item";
   productName: string;
   quantity: ActivityHistoryChange | null;
+  unitPrice: ActivityHistoryChange | null;
   lineTotal: ActivityHistoryChange | null;
 };
 
@@ -67,6 +68,7 @@ export function getInvoiceDetailPresentation(
           ? productName
           : savedProductName || detail.entity_label || "Hàng hóa",
       quantity: fields.quantity ?? null,
+      unitPrice: fields.unit_price ?? null,
       lineTotal: fields.line_total ?? null,
     };
   }

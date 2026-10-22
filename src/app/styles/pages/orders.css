@@ -92,6 +92,23 @@
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
+.order-detail-modal .order-detail-product-heading {
+  display: flex;
+  min-width: 0;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  column-gap: 4px;
+}
+.order-detail-modal .order-detail-product-heading strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.order-detail-modal .order-detail-product-heading span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .order-detail-modal .order-detail-product span,
 .order-detail-modal .order-detail-product small {
   color: var(--text-secondary);

@@ -28,7 +28,7 @@ import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
 import { FaTable } from "react-icons/fa6";
-import { formatDateTime, formatDateTimeLocal } from "@/lib/date";
+import { formatDateTime } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { useDebounce } from "@/lib/debounce";
@@ -89,6 +89,13 @@ type Movement = {
   is_cancelled: boolean;
   stock_check_id: string | null;
 };
+type InventoryHistoryPage = {
+  rows: Movement[];
+  total: number;
+  quantity_change_total: number;
+};
+const inventoryHistoryPageSize = 20;
+const inventoryHistoryExportPageSize = 100;
 type ExportProduct = {
   id: string;
   sku: string;
@@ -196,7 +203,9 @@ export function ProductManagement({
     from: "",
     to: "",
   });
+  const [movementPage, setMovementPage] = useState(1);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyExportBusy, setHistoryExportBusy] = useState(false);
   const [statsBusy, setStatsBusy] = useState(false);
   const [salesStats, setSalesStats] = useState<{
     quantity: number;
@@ -238,24 +247,12 @@ export function ProductManagement({
   const priceWriteQueues = useRef(new Map<string, Promise<unknown>>());
   const enterBlurGuards = useRef(new Set<string>());
   const [savingCells, setSavingCells] = useState<string[]>([]);
-  const filteredMovements = movements.filter((movement) => {
-    const movementDate = formatDateTimeLocal(movement.created_at).slice(0, 10);
-    return (
-      (!movementDateRange.from || movementDate >= movementDateRange.from) &&
-      (!movementDateRange.to || movementDate <= movementDateRange.to)
-    );
-  });
-  const displayedMovementSummary =
-    movementDateRange.from || movementDateRange.to
-      ? {
-          count: filteredMovements.length,
-          quantityChange: filteredMovements.reduce(
-            (totalChange, movement) =>
-              totalChange + Number(movement.quantity_change || 0),
-            0,
-          ),
-        }
-      : movementSummary;
+  const filteredMovements = movements;
+  const displayedMovementSummary = movementSummary;
+  const movementPageCount = Math.max(
+    1,
+    Math.ceil(displayedMovementSummary.count / inventoryHistoryPageSize),
+  );
   const invalidateProductCaches = async () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["products"] }),
@@ -940,7 +937,7 @@ export function ProductManagement({
   }
 
   const toggleExpanded = useCallback(
-    async (product: Product) => {
+    (product: Product) => {
       if (expandedId === product.id) {
         expandedProductRef.current = null;
         historyRequestRef.current += 1;
@@ -951,81 +948,101 @@ export function ProductManagement({
         return;
       }
       expandedProductRef.current = product.id;
-      const historyRequest = ++historyRequestRef.current;
+      historyRequestRef.current += 1;
       salesRequestRef.current += 1;
       setExpandedId(product.id);
       setActiveTab("history");
       setMovements([]);
       setMovementSummary({ count: 0, quantityChange: 0 });
+      setMovementPage(1);
       setSalesStats(null);
       setError("");
       setStatsFrom(todayLocal());
       setStatsTo(todayLocal());
       setHistoryBusy(true);
       setStatsBusy(false);
-      let historyRows: unknown[] | null = null;
-      let historySummary: {
-        count: number;
-        quantity_change_total: number;
-      } | null = null;
-      let historyError: Error | null = null;
-      try {
-        [historyRows, historySummary] = await Promise.all([
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["product-inventory-history", product.id],
-            async () => {
-              const result = await supabase.rpc(
-                "get_product_inventory_history",
-                {
-                  p_product_id: product.id,
-                },
-              );
-              if (result.error) throw result.error;
-              return result.data as unknown as unknown[];
+    },
+    [expandedId],
+  );
+
+  const loadInventoryHistoryPage = useCallback(async () => {
+    if (!expandedId || activeTab !== "history") return;
+
+    const productId = expandedId;
+    const historyRequest = ++historyRequestRef.current;
+    setHistoryBusy(true);
+    try {
+      const pageData = await fetchCachedQuery(
+        queryClient,
+        supabase,
+        [
+          "product-inventory-history",
+          productId,
+          movementPage,
+          inventoryHistoryPageSize,
+          movementDateRange.from,
+          movementDateRange.to,
+        ],
+        async () => {
+          const result = await supabase.rpc(
+            "get_product_inventory_history_page",
+            {
+              p_product_id: productId,
+              p_page: movementPage,
+              p_page_size: inventoryHistoryPageSize,
+              p_from: movementDateRange.from || null,
+              p_to: movementDateRange.to || null,
             },
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["product-inventory-history-summary", product.id],
-            async () => {
-              const result = await supabase.rpc(
-                "get_product_inventory_history_summary",
-                { p_product_id: product.id },
-              );
-              if (result.error) throw result.error;
-              return result.data as {
-                count: number;
-                quantity_change_total: number;
-              };
-            },
-          ),
-        ]);
-      } catch (caught) {
-        historyError =
-          caught instanceof Error
-            ? caught
-            : new Error("Không tải được nhật ký tồn kho.");
-      }
+          );
+          if (result.error) throw result.error;
+          return result.data as unknown as InventoryHistoryPage;
+        },
+      );
       if (
         historyRequestRef.current !== historyRequest ||
-        expandedProductRef.current !== product.id
+        expandedProductRef.current !== productId
       )
         return;
-      setHistoryBusy(false);
-      if (historyError) setError(historyError.message);
-      else {
-        setMovements((historyRows || []) as Movement[]);
-        setMovementSummary({
-          count: Number(historySummary?.count || 0),
-          quantityChange: Number(historySummary?.quantity_change_total || 0),
-        });
-      }
-    },
-    [expandedId, queryClient, supabase],
-  );
+      setMovements(pageData.rows || []);
+      setMovementSummary({
+        count: Number(pageData.total || 0),
+        quantityChange: Number(pageData.quantity_change_total || 0),
+      });
+    } catch (caught) {
+      if (
+        historyRequestRef.current !== historyRequest ||
+        expandedProductRef.current !== productId
+      )
+        return;
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Không tải được nhật ký tồn kho.",
+      );
+    } finally {
+      if (
+        historyRequestRef.current === historyRequest &&
+        expandedProductRef.current === productId
+      )
+        setHistoryBusy(false);
+    }
+  }, [
+    activeTab,
+    expandedId,
+    movementDateRange.from,
+    movementDateRange.to,
+    movementPage,
+    queryClient,
+    supabase,
+  ]);
+
+  useEffect(() => {
+    void loadInventoryHistoryPage();
+  }, [loadInventoryHistoryPage]);
+
+  useEffect(() => {
+    if (movementPage > movementPageCount) setMovementPage(movementPageCount);
+  }, [movementPage, movementPageCount]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1102,9 +1119,53 @@ export function ProductManagement({
     }
   }
 
-  const exportInventoryHistory = useStableCallback((product: Product) => {
-    if (!filteredMovements.length) {
+  const exportInventoryHistory = useStableCallback(async (product: Product) => {
+    setHistoryExportBusy(true);
+    let movementsToExport: Movement[] = [];
+    try {
+      const firstPageResult = await supabase.rpc(
+        "get_product_inventory_history_page",
+        {
+          p_product_id: product.id,
+          p_page: 1,
+          p_page_size: inventoryHistoryExportPageSize,
+          p_from: movementDateRange.from || null,
+          p_to: movementDateRange.to || null,
+        },
+      );
+      if (firstPageResult.error) throw firstPageResult.error;
+      const firstPage = firstPageResult.data as unknown as InventoryHistoryPage;
+      movementsToExport = firstPage.rows || [];
+      const totalPages = Math.ceil(
+        Number(firstPage.total || 0) / inventoryHistoryExportPageSize,
+      );
+      for (let pageNumber = 2; pageNumber <= totalPages; pageNumber += 1) {
+        const result = await supabase.rpc(
+          "get_product_inventory_history_page",
+          {
+            p_product_id: product.id,
+            p_page: pageNumber,
+            p_page_size: inventoryHistoryExportPageSize,
+            p_from: movementDateRange.from || null,
+            p_to: movementDateRange.to || null,
+          },
+        );
+        if (result.error) throw result.error;
+        const pageData = result.data as unknown as InventoryHistoryPage;
+        movementsToExport.push(...(pageData.rows || []));
+      }
+    } catch (caught) {
+      toast.error(
+        caught instanceof Error
+          ? caught.message
+          : "Không thể tải nhật ký tồn kho để xuất.",
+      );
+      setHistoryExportBusy(false);
+      return;
+    }
+    if (!movementsToExport.length) {
       toast.info("Không có giao dịch tồn kho trong khoảng ngày đã chọn.");
+      setHistoryExportBusy(false);
       return;
     }
     const columns = [
@@ -1143,9 +1204,10 @@ export function ProductManagement({
     const to = movementDateRange.to || "tat-ca";
     downloadCsvFile(
       `nhat-ky-ton-kho-${productCode}-${from}-${to}.csv`,
-      createCsv(columns, filteredMovements),
+      createCsv(columns, movementsToExport),
     );
-    toast.success(`Đã xuất ${filteredMovements.length} giao dịch tồn kho.`);
+    toast.success(`Đã xuất ${movementsToExport.length} giao dịch tồn kho.`);
+    setHistoryExportBusy(false);
   });
   const handleInventoryHistoryExport = useStableCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -1154,6 +1216,12 @@ export function ProductManagement({
       if (product) exportInventoryHistory(product);
     },
   );
+
+  function changeInventoryHistoryPage(nextPage: number) {
+    setMovements([]);
+    setHistoryBusy(true);
+    setMovementPage(nextPage);
+  }
 
   async function loadSalesStats(productId: string, from: string, to: string) {
     if (!from || !to) return;
@@ -2091,14 +2159,21 @@ export function ProductManagement({
                                         start={movementDateRange.from}
                                         end={movementDateRange.to}
                                         ariaLabel={`Lọc nhật ký tồn kho của ${product.name}`}
-                                        onChange={(from, to) =>
-                                          setMovementDateRange({ from, to })
-                                        }
+                                        onChange={(from, to) => {
+                                          setMovementPage(1);
+                                          setMovements([]);
+                                          setMovementSummary({
+                                            count: 0,
+                                            quantityChange: 0,
+                                          });
+                                          setHistoryBusy(true);
+                                          setMovementDateRange({ from, to });
+                                        }}
                                       />
                                       <AppButton
                                         variant="default"
                                         type="button"
-                                        disabled={historyBusy}
+                                        disabled={historyExportBusy}
                                         data-product-id={product.id}
                                         aria-label={`Xuất nhật ký tồn kho ${product.name}`}
                                         className="product-history-export-button"
@@ -2372,6 +2447,66 @@ export function ProductManagement({
                                             )}
                                           </tbody>
                                         </AppTable>
+                                      </div>
+                                    )}
+                                    {displayedMovementSummary.count >
+                                      inventoryHistoryPageSize && (
+                                      <div className="pagination">
+                                        <div>
+                                          {displayedMovementSummary.count} giao
+                                          dịch · Trang {movementPage} /{" "}
+                                          {movementPageCount}
+                                        </div>
+                                        <div
+                                          style={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: 8,
+                                          }}
+                                        >
+                                          <AppButton
+                                            variant="secondary"
+                                            type="button"
+                                            aria-label="Trang nhật ký tồn kho trước"
+                                            disabled={
+                                              historyBusy || movementPage <= 1
+                                            }
+                                            style={{
+                                              minHeight: 32,
+                                              padding: "0 8px",
+                                            }}
+                                            onClick={() =>
+                                              changeInventoryHistoryPage(
+                                                Math.max(1, movementPage - 1),
+                                              )
+                                            }
+                                          >
+                                            <ChevronLeft size={15} />
+                                          </AppButton>
+                                          <AppButton
+                                            variant="secondary"
+                                            type="button"
+                                            aria-label="Trang nhật ký tồn kho tiếp"
+                                            disabled={
+                                              historyBusy ||
+                                              movementPage >= movementPageCount
+                                            }
+                                            style={{
+                                              minHeight: 32,
+                                              padding: "0 8px",
+                                            }}
+                                            onClick={() =>
+                                              changeInventoryHistoryPage(
+                                                Math.min(
+                                                  movementPageCount,
+                                                  movementPage + 1,
+                                                ),
+                                              )
+                                            }
+                                          >
+                                            <ChevronRight size={15} />
+                                          </AppButton>
+                                        </div>
                                       </div>
                                     )}
                                   </>

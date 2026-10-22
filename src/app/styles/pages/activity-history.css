@@ -122,10 +122,12 @@
 }
 
 .activity-invoice-item {
+  width: 100%;
   margin: 0;
   padding-left: 17px;
   overflow-wrap: anywhere;
   font-size: var(--font-size-sm);
+  text-align: left;
 }
 
 .activity-details .activity-device {

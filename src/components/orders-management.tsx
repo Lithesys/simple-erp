@@ -167,6 +167,8 @@ const defaultOrdersSort: DataTableSort = {
 };
 const safeFilterText = (value: string) =>
   value.trim().replace(/[%_,()."\\]/g, "");
+const normalizeOrderUnitPrice = (value: number | string) =>
+  Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 export function OrdersManagement({
   canReadAll,
@@ -758,6 +760,7 @@ export function OrdersManagement({
       p_lines: values.items.map((item) => ({
         id: item.id,
         quantity: item.quantity,
+        unit_price: normalizeOrderUnitPrice(item.unit_price),
       })),
       p_discount: Number(values.discount),
       p_customer_name: values.customerName,
@@ -799,7 +802,10 @@ export function OrdersManagement({
       .filter((item) => item.quantity > 0)
       .map((item) => ({
         ...item,
-        line_total: Math.round(Number(item.unit_price) * Number(item.quantity)),
+        unit_price: normalizeOrderUnitPrice(item.unit_price),
+        line_total: Math.round(
+          normalizeOrderUnitPrice(item.unit_price) * Number(item.quantity),
+        ),
       }));
     orderEditForm.setValue("items", updatedItems);
     setOriginalItems(updatedItems);
@@ -1978,8 +1984,10 @@ export function OrdersManagement({
                   >
                     {!editing && item.product_id ? (
                       <div className="order-detail-product">
-                        <strong>{item.product_name}</strong>
-                        <span>{item.sku}</span>
+                        <div className="order-detail-product-heading">
+                          <strong>{item.product_name}</strong>
+                          <span> - {item.sku}</span>
+                        </div>
                         {item.components?.map((component) => (
                           <small key={component.sku}>
                             ↳ {component.product_name}:{" "}
@@ -1993,8 +2001,10 @@ export function OrdersManagement({
                       </div>
                     ) : (
                       <div className="order-detail-product">
-                        <strong>{item.product_name}</strong>
-                        <span>{item.sku}</span>
+                        <div className="order-detail-product-heading">
+                          <strong>{item.product_name}</strong>
+                          <span> - {item.sku}</span>
+                        </div>
                         {item.components?.map((component) => (
                           <small key={component.sku}>
                             ↳ {component.product_name}:{" "}
@@ -2034,14 +2044,35 @@ export function OrdersManagement({
                       </div>
                       <div>
                         <span>Đơn giá</span>
-                        <strong>{formatVnd(item.unit_price)}</strong>
+                        {editing ? (
+                          <Controller
+                            control={orderEditForm.control}
+                            name={`items.${index}.unit_price`}
+                            rules={{ required: true, min: 0 }}
+                            render={({ field }) => (
+                              <NumberInputField
+                                ariaLabel={`Đơn giá ${item.product_name}`}
+                                min={0}
+                                value={field.value}
+                                onChange={(value) =>
+                                  field.onChange(Number(value))
+                                }
+                              />
+                            )}
+                          />
+                        ) : (
+                          <strong>{formatVnd(item.unit_price)}</strong>
+                        )}
                       </div>
                       <div>
                         <span>Thành tiền</span>
                         <strong>
                           {formatVnd(
                             editing
-                              ? Number(item.unit_price) * Number(item.quantity)
+                              ? Math.round(
+                                  normalizeOrderUnitPrice(item.unit_price) *
+                                    Number(item.quantity),
+                                )
                               : item.line_total,
                           )}
                         </strong>
@@ -2077,7 +2108,7 @@ export function OrdersManagement({
                               (sum, item) =>
                                 sum +
                                 Math.round(
-                                  Number(item.unit_price) *
+                                  normalizeOrderUnitPrice(item.unit_price) *
                                     Number(item.quantity),
                                 ),
                               0,
@@ -2155,11 +2186,34 @@ export function OrdersManagement({
                           </>
                         )}
                       </td>
-                      <td>{formatVnd(item.unit_price)}</td>
+                      <td>
+                        {editing ? (
+                          <Controller
+                            control={orderEditForm.control}
+                            name={`items.${index}.unit_price`}
+                            rules={{ required: true, min: 0 }}
+                            render={({ field }) => (
+                              <NumberInputField
+                                ariaLabel={`Đơn giá ${item.product_name}`}
+                                min={0}
+                                value={field.value}
+                                onChange={(value) =>
+                                  field.onChange(Number(value))
+                                }
+                              />
+                            )}
+                          />
+                        ) : (
+                          formatVnd(item.unit_price)
+                        )}
+                      </td>
                       <td>
                         {formatVnd(
                           editing
-                            ? Number(item.unit_price) * Number(item.quantity)
+                            ? Math.round(
+                                normalizeOrderUnitPrice(item.unit_price) *
+                                  Number(item.quantity),
+                              )
                             : item.line_total,
                         )}
                       </td>
@@ -2178,7 +2232,8 @@ export function OrdersManagement({
                           (sum, item) =>
                             sum +
                             Math.round(
-                              Number(item.unit_price) * Number(item.quantity),
+                              normalizeOrderUnitPrice(item.unit_price) *
+                                Number(item.quantity),
                             ),
                           0,
                         )
@@ -2215,7 +2270,8 @@ export function OrdersManagement({
                           (sum, item) =>
                             sum +
                             Math.round(
-                              Number(item.unit_price) * Number(item.quantity),
+                              normalizeOrderUnitPrice(item.unit_price) *
+                                Number(item.quantity),
                             ),
                           0,
                         ) - Number(orderEditForm.watch("discount"))

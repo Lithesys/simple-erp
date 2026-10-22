@@ -44,6 +44,7 @@ describe("getInvoiceDetailPresentation", () => {
       kind: "item",
       productName: "Coca lon",
       quantity: { before: 2, after: 3 },
+      unitPrice: { before: 10000, after: 10000 },
       lineTotal: { before: 20000, after: 30000 },
     });
   });
