@@ -123,9 +123,18 @@
 
   .mobile-sort-trigger {
     display: inline-flex;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    flex: 0 0 auto;
     align-items: center;
+    justify-content: center;
     gap: 7px;
     min-height: var(--control-height-touch);
+    max-height: none;
+    padding: 0 12px;
+    aspect-ratio: auto;
+    white-space: nowrap;
   }
 
   .mobile-sort-options {

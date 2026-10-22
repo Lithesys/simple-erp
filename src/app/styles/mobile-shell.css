@@ -449,6 +449,7 @@
     color: var(--text-primary);
     font: inherit;
     text-align: left;
+    justify-content: stretch;
     cursor: pointer;
   }
 

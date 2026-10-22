@@ -41,11 +41,11 @@ export function MobileSortControl({
         variant="default"
         type="button"
         className="mobile-sort-trigger"
+        iconLeft={<ArrowUpDown size={16} />}
         aria-expanded={open}
         onClick={show}
       >
-        <ArrowUpDown size={16} aria-hidden="true" />
-        Sắp xếp
+        <span className="mobile-sort-trigger-label">Sắp xếp</span>
       </AppButton>
       <MobileOverlaySheet
         open={open}
