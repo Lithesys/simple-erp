@@ -18,6 +18,15 @@
 .product-detail-modal .product-history-toolbar {
   grid-template-columns: minmax(0, 1fr) auto;
 }
+.product-history-toolbar > .app-button.product-history-export-button {
+  width: max-content;
+  min-width: max-content;
+  max-width: none;
+  min-height: 36px;
+  max-height: none;
+  padding: 0 12px;
+  aspect-ratio: auto;
+}
 .product-add-menu {
   position: relative;
 }

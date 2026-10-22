@@ -2101,6 +2101,7 @@ export function ProductManagement({
                                         disabled={historyBusy}
                                         data-product-id={product.id}
                                         aria-label={`Xuất nhật ký tồn kho ${product.name}`}
+                                        className="product-history-export-button"
                                         onClick={handleInventoryHistoryExport}
                                         iconLeft={<Download size={15} />}
                                       >
