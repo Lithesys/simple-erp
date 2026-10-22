@@ -18,15 +18,23 @@ import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
 import { APP_TIME_ZONE } from "@/lib/date";
 import { todayLocal } from "@/lib/format";
+import { mergeClassNames } from "@/lib/class-names";
+import {
+  formatInvoiceItemQuantityAdjustment,
+  getActivityHistoryTargetHref,
+  getInvoiceDetailPresentation,
+  type ActivityHistoryChange,
+} from "@/lib/activity-history-display";
 
-type ActivityFieldChange = { before: unknown; after: unknown };
 type ActivityDetail = {
   id: number;
   action: string;
   entity_type: string;
   entity_id: string;
   entity_label: string;
-  changed_fields: Record<string, ActivityFieldChange>;
+  product_name?: string | null;
+  related_entity_id?: string | null;
+  changed_fields: Record<string, ActivityHistoryChange>;
   device: string | null;
   auth_event: "login" | "logout" | null;
 };
@@ -42,7 +50,8 @@ type ActivityRow = {
   entity_type?: string;
   entity_id?: string;
   entity_label?: string;
-  changed_fields?: Record<string, ActivityFieldChange>;
+  related_entity_id?: string | null;
+  changed_fields?: Record<string, ActivityHistoryChange>;
   device?: string | null;
   auth_event?: "login" | "logout" | null;
 };
@@ -144,11 +153,138 @@ function getActivityDetails(row: ActivityRow): ActivityDetail[] {
       entity_type: row.entity_type ?? "",
       entity_id: row.entity_id ?? "",
       entity_label: row.entity_label ?? "",
+      product_name: null,
+      related_entity_id: row.related_entity_id ?? null,
       changed_fields: row.changed_fields ?? {},
       device: row.device ?? null,
       auth_event: row.auth_event ?? null,
     },
   ];
+}
+
+function getActivityTargetHref(row: ActivityRow) {
+  return getActivityHistoryTargetHref(getActivityDetails(row));
+}
+
+function openActivityTarget(row: ActivityRow) {
+  const href = getActivityTargetHref(row);
+  if (href) window.open(href, "_blank", "noopener,noreferrer");
+}
+
+function formatActivityChange(
+  change: ActivityHistoryChange | null,
+  key: string,
+) {
+  if (!change) return null;
+  const { before, after } = change;
+  if (
+    before !== null &&
+    before !== undefined &&
+    after !== null &&
+    after !== undefined &&
+    before !== after
+  ) {
+    return `${displayValue(before, key)} → ${displayValue(after, key)}`;
+  }
+  const value = after === null || after === undefined ? before : after;
+  return displayValue(value, key);
+}
+
+function ActivityDetailContent({
+  detail,
+  compactInvoice,
+}: {
+  detail: ActivityDetail;
+  compactInvoice: boolean;
+}) {
+  const presentation = compactInvoice
+    ? getInvoiceDetailPresentation(detail)
+    : null;
+
+  if (presentation?.kind === "order") {
+    const customerName = formatActivityChange(
+      presentation.customerName,
+      "customer_name",
+    );
+    const amountDue = formatActivityChange(presentation.amountDue, "total");
+    const orderIdentity = [presentation.orderNumber, customerName]
+      .filter(Boolean)
+      .join(" - ");
+
+    return (
+      <section className="activity-details">
+        <div className="activity-details-title">
+          <strong>{detail.action}</strong>
+          <div className="activity-invoice-summary">
+            {orderIdentity && <span>{orderIdentity}</span>}
+            {amountDue && (
+              <strong className="activity-invoice-due">
+                {orderIdentity
+                  ? ` - Khách phải trả ${amountDue}`
+                  : `Khách phải trả ${amountDue}`}
+              </strong>
+            )}
+          </div>
+        </div>
+        {presentation.note && (
+          <p className="activity-invoice-note">
+            <strong>Ghi chú đơn hàng</strong>
+            <span>{formatActivityChange(presentation.note, "note")}</span>
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  if (presentation?.kind === "item") {
+    const quantityAdjustment =
+      detail.action === "Cập nhật" &&
+      presentation.quantity?.before !== null &&
+      presentation.quantity?.before !== undefined &&
+      presentation.quantity?.after !== null &&
+      presentation.quantity?.after !== undefined
+        ? formatInvoiceItemQuantityAdjustment(
+            presentation.productName,
+            presentation.quantity,
+          )
+        : null;
+    const quantity = formatActivityChange(presentation.quantity, "quantity");
+    const lineTotal = formatActivityChange(presentation.lineTotal, "line_total");
+    return (
+      <section className="activity-details">
+        <p className="activity-invoice-item">
+          {quantityAdjustment ??
+            `${presentation.productName} - ${quantity ?? "—"} - ${lineTotal ?? "—"}`}
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="activity-details">
+      <div className="activity-details-title">
+        <strong>{detail.action}</strong>
+        {detail.entity_label && <span>{detail.entity_label}</span>}
+        {detail.device && <span className="activity-device">{detail.device}</span>}
+      </div>
+      {Object.keys(detail.changed_fields ?? {}).length > 0 && (
+        <ul>
+          {Object.entries(detail.changed_fields).map(([key, change]) => (
+            <li key={key}>
+              <span>{fieldLabels[key] ?? key}</span>
+              {change.before !== null && change.before !== undefined ? (
+                <span>
+                  {displayValue(change.before, key)} → {displayValue(change.after, key)}
+                </span>
+              ) : (
+                <span>{displayValue(change.after, key)}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 
 function ActivityDetails({ row }: { row: ActivityRow }) {
@@ -160,31 +296,11 @@ function ActivityDetails({ row }: { row: ActivityRow }) {
   return (
     <div className="activity-operation-details">
       {visibleDetails.map((detail) => (
-        <section className="activity-details" key={detail.id}>
-          <div className="activity-details-title">
-            <strong>{detail.action}</strong>
-            {detail.entity_label && <span>{detail.entity_label}</span>}
-            {detail.device && (
-              <span className="activity-device">{detail.device}</span>
-            )}
-          </div>
-          {Object.keys(detail.changed_fields ?? {}).length > 0 && (
-            <ul>
-              {Object.entries(detail.changed_fields).map(([key, change]) => (
-                <li key={key}>
-                  <span>{fieldLabels[key] ?? key}</span>
-                  {change.before !== null && change.before !== undefined ? (
-                    <span>
-                      {displayValue(change.before, key)} → {displayValue(change.after, key)}
-                    </span>
-                  ) : (
-                    <span>{displayValue(change.after, key)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <ActivityDetailContent
+          key={detail.id}
+          detail={detail}
+          compactInvoice={row.feature === "Đơn hàng"}
+        />
       ))}
       {details.length > 3 && (
         <button
@@ -330,24 +446,32 @@ export function ActivityHistoryManagement() {
     {
       key: "actor_name",
       label: "Nhân viên",
+      headerClassName: "activity-history-column-employee",
+      cellClassName: "activity-history-column-employee",
       value: (row) => row.actor_name,
       render: (row) => row.actor_name,
     },
     {
       key: "feature",
       label: "Tính năng",
+      headerClassName: "activity-history-column-feature",
+      cellClassName: "activity-history-column-feature",
       value: (row) => row.feature,
       render: (row) => row.feature,
     },
     {
       key: "occurred_at",
       label: "Thời gian",
+      headerClassName: "activity-history-column-time",
+      cellClassName: "activity-history-column-time",
       value: (row) => row.occurred_at,
       render: (row) => formatActivityTime(row.occurred_at),
     },
     {
       key: "details",
       label: "Chi tiết",
+      headerClassName: "activity-history-column-details",
+      cellClassName: "activity-history-column-details",
       value: (row) =>
         getActivityDetails(row)
           .map(
@@ -460,7 +584,7 @@ export function ActivityHistoryManagement() {
           </AppButton>
         </aside>
         <section
-          className="activity-history-results"
+          className="activity-history-results card table-wrap"
           aria-label="Bảng lịch sử thao tác"
         >
           <div className="activity-history-desktop">
@@ -492,6 +616,8 @@ export function ActivityHistoryManagement() {
                     setSort(value);
                   },
                 }}
+                onRowClick={openActivityTarget}
+                isRowClickable={(row) => Boolean(getActivityTargetHref(row))}
                 totalRows={total}
               />
             )}
@@ -502,12 +628,45 @@ export function ActivityHistoryManagement() {
             ) : error ? (
               <div className="alert">{error}</div>
             ) : rows.length ? (
-              rows.map((row) => (
-                <article
-                  className="activity-history-card"
-                  key={row.id}
-                  data-operation-id={row.operation_id}
-                >
+              rows.map((row) => {
+                const targetHref = getActivityTargetHref(row);
+                return (
+                  <article
+                    className={mergeClassNames(
+                      "activity-history-card",
+                      targetHref && "activity-history-card--clickable",
+                    )}
+                    key={row.id}
+                    data-operation-id={row.operation_id}
+                    role={targetHref ? "link" : undefined}
+                    tabIndex={targetHref ? 0 : undefined}
+                    aria-label={
+                      targetHref
+                        ? `Mở chi tiết ${row.feature.toLocaleLowerCase("vi-VN")}`
+                        : undefined
+                    }
+                    onClick={(event) => {
+                      if (
+                        !targetHref ||
+                        (event.target instanceof Element &&
+                          event.target.closest(
+                            "button, a, input, select, textarea",
+                          ))
+                      )
+                        return;
+                      openActivityTarget(row);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target !== event.currentTarget ||
+                        (event.key !== "Enter" && event.key !== " ") ||
+                        !targetHref
+                      )
+                        return;
+                      event.preventDefault();
+                      openActivityTarget(row);
+                    }}
+                  >
                   <div className="activity-history-card-meta">
                     <strong>{row.actor_name}</strong>
                     <time dateTime={row.occurred_at}>
@@ -518,8 +677,9 @@ export function ActivityHistoryManagement() {
                     {row.feature}
                   </div>
                   <ActivityDetails row={row} />
-                </article>
-              ))
+                  </article>
+                );
+              })
             ) : (
               <div className="empty-state">
                 Không có lịch sử thao tác phù hợp.

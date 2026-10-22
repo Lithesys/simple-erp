@@ -145,6 +145,7 @@ export function DataTable<T>({
   serverSort,
   totalRows,
   onRowClick,
+  isRowClickable,
   onVisibleColumnsChange,
 }: {
   rows: T[];
@@ -162,6 +163,7 @@ export function DataTable<T>({
   serverSort: DataTableServerSort;
   totalRows: number;
   onRowClick?: (row: T) => void;
+  isRowClickable?: (row: T) => boolean;
   onVisibleColumnsChange?: (columnKeys: string[]) => void;
 }) {
   const sort = serverSort.value;
@@ -337,6 +339,7 @@ export function DataTable<T>({
         columns={displayColumns}
         rowKey={rowKey}
         onRowClick={onRowClick}
+        isRowClickable={isRowClickable}
         empty={empty}
         leadingRows={leadingRows?.(displayColumns)}
         renderCell={(column, row) =>

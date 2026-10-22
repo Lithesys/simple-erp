@@ -29,11 +29,15 @@ describe("responsive route mapping", () => {
 
   it("preserves nested path segments in both directions", () => {
     expect(toMobileRoute("/management/products/example")).toBe(
-      "/mobile/management/products/example",
+      "/mobile/product/example",
+    );
+    expect(toMobileRoute("/management/orders/example")).toBe(
+      "/mobile/order/example",
     );
     expect(toDesktopRoute("/mobile/management/products/example")).toBe(
       "/management/products/example",
     );
+    expect(toDesktopRoute("/mobile/debt/example")).toBe("/debt/example");
   });
 
   it("selects a route for the current viewport and leaves unknown routes alone", () => {
@@ -46,16 +50,21 @@ describe("responsive route mapping", () => {
     expect(toMobileRoute("/settings")).toBeNull();
   });
 
-  it("sends mobile detail routes to their desktop collection tables", () => {
+  it("preserves mobile detail ids on their desktop detail routes", () => {
     expect(toDesktopRoute("/mobile/product/product-1")).toBe(
-      "/management/products",
+      "/management/products/product-1",
     );
-    expect(toDesktopRoute("/mobile/order/order-1")).toBe("/management/orders");
+    expect(toDesktopRoute("/mobile/order/order-1")).toBe(
+      "/management/orders/order-1",
+    );
     expect(getResponsiveHref("/mobile/product/product-1", "", "", false)).toBe(
-      "/management/products",
+      "/management/products/product-1",
     );
     expect(getResponsiveHref("/mobile/order/order-1", "", "", false)).toBe(
-      "/management/orders",
+      "/management/orders/order-1",
+    );
+    expect(getResponsiveHref("/mobile/debt/debt-1", "", "", false)).toBe(
+      "/debt/debt-1",
     );
   });
 
@@ -99,7 +108,7 @@ describe("responsive route mapping", () => {
         "",
         false,
       ),
-    ).toBe("/management/products");
+    ).toBe("/management/products/product-1");
     expect(
       getResponsiveHref(
         "/mobile/order/order-1",
@@ -107,6 +116,6 @@ describe("responsive route mapping", () => {
         "",
         false,
       ),
-    ).toBe("/management/orders");
+    ).toBe("/management/orders/order-1");
   });
 });

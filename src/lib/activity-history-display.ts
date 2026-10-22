@@ -1,0 +1,132 @@
+export type ActivityHistoryChange = { before: unknown; after: unknown };
+
+export type ActivityHistoryDisplayDetail = {
+  entity_type: string;
+  entity_label: string;
+  product_name?: string | null;
+  changed_fields: Record<string, ActivityHistoryChange>;
+};
+export type ActivityHistoryTargetDetail = Pick<
+  ActivityHistoryDisplayDetail,
+  "entity_type" | "entity_label"
+> & {
+  entity_id: string;
+  related_entity_id?: string | null;
+};
+
+type InvoiceOrderPresentation = {
+  kind: "order";
+  orderNumber: string;
+  customerName: ActivityHistoryChange | null;
+  amountDue: ActivityHistoryChange | null;
+  note: ActivityHistoryChange | null;
+};
+
+type InvoiceItemPresentation = {
+  kind: "item";
+  productName: string;
+  quantity: ActivityHistoryChange | null;
+  lineTotal: ActivityHistoryChange | null;
+};
+
+export type InvoiceDetailPresentation =
+  | InvoiceOrderPresentation
+  | InvoiceItemPresentation
+  | null;
+
+function currentValue(change: ActivityHistoryChange | undefined) {
+  if (!change) return undefined;
+  return change.after === null || change.after === undefined
+    ? change.before
+    : change.after;
+}
+
+export function getInvoiceDetailPresentation(
+  detail: ActivityHistoryDisplayDetail,
+): InvoiceDetailPresentation {
+  const fields = detail.changed_fields ?? {};
+
+  if (detail.entity_type === "orders") {
+    const orderNumber = String(
+      detail.entity_label || currentValue(fields.order_no) || "",
+    );
+    return {
+      kind: "order",
+      orderNumber,
+      customerName: fields.customer_name ?? null,
+      amountDue: fields.total ?? null,
+      note: fields.note ?? null,
+    };
+  }
+
+  if (detail.entity_type === "order_items") {
+    const productName = currentValue(fields.product_name);
+    const savedProductName = detail.product_name?.trim();
+    return {
+      kind: "item",
+      productName:
+        typeof productName === "string" && productName.trim()
+          ? productName
+          : savedProductName || detail.entity_label || "Hàng hóa",
+      quantity: fields.quantity ?? null,
+      lineTotal: fields.line_total ?? null,
+    };
+  }
+
+  return null;
+}
+
+export function formatInvoiceItemQuantityAdjustment(
+  productName: string,
+  quantity: ActivityHistoryChange,
+) {
+  const formatQuantity = (value: unknown) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? value.toLocaleString("vi-VN")
+      : String(value ?? "—");
+
+  return `Điều chỉnh ${productName} từ ${formatQuantity(quantity.before)} qua ${formatQuantity(quantity.after)}`;
+}
+
+export function getActivityHistoryTargetHref(
+  details: ActivityHistoryTargetDetail[],
+) {
+  const order = details.find((detail) => detail.entity_type === "orders");
+  const orderItem = details.find(
+    (detail) =>
+      detail.entity_type === "order_items" && detail.related_entity_id,
+  );
+  const orderId = order?.entity_id || orderItem?.related_entity_id;
+  if (orderId) return `/mobile/order/${encodeURIComponent(orderId)}`;
+
+  const purchase = details.find(
+    (detail) => detail.entity_type === "purchase_orders",
+  );
+  const purchaseItem = details.find(
+    (detail) =>
+      detail.entity_type === "purchase_order_items" &&
+      detail.related_entity_id,
+  );
+  const purchaseId = purchase?.entity_id || purchaseItem?.related_entity_id;
+  if (purchaseId)
+    return `/mobile/management/purchase?purchaseOrderId=${encodeURIComponent(purchaseId)}`;
+
+  const debt = details.find((detail) => detail.entity_type === "debts");
+  if (debt?.entity_id)
+    return `/mobile/debt/${encodeURIComponent(debt.entity_id)}`;
+
+  const product = details.find((detail) =>
+    [
+      "products",
+      "product_prices",
+      "product_costs",
+      "product_bundle_items",
+      "inventory_movements",
+    ].includes(detail.entity_type),
+  );
+  const productId = product?.related_entity_id || product?.entity_id;
+  if (productId)
+    return `/mobile/product/${encodeURIComponent(productId)}`;
+
+  return null;
+}

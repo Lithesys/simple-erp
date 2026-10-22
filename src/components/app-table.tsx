@@ -350,6 +350,7 @@ export function AppTableBody<T>({
   leadingRows,
   rowClassName,
   onRowClick,
+  isRowClickable,
   renderCell,
   renderRow,
 }: {
@@ -360,6 +361,7 @@ export function AppTableBody<T>({
   leadingRows?: ReactNode;
   rowClassName?: (row: T, index: number) => string | undefined;
   onRowClick?: (row: T) => void;
+  isRowClickable?: (row: T) => boolean;
   renderCell?: (column: AppTableColumn<T>, row: T) => ReactNode;
   renderRow?: (
     row: T,
@@ -370,21 +372,27 @@ export function AppTableBody<T>({
   return (
     <tbody>
       {leadingRows}
-      {rows.map((row, index) =>
-        renderRow ? (
-          <FragmentRow key={rowKey(row)}>
-            {renderRow(row, index, columns)}
-          </FragmentRow>
-        ) : (
+      {rows.map((row, index) => {
+        if (renderRow)
+          return (
+            <FragmentRow key={rowKey(row)}>
+              {renderRow(row, index, columns)}
+            </FragmentRow>
+          );
+
+        const clickable = Boolean(
+          onRowClick && (isRowClickable?.(row) ?? true),
+        );
+        return (
           <AppTableRow
             key={rowKey(row)}
             className={mergeClassNames(
               rowClassName?.(row, index),
-              onRowClick && "app-table-row--clickable",
+              clickable && "app-table-row--clickable",
             )}
             index={index}
             onClick={
-              onRowClick
+              clickable && onRowClick
                 ? (event) => {
                     if (
                       event.target instanceof Element &&
@@ -398,7 +406,7 @@ export function AppTableBody<T>({
                 : undefined
             }
             onKeyDown={
-              onRowClick
+              clickable && onRowClick
                 ? (event) => {
                     if (
                       event.target !== event.currentTarget ||
@@ -410,8 +418,8 @@ export function AppTableBody<T>({
                   }
                 : undefined
             }
-            tabIndex={onRowClick ? 0 : undefined}
-            style={onRowClick ? { cursor: "pointer" } : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            style={clickable ? { cursor: "pointer" } : undefined}
           >
             {columns.map((column) => (
               <AppTableCell
@@ -423,8 +431,8 @@ export function AppTableBody<T>({
               </AppTableCell>
             ))}
           </AppTableRow>
-        ),
-      )}
+        );
+      })}
       {rows.length === 0 && empty !== undefined && (
         <AppTableRow className="app-table-empty-row">
           <AppTableCell

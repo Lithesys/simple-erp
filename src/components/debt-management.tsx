@@ -33,6 +33,7 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
+import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import type { DataColumn } from "@/components/data-table";
 import { AppTable } from "@/components/app-table";
 import { currentMonthDateRange, type DateRange } from "@/lib/debt-date-range";
@@ -52,6 +53,16 @@ type DebtRow = {
   total_rows: number;
   total_quantity: number;
 };
+type DebtDetail = Pick<
+  DebtRow,
+  | "id"
+  | "customer_id"
+  | "customer_name"
+  | "debt_item"
+  | "quantity"
+  | "debt_date"
+  | "paid_date"
+>;
 
 type DebtItem = { id: string; name: string };
 
@@ -92,12 +103,14 @@ export function DebtManagement({
   canUpdate,
   canDelete,
   canReport,
+  detailDebtId,
 }: {
   canRead: boolean;
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   canReport: boolean;
+  detailDebtId?: string;
 }) {
   const supabase = createClient();
   const [rows, setRows] = useState<DebtRow[]>([]);
@@ -135,6 +148,11 @@ export function DebtManagement({
   const quickCustomerInputRef = useRef<HTMLInputElement>(null);
   const quickQuantityInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState<DebtRow | null>(null);
+  const [viewingDebt, setViewingDebt] = useState<DebtDetail | null>(null);
+  const detailDialogRef = useRef<HTMLDivElement>(null);
+  useDialogBehavior(Boolean(viewingDebt), detailDialogRef, () =>
+    setViewingDebt(null),
+  );
   const [editCustomer, setEditCustomer] = useState<CustomerContact>({
     id: "",
     name: "",
@@ -163,6 +181,41 @@ export function DebtManagement({
   const [exportBusy, setExportBusy] = useState(false);
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportError, setExportError] = useState("");
+
+  useEffect(() => {
+    if (!(canRead || canUpdate || canDelete) || !detailDebtId) return;
+    let active = true;
+    void (async () => {
+      const debtResult = await supabase
+        .from("debts")
+        .select("id,customer_id,debt_item,quantity,debt_date,paid_date")
+        .eq("id", detailDebtId)
+        .maybeSingle();
+      if (!active) return;
+      if (debtResult.error || !debtResult.data) {
+        setError(debtResult.error?.message ?? "Không tìm thấy khoản nợ.");
+        return;
+      }
+      const customerResult = await supabase
+        .from("customers")
+        .select("name")
+        .eq("id", debtResult.data.customer_id)
+        .maybeSingle();
+      if (!active) return;
+      if (customerResult.error) {
+        setError(customerResult.error.message);
+        return;
+      }
+      setViewingDebt({
+        ...debtResult.data,
+        quantity: Number(debtResult.data.quantity),
+        customer_name: customerResult.data?.name ?? "",
+      });
+    })();
+    return () => {
+      active = false;
+    };
+  }, [canDelete, canRead, canUpdate, detailDebtId, supabase]);
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const canList = canRead || canUpdate || canDelete;
@@ -1158,6 +1211,62 @@ export function DebtManagement({
           if (action) void action();
         }}
       />
+      {viewingDebt && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget)
+              setViewingDebt(null);
+          }}
+        >
+          <section
+            ref={detailDialogRef}
+            className="modal card activity-linked-record-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="activity-debt-detail-title"
+            tabIndex={-1}
+          >
+            <div className="modal-title">
+              <h2 id="activity-debt-detail-title">Chi tiết khoản nợ</h2>
+              <AppButton
+                variant="ghost"
+                type="button"
+                className="mobile-dialog-close"
+                aria-label="Đóng chi tiết khoản nợ"
+                iconLeft={<X aria-hidden="true" />}
+                onClick={() => setViewingDebt(null)}
+              />
+            </div>
+            <dl className="activity-linked-record-fields">
+              <div>
+                <dt>Khách hàng</dt>
+                <dd>{viewingDebt.customer_name || "—"}</dd>
+              </div>
+              <div>
+                <dt>Nội dung nợ</dt>
+                <dd>{viewingDebt.debt_item}</dd>
+              </div>
+              <div>
+                <dt>Số lượng</dt>
+                <dd>{formatQuantity(viewingDebt.quantity)}</dd>
+              </div>
+              <div>
+                <dt>Ngày nợ</dt>
+                <dd>{formatDebtDate(viewingDebt.debt_date)}</dd>
+              </div>
+              <div>
+                <dt>Ngày thanh toán</dt>
+                <dd>
+                  {viewingDebt.paid_date
+                    ? formatDebtDate(viewingDebt.paid_date)
+                    : "Chưa thanh toán"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      )}
       {editing && (
         <div
           className="modal-backdrop"

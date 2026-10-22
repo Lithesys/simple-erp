@@ -17,6 +17,12 @@ const routePairs = [
 const desktopDetailFallbacks = [
   ["/mobile/product", "/management/products"],
   ["/mobile/order", "/management/orders"],
+  ["/mobile/debt", "/debt"],
+] as const;
+
+const desktopMobileDetailRoutes = [
+  ["/management/products", "/mobile/product"],
+  ["/management/orders", "/mobile/order"],
 ] as const;
 
 const legacyMobileRoutes = [
@@ -35,6 +41,10 @@ export function toMobileRoute(pathname: string) {
     const mapped = mapRoute(pathname, legacyRoute, mobileRoute);
     if (mapped) return mapped;
   }
+  for (const [desktopRoute, mobileRoute] of desktopMobileDetailRoutes) {
+    if (pathname.startsWith(`${desktopRoute}/`))
+      return `${mobileRoute}${pathname.slice(desktopRoute.length)}`;
+  }
   for (const [desktopRoute, mobileRoute] of routePairs) {
     const mapped = mapRoute(pathname, desktopRoute, mobileRoute);
     if (mapped) return mapped;
@@ -52,7 +62,8 @@ export function toDesktopRoute(pathname: string) {
     if (mapped) return mapped;
   }
   for (const [mobileDetailRoute, desktopListRoute] of desktopDetailFallbacks) {
-    if (pathname.startsWith(`${mobileDetailRoute}/`)) return desktopListRoute;
+    const mapped = mapRoute(pathname, mobileDetailRoute, desktopListRoute);
+    if (mapped && pathname !== mobileDetailRoute) return mapped;
   }
   return pathname;
 }
@@ -100,5 +111,10 @@ export function getResponsiveHref(
     }
   }
 
-  return detailFallback[1];
+  const safeSearchParams = new URLSearchParams(search);
+  safeSearchParams.delete("returnTo");
+  const safeSearch = safeSearchParams.size
+    ? `?${safeSearchParams.toString()}`
+    : "";
+  return `${detailFallback[1]}${pathname.slice(detailFallback[0].length)}${safeSearch}${hash}`;
 }

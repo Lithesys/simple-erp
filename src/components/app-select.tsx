@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import Select, { type GroupBase, type StylesConfig } from "react-select";
-import { components, type InputProps } from "react-select";
-import { Search } from "lucide-react";
+import { components, type DropdownIndicatorProps } from "react-select";
+import { ChevronDown, Search } from "lucide-react";
 import { matchesSearchQuery } from "@/lib/search";
 
 export type AppSelectOption = {
@@ -126,14 +126,20 @@ type AppMultiSelectProps = Omit<
   onChange: (value: string[]) => void;
 };
 
-function SearchInput(
-  props: InputProps<AppSelectOption, boolean, GroupBase<AppSelectOption>>,
+function SearchDropdownIndicator(
+  props: DropdownIndicatorProps<
+    AppSelectOption,
+    boolean,
+    GroupBase<AppSelectOption>
+  >,
 ) {
   return (
-    <div className="app-select-search-input">
-      <Search size={15} aria-hidden="true" />
-      <components.Input {...props} />
-    </div>
+    <components.DropdownIndicator {...props}>
+      <span className="app-select-search-indicator">
+        <Search size={15} aria-hidden="true" />
+        <ChevronDown size={16} aria-hidden="true" />
+      </span>
+    </components.DropdownIndicator>
   );
 }
 
@@ -194,7 +200,9 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
         matchesSearchQuery(option.label, inputValue)
       }
       components={
-        isSearchable && showSearchIcon ? { Input: SearchInput } : undefined
+        isSearchable && showSearchIcon
+          ? { DropdownIndicator: SearchDropdownIndicator }
+          : undefined
       }
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? "fixed" : "absolute"}

@@ -6,7 +6,7 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage, canPerformAction } from "@/lib/access-control";
 
-export default function DebtPage() {
+export function DebtPage({ detailDebtId }: { detailDebtId?: string } = {}) {
   const [access, setAccess] =
     useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
 
@@ -25,6 +25,9 @@ export default function DebtPage() {
       canUpdate={canPerformAction("debts.update", access.permissions)}
       canDelete={canPerformAction("debts.delete", access.permissions)}
       canReport={canPerformAction("debts.report", access.permissions)}
+      detailDebtId={detailDebtId}
     />
   );
 }
+
+export default DebtPage;

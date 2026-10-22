@@ -27,9 +27,9 @@
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-button);
   background: var(--surface);
+  box-shadow: none;
 }
 
 .activity-history-results .app-table-shell,
@@ -37,9 +37,31 @@
   background: var(--surface);
 }
 
-.activity-history-results .app-table td:last-child {
-  min-width: 300px;
+.activity-history-results .app-table tbody .app-table-row > td {
+  padding-block: 10px;
+}
+
+.activity-history-desktop .app-table {
+  table-layout: fixed;
+}
+
+.activity-history-results .app-table .activity-history-column-employee {
+  width: 15%;
+}
+
+.activity-history-results .app-table .activity-history-column-feature {
+  width: 17%;
+}
+
+.activity-history-results .app-table .activity-history-column-time {
+  width: 20%;
+}
+
+.activity-history-results .app-table .activity-history-column-details {
+  width: 48%;
+  min-width: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .activity-operation-details {
@@ -66,6 +88,44 @@
 
 .activity-details-title > span {
   overflow-wrap: anywhere;
+}
+
+.activity-invoice-summary {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0;
+}
+
+.activity-invoice-summary > span,
+.activity-invoice-due {
+  overflow-wrap: anywhere;
+}
+
+.activity-invoice-due {
+  color: var(--text-primary);
+  margin-left: 6px;
+}
+
+.activity-invoice-note {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: var(--font-size-sm);
+}
+
+.activity-invoice-note > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity-invoice-item {
+  margin: 0;
+  padding-left: 17px;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
 }
 
 .activity-details .activity-device {
@@ -155,6 +215,7 @@
     border: 0;
     overflow: visible;
     background: transparent;
+    box-shadow: none;
   }
 
   .activity-history-desktop {
@@ -175,6 +236,22 @@
     border-radius: var(--radius-mobile-card);
     background: var(--surface);
     box-shadow: var(--shadow-card);
+  }
+
+  .activity-history-card--clickable {
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .activity-history-card--clickable:hover,
+  .activity-history-card--clickable:focus-visible {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    outline: none;
+    box-shadow: var(--shadow-focus);
   }
 
   .activity-history-card-meta {
@@ -198,5 +275,40 @@
   .activity-history-pagination .app-button {
     min-width: 36px;
     min-height: 36px;
+  }
+}
+
+.activity-linked-record-modal {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.activity-linked-record-fields {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.activity-linked-record-fields > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(0, 1.3fr);
+  gap: 12px;
+}
+
+.activity-linked-record-fields dt {
+  color: var(--text-secondary);
+}
+
+.activity-linked-record-fields dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 720px) {
+  .activity-linked-record-fields > div {
+    grid-template-columns: minmax(96px, 0.7fr) minmax(0, 1.3fr);
+    gap: 8px;
   }
 }

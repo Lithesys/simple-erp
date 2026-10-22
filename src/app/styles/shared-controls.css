@@ -131,23 +131,19 @@
   right: 4px;
   transform: translateY(-50%);
 }
-.app-select-search-input {
+.app-select-search-indicator {
   display: flex;
-  min-width: 0;
-  flex: 1;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   color: var(--text-secondary);
 }
-.app-select-search-input > svg {
+
+.app-select-search-indicator > svg {
   flex: none;
   width: 16px;
   height: 16px;
 }
-.app-select-search-input > div {
-  min-width: 0;
-  flex: 1;
-}
+
 .search-option-active {
   background: var(--primary-subtle) !important;
 }
