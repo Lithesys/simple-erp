@@ -98,10 +98,12 @@ begin
       gen_random_uuid(), v_admin, v_price_list, 'Activity history fixture',
       'Activity history fixture', 3000, 0, 3000
     ) returning id, order_no into v_order, v_order_no;
-    insert into public.order_items(order_id, product_id, sku, product_name, unit, quantity, unit_price, line_total)
+    insert into public.order_items(
+      order_id, product_id, sku, product_name, unit, quantity, unit_price, line_total, display_order
+    )
     values
-      (v_order, v_product, v_sku, 'History fixture after', 'cái', 2, 1000, 2000),
-      (v_order, v_product, v_sku, 'History fixture after', 'cái', 1, 1000, 1000);
+      (v_order, v_product, v_sku, 'History fixture after', 'cái', 2, 1000, 2000, 0),
+      (v_order, v_product, v_sku, 'History fixture after', 'cái', 1, 1000, 1000, 1);
     update public.order_items set quantity = 4, line_total = 4000
     where order_id = v_order and quantity = 2;
 
@@ -131,6 +133,13 @@ begin
     where item.row->>'operation_id' = pg_current_xact_id()::text;
     if v_product_operation is null or jsonb_array_length(v_product_operation->'details') < 4 then
       raise exception 'Related product, price, and stock changes must share one operation';
+    end if;
+    if not exists (
+      select 1 from jsonb_array_elements(v_product_operation->'details') as item(row)
+      where item.row->>'entity_type' = 'product_prices'
+        and item.row->>'product_name' = 'History fixture after'
+    ) then
+      raise exception 'Price history details must include the product name snapshot';
     end if;
 
     raise exception '__rollback_activity_history_fixtures__';

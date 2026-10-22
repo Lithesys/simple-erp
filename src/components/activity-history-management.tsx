@@ -22,6 +22,7 @@ import { mergeClassNames } from "@/lib/class-names";
 import {
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
+  isProductPriceUpdate,
   type ActivityHistoryChange,
 } from "@/lib/activity-history-display";
 
@@ -285,9 +286,19 @@ function ActivityDetailContent({
   }
 
   return (
-    <section className="activity-details">
+    <section
+      className={mergeClassNames(
+        "activity-details",
+        isProductPriceUpdate(detail) && "activity-details--price-update",
+      )}
+    >
       <div className="activity-details-title">
         <strong>{detail.action}</strong>
+        {isProductPriceUpdate(detail) && detail.product_name && (
+          <strong className="activity-product-name">
+            {detail.product_name}
+          </strong>
+        )}
         {detail.entity_label && <span>{detail.entity_label}</span>}
         {detail.device && (
           <span className="activity-device">{detail.device}</span>

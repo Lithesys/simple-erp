@@ -74,6 +74,18 @@
   color: var(--text-primary);
 }
 
+.activity-details--price-update,
+.activity-details--price-update .activity-details-title,
+.activity-details--price-update ul,
+.activity-details--price-update li {
+  text-align: left;
+}
+
+.activity-details--price-update ul {
+  padding-left: 0;
+  list-style: none;
+}
+
 .activity-details + .activity-details {
   padding-top: 8px;
   border-top: 1px solid var(--border);

@@ -6,6 +6,20 @@ export type ActivityHistoryDisplayDetail = {
   product_name?: string | null;
   changed_fields: Record<string, ActivityHistoryChange>;
 };
+
+export function isProductPriceUpdate(
+  detail: ActivityHistoryDisplayDetail & { action: string },
+) {
+  return (
+    detail.action === "Cập nhật" &&
+    ["products", "product_prices", "product_costs"].includes(
+      detail.entity_type,
+    ) &&
+    (Object.hasOwn(detail.changed_fields ?? {}, "price") ||
+      Object.hasOwn(detail.changed_fields ?? {}, "cost"))
+  );
+}
+
 export type ActivityHistoryTargetDetail = Pick<
   ActivityHistoryDisplayDetail,
   "entity_type" | "entity_label"

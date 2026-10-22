@@ -3,7 +3,48 @@ import {
   formatInvoiceItemQuantityAdjustment,
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
+  isProductPriceUpdate,
 } from "./activity-history-display";
+
+describe("isProductPriceUpdate", () => {
+  it("identifies product price and cost updates", () => {
+    expect(
+      isProductPriceUpdate({
+        action: "Cập nhật",
+        entity_type: "product_prices",
+        entity_label: "LDL-1",
+        changed_fields: { price: { before: 10, after: 12 } },
+      }),
+    ).toBe(true);
+    expect(
+      isProductPriceUpdate({
+        action: "Cập nhật",
+        entity_type: "product_costs",
+        entity_label: "LDL-1",
+        changed_fields: { cost: { before: 8, after: 9 } },
+      }),
+    ).toBe(true);
+  });
+
+  it("ignores unrelated product edits and other actions", () => {
+    expect(
+      isProductPriceUpdate({
+        action: "Cập nhật",
+        entity_type: "products",
+        entity_label: "LDL-1",
+        changed_fields: { name: { before: "A", after: "B" } },
+      }),
+    ).toBe(false);
+    expect(
+      isProductPriceUpdate({
+        action: "Tạo",
+        entity_type: "product_prices",
+        entity_label: "LDL-1",
+        changed_fields: { price: { before: null, after: 12 } },
+      }),
+    ).toBe(false);
+  });
+});
 
 describe("getInvoiceDetailPresentation", () => {
   it("keeps only the compact order summary and note fields", () => {
