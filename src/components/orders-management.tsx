@@ -7,7 +7,14 @@ import { mergeClassNames } from "@/lib/class-names";
 import { AppTable } from "@/components/app-table";
 import { ReceiptPrint } from "@/components/receipt-print";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Check,
   ChevronLeft,
@@ -205,6 +212,7 @@ export function OrdersManagement({
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]);
+  const mobileOrderListScrollTopRef = useRef<number | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -765,11 +773,22 @@ export function OrdersManagement({
       if (detailOrderId === order.id) return;
       setSelected(null);
       setEditing(false);
+      if (!detailOrderId && isMobileRoute) {
+        mobileOrderListScrollTopRef.current = window.scrollY;
+      }
       if (detailOrderId) detailModal.replace(order.id);
       else detailModal.open(order.id);
     },
-    [detailModal, detailOrderId],
+    [detailModal, detailOrderId, isMobileRoute],
   );
+
+  useLayoutEffect(() => {
+    if (!isMobileRoute || detailOrderId) return;
+    const scrollTop = mobileOrderListScrollTopRef.current;
+    if (scrollTop === null) return;
+    mobileOrderListScrollTopRef.current = null;
+    window.scrollTo(0, scrollTop);
+  }, [detailOrderId, isMobileRoute]);
 
   useEffect(() => {
     const legacyOrderId = new URLSearchParams(window.location.search).get(
@@ -1502,8 +1521,9 @@ export function OrdersManagement({
         {isMobileDetailRoute ? (
           <div className="mobile-record-detail-heading">
             <AppButton
-              variant="ghost"
+              variant="default"
               type="button"
+              className="mobile-record-detail-back"
               aria-label="Quay lại danh sách đơn hàng"
               onClick={closeOrderDetail}
             >
@@ -2062,10 +2082,17 @@ export function OrdersManagement({
           >
             <div className="modal-title">
               <div>
-                <h2>Đơn hàng {selected.order_no}</h2>
+                <h2>
+                  {isMobileDetailRoute
+                    ? formatDateTime(selected.created_at)
+                    : `Đơn hàng ${selected.order_no}`}
+                </h2>
                 <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>
-                  {formatDateTime(selected.created_at)} ·{" "}
-                  {selected.customer_name}
+                  {isMobileDetailRoute
+                    ? (selected.customer_name || "Khách lẻ").toLocaleUpperCase(
+                        "vi-VN",
+                      )
+                    : `${formatDateTime(selected.created_at)} · ${selected.customer_name}`}
                   {selected.status === "cancelled" && (
                     <strong style={{ color: "#b42318", marginInlineStart: 8 }}>
                       · Đã hủy
@@ -2085,16 +2112,7 @@ export function OrdersManagement({
                     <Pencil size={16} />
                   </AppButton>
                 )}
-                {isMobileDetailRoute ? (
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    aria-label="Quay lại danh sách đơn hàng"
-                    onClick={closeOrderDetail}
-                  >
-                    <ChevronLeft size={18} />
-                  </AppButton>
-                ) : (
+                {!isMobileDetailRoute && (
                   <AppButton
                     variant="ghost"
                     type="button"

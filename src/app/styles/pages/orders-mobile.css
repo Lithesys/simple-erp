@@ -138,4 +138,12 @@
   .mobile-record-detail-heading .app-button {
     flex: 0 0 auto;
   }
+
+  .app-shell.mobile-route
+    .main
+    .mobile-record-detail-heading
+    > .mobile-record-detail-back {
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
 }
