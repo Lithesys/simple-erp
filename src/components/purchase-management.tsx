@@ -100,6 +100,7 @@ type PurchaseAccess = {
   canRead: boolean;
   canList: boolean;
   canCreate: boolean;
+  canOverrideCreateCost: boolean;
   canUpdate: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -128,6 +129,7 @@ export function PurchaseManagement({
     canRead,
     canList: canListOrders,
     canCreate,
+    canOverrideCreateCost,
     canUpdate,
     canEdit: canEditOrder,
     canDelete,
@@ -758,6 +760,7 @@ export function PurchaseManagement({
 
   function updateLine(id: string, updates: Partial<PurchaseLine>) {
     if (!canCreate) return;
+    if ("unit_cost" in updates && !canOverrideCreateCost) return;
     purchaseForm.setValue(
       "lines",
       purchaseForm
@@ -1787,6 +1790,16 @@ export function PurchaseManagement({
                                 updateEditLine(line.id, { unit_cost })
                               }
                             />
+                          ) : canOverrideCreateCost ? (
+                            <NumberInputField
+                              ariaLabel={`Giá nhập ${name}`}
+                              min={0}
+                              step={1}
+                              value={line.unit_cost}
+                              onChange={(unit_cost) =>
+                                updateLine(line.id, { unit_cost })
+                              }
+                            />
                           ) : (
                             formatVnd(unitCost)
                           )}
@@ -1840,6 +1853,12 @@ export function PurchaseManagement({
               <div className="muted" style={{ fontSize: 12, marginTop: 9 }}>
                 Giá nhập sẽ do người có quyền xem giá vốn bổ sung và kiểm tra
                 trước khi duyệt.
+              </div>
+            )}
+            {!editingOrderId && canViewCost && !canOverrideCreateCost && (
+              <div className="muted" style={{ fontSize: 12, marginTop: 9 }}>
+                Đơn giá lấy theo giá vốn hiện tại. Cần quyền sửa và duyệt đơn
+                nhập để thay đổi giá khi tạo.
               </div>
             )}
             {error && (

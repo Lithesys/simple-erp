@@ -46,6 +46,10 @@ The migration [20261022100312_soft_cancel_orders_restore_products.sql](../migrat
 
 The migration [20261023073328_edit_order_line_management.sql](../migrations/20261023073328_edit_order_line_management.sql) lets `edit_order` receive the final set of order lines, so an authorized editor can add products, update quantities and prices, or remove lines. New products are checked against current catalog and combo data; additions require `products.read`. Inventory deltas, order-item snapshots, totals, and audit records are committed atomically while stock rows are locked in stable order. The rollback [20261023073328_edit_order_line_management.sql](../rollbacks/20261023073328_edit_order_line_management.sql) restores the previous RPC, which only updates and removes existing lines.
 
+## Purchase creation cost overrides
+
+The migration [20261023080531_purchase_create_cost_permission.sql](../supabase/migrations/20261023080531_purchase_create_cost_permission.sql) allows changing purchase unit costs while creating a pending purchase only when the actor has `purchases.create`, `purchases.update`, `purchases.approve`, and `products.cost.read`. The RPC replaces submitted costs with the current product cost for cost viewers without both edit and approval permissions, and with zero when cost is hidden. The rollback [20261023080531_purchase_create_cost_permission.sql](../supabase/rollbacks/20261023080531_purchase_create_cost_permission.sql) restores the prior create RPC behavior.
+
 ## Reading inactive products
 
 The migration [20261023025527_products_read_inactive_products.sql](../migrations/20261023025527_products_read_inactive_products.sql) lets `products.read` users view inactive products while preserving the separate `products.archive` requirement for archiving and reactivation. The rollback [20261023025527_products_read_inactive_products.sql](../rollbacks/20261023025527_products_read_inactive_products.sql) restores the previous RLS policy. The regression test [products_read_inactive.sql](../tests/products_read_inactive.sql) verifies read access, status-filter results, and denied reactivation without the lifecycle permission.

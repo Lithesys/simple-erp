@@ -2,6 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { SearchInputField } from "@/components/search-input-field";
 import { mergeClassNames } from "@/lib/class-names";
 import { AppTable } from "@/components/app-table";
 import { ReceiptPrint } from "@/components/receipt-print";
@@ -237,6 +238,7 @@ export function OrdersManagement({
   const [editProductCatalog, setEditProductCatalog] = useState<Product[]>([]);
   const [editProductCatalogReady, setEditProductCatalogReady] = useState(false);
   const [editProductSearch, setEditProductSearch] = useState("");
+  const [activeEditProductIndex, setActiveEditProductIndex] = useState(0);
   const [loadedProductSearch, setLoadedProductSearch] = useState<string | null>(
     null,
   );
@@ -898,7 +900,9 @@ export function OrdersManagement({
     const unitPrice = price ?? 0;
 
     const currentItems = orderEditForm.getValues("items");
-    const existing = currentItems.find((item) => item.product_id === product.id);
+    const existing = currentItems.find(
+      (item) => item.product_id === product.id,
+    );
     if (existing) {
       orderEditForm.setValue(
         "items",
@@ -907,9 +911,8 @@ export function OrdersManagement({
             ? {
                 ...item,
                 quantity:
-                  Math.round(
-                    (Number(item.quantity) + 1) / DECIMAL_INPUT_STEP,
-                  ) * DECIMAL_INPUT_STEP,
+                  Math.round((Number(item.quantity) + 1) / DECIMAL_INPUT_STEP) *
+                  DECIMAL_INPUT_STEP,
               }
             : item,
         ),
@@ -946,6 +949,7 @@ export function OrdersManagement({
       );
     }
     setEditProductSearch("");
+    setActiveEditProductIndex(0);
     setError("");
   }
 
@@ -975,9 +979,7 @@ export function OrdersManagement({
     const { data, error: editError } = await supabase.rpc("edit_order", {
       p_order_id: selected.id,
       p_lines: savedItems.map((item) => ({
-        ...(item.is_new
-          ? { product_id: item.product_id }
-          : { id: item.id }),
+        ...(item.is_new ? { product_id: item.product_id } : { id: item.id }),
         quantity: item.quantity,
         unit_price: normalizeOrderUnitPrice(item.unit_price),
       })),
@@ -2018,6 +2020,7 @@ export function OrdersManagement({
               "modal card",
               isMobileDetailRoute && "order-detail-page",
               detailOrderId && !isMobileDetailRoute && "order-detail-modal",
+              editing && "order-detail-modal--editing",
             )}
             role="dialog"
             aria-modal="true"
@@ -2138,59 +2141,109 @@ export function OrdersManagement({
               <p className="order-detail-note">Ghi chú: {selected.note}</p>
             )}
             {editing && canReadProducts && (
-              <div className="order-edit-product-picker">
-                <label className="form-label" htmlFor="order-edit-product-search">
-                  Thêm hàng hóa
-                </label>
-                <AppInput
-                  id="order-edit-product-search"
-                  className="field"
-                  value={editProductSearch}
-                  placeholder="Tìm theo tên hoặc mã hàng"
-                  autoComplete="off"
-                  onChange={(event) => setEditProductSearch(event.target.value)}
-                />
-                {editProductSearch.trim() && (
-                  <div className="order-edit-product-options" role="listbox">
-                    {!editProductCatalogReady ? (
-                      <p className="muted">Đang tải danh sách hàng hóa…</p>
-                    ) : editProductOptions.length ? (
-                      editProductOptions.map((product) => {
-                        const price = product.product_prices?.find(
-                          (item) => item.price_list_id === selected.price_list_id,
-                        )?.price;
-                        return (
-                          <button
-                            className="order-edit-product-option"
-                            key={product.id}
-                            type="button"
-                            role="option"
-                            aria-selected="false"
-                            onClick={() => addProductToOrderEdit(product)}
-                          >
-                            <span>
-                              <strong>{product.name}</strong>
-                              <small>
-                                {product.sku} · {product.unit}
-                              </small>
-                            </span>
-                            <span className="order-edit-product-option-price">
-                              {price === undefined
-                                ? "Nhập giá"
-                                : formatVnd(price)}
-                              <Plus size={15} />
-                            </span>
-                          </button>
+              <div className="purchase-search-row order-edit-product-picker">
+                <div className="form-label">
+                  <span>Thêm hàng hóa</span>
+                  <SearchInputField
+                    id="order-edit-product-search"
+                    aria-label="Tìm hàng hóa để thêm vào đơn"
+                    placeholder="Tìm tên hoặc mã hàng hóa"
+                    autoComplete="off"
+                    value={editProductSearch}
+                    onChange={(value) => {
+                      setEditProductSearch(value);
+                      setActiveEditProductIndex(0);
+                    }}
+                    onClear={() => {
+                      setEditProductSearch("");
+                      setActiveEditProductIndex(0);
+                    }}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "ArrowDown" &&
+                        editProductOptions.length
+                      ) {
+                        event.preventDefault();
+                        setActiveEditProductIndex(
+                          (index) => (index + 1) % editProductOptions.length,
                         );
-                      })
-                    ) : (
-                      <p className="muted">
-                        {editProductCatalog.length
-                          ? "Không tìm thấy hàng hóa phù hợp."
-                          : "Không tải được danh sách hàng hóa để tìm kiếm."}
-                      </p>
-                    )}
-                  </div>
+                      }
+                      if (
+                        event.key === "ArrowUp" &&
+                        editProductOptions.length
+                      ) {
+                        event.preventDefault();
+                        setActiveEditProductIndex(
+                          (index) =>
+                            (index - 1 + editProductOptions.length) %
+                            editProductOptions.length,
+                        );
+                      }
+                      if (
+                        event.key === "Enter" &&
+                        editProductOptions[activeEditProductIndex]
+                      ) {
+                        event.preventDefault();
+                        addProductToOrderEdit(
+                          editProductOptions[activeEditProductIndex],
+                        );
+                      }
+                      if (event.key === "Escape") {
+                        setEditProductSearch("");
+                        setActiveEditProductIndex(0);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+            {editing && canReadProducts && editProductSearch.trim() && (
+              <div
+                className="purchase-search-results order-edit-product-options"
+                role="listbox"
+                aria-label="Hàng hóa phù hợp"
+              >
+                {!editProductCatalogReady ? (
+                  <p className="muted">Đang tải danh sách hàng hóa…</p>
+                ) : editProductOptions.length ? (
+                  editProductOptions.map((product, index) => {
+                    const price = product.product_prices?.find(
+                      (item) => item.price_list_id === selected.price_list_id,
+                    )?.price;
+                    return (
+                      <AppButton
+                        className={mergeClassNames(
+                          "purchase-search-option",
+                          index === activeEditProductIndex && "active",
+                        )}
+                        key={product.id}
+                        variant="ghost"
+                        type="button"
+                        role="option"
+                        aria-selected={index === activeEditProductIndex}
+                        onMouseEnter={() => setActiveEditProductIndex(index)}
+                        onClick={() => addProductToOrderEdit(product)}
+                      >
+                        <span>
+                          <strong>{product.name}</strong>
+                          <small>
+                            {product.sku} · {product.unit} · Tồn{" "}
+                            {formatQuantity(product.stock)}
+                          </small>
+                        </span>
+                        <span>
+                          {price === undefined ? "Nhập giá" : formatVnd(price)}
+                          <Plus size={15} />
+                        </span>
+                      </AppButton>
+                    );
+                  })
+                ) : (
+                  <p className="muted">
+                    {editProductCatalog.length
+                      ? "Không tìm thấy hàng hóa phù hợp."
+                      : "Không tải được danh sách hàng hóa để tìm kiếm."}
+                  </p>
                 )}
               </div>
             )}
@@ -2199,7 +2252,120 @@ export function OrdersManagement({
                 Cần quyền xem hàng hóa để tìm và thêm sản phẩm vào đơn.
               </p>
             )}
-            {detailOrderId ? (
+            {editing ? (
+              <section
+                className="order-detail-items order-edit-items"
+                aria-label="Sản phẩm trong đơn"
+              >
+                <div className="order-detail-items-summary">
+                  <strong>{items.length} sản phẩm</strong>
+                  <span>
+                    Tổng số lượng{" "}
+                    <b>
+                      {formatQuantity(
+                        items.reduce(
+                          (sum, item) => sum + Number(item.quantity || 0),
+                          0,
+                        ),
+                      )}
+                    </b>
+                  </span>
+                </div>
+                <div className="purchase-lines order-edit-lines">
+                  <div
+                    className="purchase-line purchase-line-header"
+                    aria-hidden="true"
+                  >
+                    <span>SẢN PHẨM</span>
+                    <span>SL</span>
+                    <span>ĐƠN GIÁ</span>
+                    <span>THÀNH TIỀN</span>
+                    <span></span>
+                  </div>
+                  {items.map((item, index) => (
+                    <div className="purchase-line" key={item.id}>
+                      <div className="purchase-product-name">
+                        {item.product_name}
+                        <small>{item.sku}</small>
+                        {item.components?.map((component) => (
+                          <small
+                            className="order-edit-component"
+                            key={component.sku}
+                          >
+                            ↳{" "}
+                            {renderOrderProductLink(
+                              component.product_name,
+                              component.sku,
+                              component.product_id,
+                            )}
+                            :{" "}
+                            {formatQuantity(
+                              Number(item.quantity) *
+                                component.quantity_per_bundle,
+                            )}{" "}
+                            {component.unit}
+                          </small>
+                        ))}
+                      </div>
+                      <div className="purchase-quantity">
+                        <Controller
+                          control={orderEditForm.control}
+                          name={`items.${index}.quantity`}
+                          rules={{ required: true, min: 0 }}
+                          render={({ field }) => (
+                            <NumberInputField
+                              ariaLabel={`Số lượng ${item.product_name}`}
+                              min={0}
+                              step={DECIMAL_INPUT_STEP}
+                              value={field.value}
+                              onChange={(value) =>
+                                field.onChange(Number(value))
+                              }
+                            />
+                          )}
+                        />
+                      </div>
+                      <div className="purchase-cost">
+                        <Controller
+                          control={orderEditForm.control}
+                          name={`items.${index}.unit_price`}
+                          rules={{ required: true, min: 0 }}
+                          render={({ field }) => (
+                            <NumberInputField
+                              ariaLabel={`Đơn giá ${item.product_name}`}
+                              min={0}
+                              value={field.value}
+                              onChange={(value) =>
+                                field.onChange(Number(value))
+                              }
+                            />
+                          )}
+                        />
+                      </div>
+                      <div className="purchase-line-total">
+                        {formatVnd(
+                          Math.round(
+                            normalizeOrderUnitPrice(item.unit_price) *
+                              Number(item.quantity),
+                          ),
+                        )}
+                      </div>
+                      <AppButton
+                        variant="danger"
+                        type="button"
+                        className="purchase-remove"
+                        title="Xóa sản phẩm khỏi đơn"
+                        aria-label={`Xóa ${item.product_name} khỏi đơn hàng`}
+                        disabled={items.length <= 1}
+                        onClick={() => removeProductFromOrderEdit(item.id)}
+                      >
+                        <Trash2 size={16} />
+                      </AppButton>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : detailOrderId ? (
               <section
                 className="order-detail-items"
                 aria-label="Sản phẩm trong đơn"
@@ -2274,7 +2440,11 @@ export function OrdersManagement({
                             title="Xóa sản phẩm khỏi đơn"
                             aria-label={`Xóa ${item.product_name} khỏi đơn hàng`}
                             disabled={items.length <= 1}
-                            style={{ minHeight: 36, minWidth: 36, padding: "0 8px" }}
+                            style={{
+                              minHeight: 36,
+                              minWidth: 36,
+                              padding: "0 8px",
+                            }}
                             onClick={(event) => {
                               event.stopPropagation();
                               removeProductFromOrderEdit(item.id);
@@ -2517,7 +2687,11 @@ export function OrdersManagement({
                             title="Xóa sản phẩm khỏi đơn"
                             aria-label={`Xóa ${item.product_name} khỏi đơn hàng`}
                             disabled={items.length <= 1}
-                            style={{ minHeight: 36, minWidth: 36, padding: "0 8px" }}
+                            style={{
+                              minHeight: 36,
+                              minWidth: 36,
+                              padding: "0 8px",
+                            }}
                             onClick={(event) => {
                               event.stopPropagation();
                               removeProductFromOrderEdit(item.id);

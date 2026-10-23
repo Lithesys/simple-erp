@@ -152,6 +152,14 @@ export const ACTION_ACCESS_RULES = {
   },
   "purchases.read": { allOf: ["purchases.read"] },
   "purchases.create": { allOf: ["purchases.create"] },
+  "purchases.createCostOverride": {
+    allOf: [
+      "purchases.create",
+      "purchases.update",
+      "purchases.approve",
+      "products.cost.read",
+    ],
+  },
   "purchases.update": { allOf: ["purchases.update"] },
   "purchases.edit": { allOf: ["purchases.update", "products.cost.read"] },
   "purchases.delete": { allOf: ["purchases.delete"] },

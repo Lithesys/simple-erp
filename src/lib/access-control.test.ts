@@ -97,6 +97,14 @@ const expectedActionRules: Record<ActionAccessKey, PermissionPolicy> = {
   },
   "purchases.read": { allOf: ["purchases.read"] },
   "purchases.create": { allOf: ["purchases.create"] },
+  "purchases.createCostOverride": {
+    allOf: [
+      "purchases.create",
+      "purchases.update",
+      "purchases.approve",
+      "products.cost.read",
+    ],
+  },
   "purchases.update": { allOf: ["purchases.update"] },
   "purchases.edit": { allOf: ["purchases.update", "products.cost.read"] },
   "purchases.delete": { allOf: ["purchases.delete"] },
@@ -278,6 +286,35 @@ describe("page action permission rules", () => {
         "products.cost.read",
       ]),
     ).toBe(true);
+    expect(
+      canPerformAction("purchases.createCostOverride", [
+        "purchases.create",
+        "purchases.update",
+        "purchases.approve",
+        "products.cost.read",
+      ]),
+    ).toBe(true);
+    for (const missingPermission of [
+      "purchases.create",
+      "purchases.update",
+      "purchases.approve",
+      "products.cost.read",
+    ] as const) {
+      const allPermissions: Permission[] = [
+        "purchases.create",
+        "purchases.update",
+        "purchases.approve",
+        "products.cost.read",
+      ];
+      expect(
+        canPerformAction(
+          "purchases.createCostOverride",
+          allPermissions.filter(
+            (permission) => permission !== missingPermission,
+          ),
+        ),
+      ).toBe(false);
+    }
   });
 
   it("keeps customer create, update, and delete permissions independent", () => {

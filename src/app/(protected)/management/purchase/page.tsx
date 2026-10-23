@@ -23,6 +23,10 @@ export default function PurchasePage() {
         canRead: canPerformAction("purchases.read", access.permissions),
         canList: canPerformAction("purchases.list", access.permissions),
         canCreate: canPerformAction("purchases.create", access.permissions),
+        canOverrideCreateCost: canPerformAction(
+          "purchases.createCostOverride",
+          access.permissions,
+        ),
         canUpdate: canPerformAction("purchases.update", access.permissions),
         canEdit: canPerformAction("purchases.edit", access.permissions),
         canDelete: canPerformAction("purchases.delete", access.permissions),
