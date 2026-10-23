@@ -15,7 +15,7 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 ## Filter và tìm kiếm
 
 - **Filter sidebar của bảng** — bắt buộc theo [quy chuẩn bảng](../table-guidelines.md). Các wrapper hiện có còn một số cấu trúc theo trang; khi tạo hoặc thay đổi sidebar, trích xuất/dùng wrapper React chung trong `src/components/` cùng thay đổi. Không mở rộng markup sidebar riêng theo trang.
-- **Filter có popover** — dùng khi filter cần mở theo yêu cầu, như trang Đơn hàng và Nhập hàng. Nút trigger hiển thị kính lúp và `SlidersHorizontal`; popover neo dưới khung filter bằng `.orders-filter-panel`. Quản lý `aria-expanded`/`aria-controls`, đóng khi nhấn Escape hoặc bấm ra ngoài, và giữ các field draft hoặc cập nhật tức thời theo hành vi nghiệp vụ của trang. Filter ngày của Nhập hàng lọc theo `created_at`, tách biệt với ngày nhập/duyệt; xem hợp đồng tại [RPC functions](../functions/README.md).
+- **Filter có popover** — dùng khi filter cần mở theo yêu cầu, như trang Đơn hàng và Nhập hàng. Nút trigger hiển thị kính lúp và `SlidersHorizontal`; popover neo dưới khung filter bằng `.orders-filter-panel`. Quản lý `aria-expanded`/`aria-controls`, đóng khi nhấn Escape hoặc bấm ra ngoài, và giữ các field draft hoặc cập nhật tức thời theo hành vi nghiệp vụ của trang. Bộ lọc mã, hàng hóa và trạng thái của Nhập hàng là draft, chỉ tải lại danh sách khi bấm **Áp dụng**; filter ngày chọn bằng `DateRangeInput` áp dụng theo nút riêng của nó. Ngày Nhập hàng lọc theo `created_at`, tách biệt với ngày nhập/duyệt; xem hợp đồng tại [RPC functions](../functions/README.md).
 - **`CustomerPicker`** ([source](../../src/components/customer-picker.tsx)) — trường tên khách hàng với gợi ý từ danh bạ, chọn bằng bàn phím, có thể nhập khách lẻ, và tùy chọn hiển thị số điện thoại/địa chỉ. Quyền bật gợi ý và quyền truy cập dữ liệu do màn hình gọi quyết định.
 - **`SearchInputField`** cũng là primitive tìm kiếm trong filter, POS và picker; tránh tự dựng icon kính lúp và nút xóa riêng nếu component hiện tại đáp ứng.
 
@@ -82,6 +82,7 @@ const columns: AppTableColumn<InventoryRow>[] = [
   />
 </AppTable>
 ```
+
 - `storageKey` tạo vùng lưu cài đặt cột theo bảng trong `localStorage`. Dùng key ổn định và riêng cho mỗi bảng.
 - **`LoadingSkeleton`** ([source](../../src/components/loading-skeleton.tsx)) — trạng thái tải có số dòng tùy chọn; dùng thay cho nội dung bảng khi dữ liệu đang tải.
 - **`usePreference`** ([source](../../src/lib/preferences.ts)) — lưu tùy chọn giao diện của trình duyệt, đang được dùng cho filter và trạng thái sắp xếp bảng. Không dùng thay cho dữ liệu nghiệp vụ trên máy chủ.

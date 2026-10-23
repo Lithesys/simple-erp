@@ -188,6 +188,10 @@ export function PurchaseManagement({
     to: string;
   }>("purchases.createdAtRange", { from: "", to: "" });
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftQuery, setDraftQuery] = useState(query);
+  const [draftProductFilterQuery, setDraftProductFilterQuery] =
+    useState(productFilterQuery);
+  const [draftStatusFilters, setDraftStatusFilters] = useState(statusFilters);
   const filterRootRef = useRef<HTMLElement>(null);
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const [urlFiltersReady, setUrlFiltersReady] = useState(false);
@@ -199,27 +203,6 @@ export function PurchaseManagement({
   const [productQuery, setProductQuery] = useState("");
   const [activeProductIndex, setActiveProductIndex] = useState(0);
 
-  const updateQuery = useCallback(
-    (value: string) => {
-      setQuery(value);
-      setPage(0);
-    },
-    [setQuery],
-  );
-  const updateProductFilterQuery = useCallback(
-    (value: string) => {
-      setProductFilterQuery(value);
-      setPage(0);
-    },
-    [setProductFilterQuery],
-  );
-  const updateStatusFilters = useCallback(
-    (value: string[]) => {
-      setStatusFilters(value);
-      setPage(0);
-    },
-    [setStatusFilters],
-  );
   const updateCreatedAtRange = useCallback(
     (value: { from: string; to: string }) => {
       setCreatedAtRange(value);
@@ -234,6 +217,33 @@ export function PurchaseManagement({
     },
     [setSort],
   );
+
+  const toggleFilters = useCallback(() => {
+    if (filtersOpen) {
+      setFiltersOpen(false);
+      return;
+    }
+
+    setDraftQuery(query);
+    setDraftProductFilterQuery(productFilterQuery);
+    setDraftStatusFilters(statusFilters);
+    setFiltersOpen(true);
+  }, [filtersOpen, productFilterQuery, query, statusFilters]);
+
+  const applyPurchaseFilters = useCallback(() => {
+    setQuery(draftQuery);
+    setProductFilterQuery(draftProductFilterQuery);
+    setStatusFilters(draftStatusFilters);
+    setPage(0);
+    setFiltersOpen(false);
+  }, [
+    draftProductFilterQuery,
+    draftQuery,
+    draftStatusFilters,
+    setProductFilterQuery,
+    setQuery,
+    setStatusFilters,
+  ]);
 
   useEffect(() => {
     const readUrlFilters = (useDefaultsWhenEmpty: boolean) => {
@@ -1213,7 +1223,7 @@ export function PurchaseManagement({
               className="orders-filter-trigger"
               aria-expanded={filtersOpen}
               aria-controls="purchase-filter-panel"
-              onClick={() => setFiltersOpen((open) => !open)}
+              onClick={toggleFilters}
             >
               <span>
                 {query ||
@@ -1265,9 +1275,9 @@ export function PurchaseManagement({
                         showSearchIcon={false}
                         aria-label="Tìm mã đơn nhập"
                         placeholder="Mã đơn nhập"
-                        value={query}
-                        onChange={updateQuery}
-                        onClear={() => updateQuery("")}
+                        value={draftQuery}
+                        onChange={setDraftQuery}
+                        onClear={() => setDraftQuery("")}
                       />
                     </label>
                     <label className="form-label">
@@ -1276,9 +1286,9 @@ export function PurchaseManagement({
                         showSearchIcon={false}
                         aria-label="Tìm hàng hóa trong đơn nhập"
                         placeholder="Tìm tên hoặc mã hàng hóa"
-                        value={productFilterQuery}
-                        onChange={updateProductFilterQuery}
-                        onClear={() => updateProductFilterQuery("")}
+                        value={draftProductFilterQuery}
+                        onChange={setDraftProductFilterQuery}
+                        onClear={() => setDraftProductFilterQuery("")}
                       />
                     </label>
                   </div>
@@ -1287,8 +1297,8 @@ export function PurchaseManagement({
                     <AppSelect
                       ariaLabel="Trạng thái đơn nhập"
                       isMulti
-                      value={statusFilters}
-                      onChange={updateStatusFilters}
+                      value={draftStatusFilters}
+                      onChange={setDraftStatusFilters}
                       options={[
                         { value: "pending", label: "Đợi duyệt" },
                         { value: "received", label: "Đã nhập hàng" },
@@ -1297,6 +1307,15 @@ export function PurchaseManagement({
                       placeholder="Tất cả trạng thái"
                     />
                   </label>
+                  <div className="orders-filter-actions">
+                    <AppButton
+                      variant="primary"
+                      type="button"
+                      onClick={applyPurchaseFilters}
+                    >
+                      Áp dụng
+                    </AppButton>
+                  </div>
                 </div>
               </>
             )}
@@ -1358,6 +1377,16 @@ export function PurchaseManagement({
                               {formatDateTime(order.purchased_at)}
                             </time>
                           </span>
+                          {canViewCost && (
+                            <span className="purchase-mobile-card-total">
+                              <span>Số tiền phải trả</span>
+                              <strong>
+                                {formatVnd(Number(order.total || 0))}
+                              </strong>
+                            </span>
+                          )}
+                        </AppButton>
+                        <div className="mobile-record-card-actions">
                           <span className="purchase-mobile-card-status">
                             <span
                               className={mergeClassNames(
@@ -1376,48 +1405,40 @@ export function PurchaseManagement({
                                   : "Đợi duyệt"}
                             </span>
                           </span>
-                          {canViewCost && (
-                            <span className="purchase-mobile-card-total">
-                              <span>Số tiền phải trả</span>
-                              <strong>
-                                {formatVnd(Number(order.total || 0))}
-                              </strong>
-                            </span>
-                          )}
-                        </AppButton>
-                        <div className="mobile-record-card-actions">
-                          {order.status !== "cancelled" && (
-                            <>
-                              {canApprove && order.status === "pending" && (
-                                <AppButton
-                                  variant="ghost"
-                                  className="purchase-mobile-action--approve"
-                                  type="button"
-                                  aria-label={`Duyệt ${order.purchase_no}`}
-                                  title="Duyệt và nhập kho"
-                                  disabled={busy}
-                                  onClick={() => void receive(order)}
-                                >
-                                  <Check size={16} />
-                                  <span>Duyệt</span>
-                                </AppButton>
-                              )}
-                              {canDelete && (
-                                <AppButton
-                                  variant="danger"
-                                  className="purchase-mobile-action--cancel"
-                                  type="button"
-                                  aria-label={`Hủy ${order.purchase_no}`}
-                                  title="Hủy đơn nhập"
-                                  disabled={busy}
-                                  onClick={() => void removeOrder(order)}
-                                >
-                                  <Trash2 size={16} />
-                                  <span>Hủy</span>
-                                </AppButton>
-                              )}
-                            </>
-                          )}
+                          <div className="purchase-mobile-action-buttons">
+                            {order.status !== "cancelled" && (
+                              <>
+                                {canApprove && order.status === "pending" && (
+                                  <AppButton
+                                    variant="ghost"
+                                    className="purchase-mobile-action--approve"
+                                    type="button"
+                                    aria-label={`Duyệt ${order.purchase_no}`}
+                                    title="Duyệt và nhập kho"
+                                    disabled={busy}
+                                    onClick={() => void receive(order)}
+                                  >
+                                    <Check size={16} />
+                                    <span>Duyệt</span>
+                                  </AppButton>
+                                )}
+                                {canDelete && (
+                                  <AppButton
+                                    variant="danger"
+                                    className="purchase-mobile-action--cancel"
+                                    type="button"
+                                    aria-label={`Hủy ${order.purchase_no}`}
+                                    title="Hủy đơn nhập"
+                                    disabled={busy}
+                                    onClick={() => void removeOrder(order)}
+                                  >
+                                    <Trash2 size={16} />
+                                    <span>Hủy</span>
+                                  </AppButton>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
                       </article>
                     ))
@@ -1519,26 +1540,25 @@ export function PurchaseManagement({
                               {canApprove && order.status === "pending" && (
                                 <AppButton
                                   variant="ghost"
-
+                                  iconOnly
                                   title="Duyệt và nhập kho"
                                   aria-label="Duyệt và nhập kho"
                                   disabled={busy}
                                   onClick={() => void receive(order)}
                                 >
                                   <Check size={16} />
-                                  <span>Duyệt và nhập kho</span>
                                 </AppButton>
                               )}
                               {canDelete && (
                                 <AppButton
                                   variant="danger"
+                                  iconOnly
                                   title="Hủy đơn nhập"
                                   aria-label="Hủy đơn nhập"
                                   disabled={busy}
                                   onClick={() => void removeOrder(order)}
                                 >
                                   <Trash2 size={16} />
-                                  <span>Hủy đơn nhập</span>
                                 </AppButton>
                               )}
                             </>

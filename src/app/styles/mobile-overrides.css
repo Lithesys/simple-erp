@@ -1,7 +1,11 @@
 /* iOS Safari zooms the page when focused text controls render below 16px. */
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
   :is(
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="color"]),
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+        [type="hidden"]
+      ):not([type="button"]):not([type="submit"]):not([type="reset"]):not(
+        [type="image"]
+      ):not([type="color"]),
     select,
     textarea
   ) {
@@ -118,15 +122,31 @@
   }
 
   .app-shell.mobile-route .purchase-mobile-card-actions {
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
   }
 
-  .app-shell.mobile-route .purchase-mobile-card-actions > .app-button {
+  .app-shell.mobile-route .purchase-mobile-card-status {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
+
+  .app-shell.mobile-route .purchase-mobile-action-buttons {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .app-shell.mobile-route .purchase-mobile-action-buttons > .app-button {
     width: max-content;
     min-width: max-content;
     max-width: none;
+    height: 36px;
     min-height: 36px;
-    max-height: none;
+    max-height: 36px;
     flex: 0 0 auto;
     gap: 6px;
     padding: 0 12px;
@@ -134,26 +154,26 @@
     font-size: var(--font-size-sm);
   }
 
-  .app-shell.mobile-route .purchase-mobile-card-actions > .app-button svg {
+  .app-shell.mobile-route .purchase-mobile-action-buttons > .app-button svg {
     display: none;
   }
 
   .app-shell.mobile-route
-    .purchase-mobile-card-actions
+    .purchase-mobile-action-buttons
     > .purchase-mobile-action--approve {
-    border-color: var(--primary);
+    border: 1px solid var(--primary);
     background: var(--surface);
     color: var(--primary);
   }
 
   .app-shell.mobile-route
-    .purchase-mobile-card-actions
+    .purchase-mobile-action-buttons
     > .purchase-mobile-action--approve:hover:not(:disabled) {
     background: var(--primary-subtle);
   }
 
   .app-shell.mobile-route
-    .purchase-mobile-card-actions
+    .purchase-mobile-action-buttons
     > .purchase-mobile-action--cancel {
     border-color: var(--danger-border);
     background: var(--danger-subtle);
@@ -470,4 +490,3 @@
     min-height: 34px;
   }
 }
-
