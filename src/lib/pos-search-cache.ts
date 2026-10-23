@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PriceList, Product } from "./types";
 import type { Customer } from "./customers";
-import { matchesSearchQuery, normalizeSearchText } from "./search";
+import {
+  matchesSearchPhrase,
+  matchesSearchQuery,
+  normalizeSearchText,
+} from "./search";
 
 const DATABASE_NAME = "lan-duy-linh-pos-search-v1";
 const STORE_NAME = "records";
@@ -25,6 +29,28 @@ export function searchProductsLocally<T extends Pick<Product, "name" | "sku">>(
   limit = 8,
 ) {
   if (!query.trim()) return [];
+  const phraseMatches = products.filter(
+    (product) =>
+      matchesSearchPhrase(product.name, query) ||
+      matchesSearchPhrase(product.sku, query),
+  );
+  if (phraseMatches.length) {
+    const normalizedQuery = normalizeSearchText(query)
+      .replace(/\s+/g, " ")
+      .trim();
+    return phraseMatches
+      .sort((first, second) => {
+        const isExactPhrase = (product: T) =>
+          [product.name, product.sku].some(
+            (value) =>
+              normalizeSearchText(value).replace(/\s+/g, " ").trim() ===
+              normalizedQuery,
+          );
+        return Number(isExactPhrase(second)) - Number(isExactPhrase(first));
+      })
+      .slice(0, limit);
+  }
+
   return products
     .filter((product) =>
       matchesSearchQuery(`${product.name} ${product.sku}`, query),
