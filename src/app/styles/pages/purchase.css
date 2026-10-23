@@ -169,6 +169,7 @@
 .modal.purchase-detail-modal {
   display: grid;
   width: min(1020px, 100%);
+  min-width: 0;
   max-height: 90vh;
   gap: 14px;
   padding: 22px;
@@ -181,6 +182,8 @@
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel-subtle);
 }
@@ -195,21 +198,21 @@
 }
 .purchase-detail-table.has-cost th:first-child,
 .purchase-detail-table.has-cost td:first-child {
-  width: 50%;
+  width: 36%;
 }
 .purchase-detail-table.has-cost th:nth-child(2),
 .purchase-detail-table.has-cost td:nth-child(2) {
-  width: 12%;
+  width: 16%;
   text-align: right;
 }
 .purchase-detail-table.has-cost th:nth-child(3),
 .purchase-detail-table.has-cost td:nth-child(3) {
-  width: 18%;
+  width: 22%;
   text-align: right;
 }
 .purchase-detail-table.has-cost th:nth-child(4),
 .purchase-detail-table.has-cost td:nth-child(4) {
-  width: 20%;
+  width: 26%;
   text-align: right;
 }
 .purchase-detail-table.without-cost th:first-child,
@@ -318,13 +321,16 @@
   }
 
   .app-shell.mobile-route .main .purchase-detail-table-wrap {
-    overflow-x: hidden !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto !important;
   }
 
   .app-shell.mobile-route .main .purchase-detail-table {
-    width: 100% !important;
-    max-width: 100%;
-    min-width: 0 !important;
+    width: 100%;
+    max-width: none;
+    min-width: 640px !important;
     table-layout: fixed !important;
   }
 
@@ -333,46 +339,6 @@
     min-width: 0;
     padding: 7px 5px;
     font-size: 11px;
-    overflow-wrap: anywhere;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:first-child,
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:first-child {
-    width: 31%;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(2),
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(2) {
-    width: 19%;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(3),
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(3) {
-    width: 24%;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(4),
-  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(4) {
-    width: 26%;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:first-child,
-  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:first-child {
-    width: 62%;
-  }
-
-  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:nth-child(2),
-  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:nth-child(2) {
-    width: 38%;
-  }
-}
-
-@media (max-width: 360px) {
-  .app-shell.mobile-route .main .purchase-detail-table th,
-  .app-shell.mobile-route .main .purchase-detail-table td {
-    padding-inline: 4px;
-    font-size: 10px;
-    white-space: normal !important;
   }
 
   .app-shell.mobile-route .main .purchase-detail-table.has-cost th:first-child,
@@ -387,7 +353,45 @@
 
   .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(3),
   .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(3) {
-    width: 22%;
+    width: 24%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(4),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(4) {
+    width: 30%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:first-child,
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:first-child {
+    width: 68%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost th:nth-child(2),
+  .app-shell.mobile-route .main .purchase-detail-table.without-cost td:nth-child(2) {
+    width: 32%;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-shell.mobile-route .main .purchase-detail-table th,
+  .app-shell.mobile-route .main .purchase-detail-table td {
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:first-child,
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:first-child {
+    width: 26%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(2),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(2) {
+    width: 18%;
+  }
+
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(3),
+  .app-shell.mobile-route .main .purchase-detail-table.has-cost td:nth-child(3) {
+    width: 24%;
   }
 
   .app-shell.mobile-route .main .purchase-detail-table.has-cost th:nth-child(4),

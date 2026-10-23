@@ -117,6 +117,49 @@
     transform: scale(0.995);
   }
 
+  .app-shell.mobile-route .purchase-mobile-card-actions {
+    gap: 8px;
+  }
+
+  .app-shell.mobile-route .purchase-mobile-card-actions > .app-button {
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    min-height: 36px;
+    max-height: none;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 0 12px;
+    white-space: nowrap;
+    font-size: var(--font-size-sm);
+  }
+
+  .app-shell.mobile-route .purchase-mobile-card-actions > .app-button svg {
+    display: none;
+  }
+
+  .app-shell.mobile-route
+    .purchase-mobile-card-actions
+    > .purchase-mobile-action--approve {
+    border-color: var(--primary);
+    background: var(--surface);
+    color: var(--primary);
+  }
+
+  .app-shell.mobile-route
+    .purchase-mobile-card-actions
+    > .purchase-mobile-action--approve:hover:not(:disabled) {
+    background: var(--primary-subtle);
+  }
+
+  .app-shell.mobile-route
+    .purchase-mobile-card-actions
+    > .purchase-mobile-action--cancel {
+    border-color: var(--danger-border);
+    background: var(--danger-subtle);
+    color: var(--danger);
+  }
+
   .mobile-product-list .product-row > .product-mobile-actions {
     width: 100%;
     display: flex;

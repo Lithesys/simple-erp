@@ -2145,6 +2145,9 @@ export function ProductManagement({
                                 }}
                               >
                                 <Pencil size={16} />
+                                <span className="product-mobile-action-label">
+                                  Hàng hoá
+                                </span>
                               </AppButton>
                             )}
                             {canArchive &&

@@ -1112,20 +1112,20 @@ export function PurchaseManagement({
       setBusy(false);
       if (deleteError) {
         setError(deleteError.message);
-        toast.error("Không xóa được đơn nhập hàng.");
+        toast.error("Không hủy được phiếu nhập hàng.");
       } else {
         setSelectedOrder(null);
-        toast.success("Đã xóa đơn nhập.");
+        toast.success("Đã hủy phiếu nhập.");
         await refreshAfterWrite();
       }
     };
     setConfirmRequest({
-      title: "Xóa đơn nhập hàng?",
+      title: "Hủy phiếu nhập hàng?",
       message:
         order.status === "received"
-          ? `Hủy ${order.purchase_no} sẽ trừ các mặt hàng đã nhập khỏi tồn kho. Đơn chỉ được xóa nếu số tồn hiện tại đủ để trừ; đơn vẫn được lưu trong lịch sử. `
-          : `Đơn ${order.purchase_no} sẽ được chuyển vào lịch sử đã hủy.`,
-      confirmLabel: "Xóa đơn",
+          ? `Hủy ${order.purchase_no} sẽ trừ các mặt hàng đã nhập khỏi tồn kho. Phiếu chỉ được hủy nếu số tồn hiện tại đủ để trừ; phiếu vẫn được lưu trong lịch sử. `
+          : `Phiếu ${order.purchase_no} sẽ được chuyển vào lịch sử đã hủy.`,
+      confirmLabel: "Hủy phiếu nhập",
     });
   }
 
@@ -1391,6 +1391,7 @@ export function PurchaseManagement({
                               {canApprove && order.status === "pending" && (
                                 <AppButton
                                   variant="ghost"
+                                  className="purchase-mobile-action--approve"
                                   type="button"
                                   aria-label={`Duyệt ${order.purchase_no}`}
                                   title="Duyệt và nhập kho"
@@ -1398,18 +1399,21 @@ export function PurchaseManagement({
                                   onClick={() => void receive(order)}
                                 >
                                   <Check size={16} />
+                                  <span>Duyệt</span>
                                 </AppButton>
                               )}
                               {canDelete && (
                                 <AppButton
                                   variant="danger"
+                                  className="purchase-mobile-action--cancel"
                                   type="button"
-                                  aria-label={`Xóa ${order.purchase_no}`}
-                                  title="Xóa đơn nhập"
+                                  aria-label={`Hủy ${order.purchase_no}`}
+                                  title="Hủy đơn nhập"
                                   disabled={busy}
                                   onClick={() => void removeOrder(order)}
                                 >
                                   <Trash2 size={16} />
+                                  <span>Hủy</span>
                                 </AppButton>
                               )}
                             </>
@@ -1528,14 +1532,13 @@ export function PurchaseManagement({
                               {canDelete && (
                                 <AppButton
                                   variant="danger"
-
-                                  title="Xóa đơn nhập"
-                                  aria-label="Xóa đơn nhập"
+                                  title="Hủy đơn nhập"
+                                  aria-label="Hủy đơn nhập"
                                   disabled={busy}
                                   onClick={() => void removeOrder(order)}
                                 >
                                   <Trash2 size={16} />
-                                  <span>Xóa đơn nhập</span>
+                                  <span>Hủy đơn nhập</span>
                                 </AppButton>
                               )}
                             </>
