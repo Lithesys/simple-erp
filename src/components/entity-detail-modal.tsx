@@ -34,6 +34,7 @@ export function EntityDetailModal({
     <ModalLayer
       ref={dialogRef}
       className={mergeClassNames("modal-backdrop no-print", className)}
+      onEscape={onClose}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

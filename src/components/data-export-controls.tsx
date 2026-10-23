@@ -143,14 +143,6 @@ export function DataExportFieldModal({
     },
   );
 
-  useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) onCancel();
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [busy, onCancel]);
-
   function toggleField(key: string, checked: boolean) {
     setSelectedKeys((current) =>
       checked
@@ -164,6 +156,9 @@ export function DataExportFieldModal({
   return (
     <ModalLayer
       className="modal-backdrop no-print"
+      onEscape={() => {
+        if (!busy) onCancel();
+      }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
       }}

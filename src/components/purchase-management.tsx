@@ -1470,7 +1470,13 @@ export function PurchaseManagement({
       )}
 
       {(createOpen || editingOrderId) && (
-        <ModalLayer className="modal-backdrop">
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => {
+            setCreateOpen(false);
+            setEditingOrderId(null);
+          }}
+        >
           <form
             className="modal card purchase-form"
             onSubmit={

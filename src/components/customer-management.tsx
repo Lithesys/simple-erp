@@ -706,7 +706,10 @@ export function CustomerManagement({
         }}
       />
       {editing && (
-        <ModalLayer className="modal-backdrop">
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => setEditing(null)}
+        >
           <form
             className="modal card"
             role="dialog"

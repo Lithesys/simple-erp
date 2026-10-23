@@ -5,11 +5,13 @@ export function AppPagination({
   pageSize,
   totalRows,
   onPageChange,
+  disabled = false,
 }: {
   page: number;
   pageSize: number;
   totalRows: number;
   onPageChange: (page: number) => void;
+  disabled?: boolean;
 }) {
   const pageCount = Math.max(1, Math.ceil(totalRows / pageSize));
 
@@ -22,7 +24,7 @@ export function AppPagination({
         <AppButton
           variant="secondary"
           type="button"
-          disabled={page === 0}
+          disabled={disabled || page === 0}
           onClick={() => onPageChange(Math.max(0, page - 1))}
         >
           Trước
@@ -30,7 +32,7 @@ export function AppPagination({
         <AppButton
           variant="secondary"
           type="button"
-          disabled={(page + 1) * pageSize >= totalRows}
+          disabled={disabled || (page + 1) * pageSize >= totalRows}
           onClick={() => onPageChange(page + 1)}
         >
           Sau

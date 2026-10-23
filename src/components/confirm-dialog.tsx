@@ -22,6 +22,7 @@ export function ConfirmDialog({
   return (
     <ModalLayer
       className="modal-backdrop"
+      onEscape={onCancel}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}

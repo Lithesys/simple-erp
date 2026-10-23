@@ -191,24 +191,6 @@
   display: none;
 }
 
-.activity-history-pagination {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--border);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.activity-history-pagination > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .activity-history-refresh {
   position: absolute;
   top: 10px;
@@ -285,15 +267,6 @@
     font-size: var(--font-size-sm);
   }
 
-  .activity-history-pagination {
-    margin-top: 10px;
-    padding-inline: 0;
-  }
-
-  .activity-history-pagination .app-button {
-    min-width: 36px;
-    min-height: 36px;
-  }
 }
 
 .activity-linked-record-modal {

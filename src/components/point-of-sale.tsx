@@ -1065,6 +1065,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       {receipt && (
         <ModalLayer
           className="modal-backdrop no-print"
+          onEscape={() => setReceipt(null)}
           onClick={() => setReceipt(null)}
         >
           <div

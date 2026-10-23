@@ -335,7 +335,10 @@ export function PriceListManagement() {
         }}
       />
       {renaming && (
-        <ModalLayer className="modal-backdrop">
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => setRenaming(null)}
+        >
           <form
             className="modal card"
             onSubmit={renameForm.handleSubmit(saveName)}

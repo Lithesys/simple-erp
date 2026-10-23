@@ -108,6 +108,18 @@
   padding: 0 5px;
   min-height: 28px;
 }
+.search-input-field .search-clear-button {
+  display: grid;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+}
+.search-input-field .search-clear-button:disabled {
+  visibility: hidden;
+  pointer-events: none;
+}
 .plain-input-field {
   position: relative;
   display: block;
@@ -130,6 +142,14 @@
   top: 50%;
   right: 4px;
   transform: translateY(-50%);
+  visibility: visible;
+}
+.plain-input-field .search-clear-button:disabled {
+  visibility: hidden;
+  pointer-events: none;
+}
+.plain-input-field:has(.search-clear-button) .field {
+  padding-right: 38px;
 }
 .app-select-search-indicator {
   display: flex;

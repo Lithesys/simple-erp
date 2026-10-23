@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { History } from "lucide-react";
 import dayjs from "dayjs";
 import { AppButton } from "@/components/app-button";
+import { AppPagination } from "@/components/app-pagination";
 import { AppInput } from "@/components/app-input";
 import { AppSelect, type AppSelectOption } from "@/components/app-select";
 import {
@@ -743,45 +744,16 @@ export function ActivityHistoryManagement() {
               </div>
             )}
           </div>
-          <div
-            className="activity-history-pagination"
-            aria-label="Phân trang lịch sử thao tác"
-          >
-            <span>
-              {total
-                ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, total)} / ${total}`
-                : "0 lượt"}
-            </span>
-            <div>
-              <AppButton
-                variant="default"
-                type="button"
-                aria-label="Trang trước"
-                disabled={page <= 1 || loading}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((value) => Math.max(1, value - 1));
-                }}
-              >
-                <ChevronLeft size={16} />
-              </AppButton>
-              <span>
-                Trang {page} / {Math.max(1, Math.ceil(total / pageSize))}
-              </span>
-              <AppButton
-                variant="default"
-                type="button"
-                aria-label="Trang sau"
-                disabled={page >= Math.ceil(total / pageSize) || loading}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((value) => value + 1);
-                }}
-              >
-                <ChevronRight size={16} />
-              </AppButton>
-            </div>
-          </div>
+          <AppPagination
+            page={page - 1}
+            pageSize={pageSize}
+            totalRows={total}
+            disabled={loading}
+            onPageChange={(nextPage) => {
+              setLoading(true);
+              setPage(nextPage + 1);
+            }}
+          />
           {loading && rows.length > 0 && (
             <div className="activity-history-refresh" role="status">
               <History size={14} /> Đang cập nhật…

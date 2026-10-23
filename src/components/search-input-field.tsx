@@ -40,12 +40,15 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        {value && onClear && (
+        {onClear && (
           <AppButton
             variant="ghost"
             type="button"
             className="search-clear-button"
             aria-label="Xóa nội dung tìm kiếm"
+            aria-hidden={!value}
+            tabIndex={value ? undefined : -1}
+            disabled={!value}
             onClick={onClear}
           >
             <X size={15} />

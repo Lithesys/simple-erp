@@ -939,6 +939,9 @@ export function StockCheckManagement({
       {formOpen && (
         <ModalLayer
           className="modal-backdrop stock-check-modal-backdrop"
+          onEscape={() => {
+            if (!busy) setFormOpen(false);
+          }}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy)
               setFormOpen(false);

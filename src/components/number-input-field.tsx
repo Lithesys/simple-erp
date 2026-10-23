@@ -62,7 +62,7 @@ export function NumberInputField({
   id,
   inputRef,
   onKeyDown,
-  selectOnClick = false,
+  selectOnClick = true,
   disabled = false,
 }: Props) {
   const [isFocused, setIsFocused] = useState(false);

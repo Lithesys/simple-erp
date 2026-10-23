@@ -1,5 +1,5 @@
 .purchase-form {
-  width: min(700px, 100%);
+  width: min(960px, calc(100vw - 32px));
 }
 .purchase-search-row {
   display: flex;
@@ -77,10 +77,15 @@
 }
 .purchase-line {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) 72px 108px 108px 34px;
+  grid-template-columns:
+    minmax(260px, 1.5fr)
+    64px
+    minmax(150px, 0.9fr)
+    minmax(200px, 1.2fr)
+    34px;
   align-items: center;
-  gap: 10px;
-  min-width: 540px;
+  gap: 8px;
+  min-width: 0;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -103,8 +108,8 @@
   background: var(--surface-subtle);
 }
 .purchase-lines.quantity-only .purchase-line {
-  grid-template-columns: minmax(180px, 1fr) 110px 34px;
-  min-width: 360px;
+  grid-template-columns: minmax(260px, 1fr) 64px 34px;
+  min-width: 0;
 }
 .purchase-lines.quantity-only .purchase-line-header > :not(:first-child) {
   text-align: left;
@@ -218,7 +223,7 @@
   }
 
   .app-shell.mobile-route .purchase-line {
-    grid-template-columns: minmax(0, 1fr) 52px 66px 66px 44px;
+    grid-template-columns: minmax(0, 1.3fr) 40px minmax(54px, 1fr) minmax(62px, 1.1fr) 28px;
     gap: 4px;
     min-width: 0;
     padding: 8px 6px;
@@ -230,7 +235,7 @@
   }
 
   .app-shell.mobile-route .purchase-lines.quantity-only .purchase-line {
-    grid-template-columns: minmax(0, 1fr) 76px 28px;
+    grid-template-columns: minmax(0, 1fr) 54px 28px;
     min-width: 0;
   }
 

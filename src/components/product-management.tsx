@@ -2199,6 +2199,20 @@ export function ProductManagement({
                           )}
                         <td className="product-mobile-actions">
                           <div className="action-list">
+                            {canUpdate && (
+                              <AppButton
+                                variant="ghost"
+                                iconOnly
+                                title="Chỉnh sửa hàng hóa"
+                                aria-label={`Chỉnh sửa ${product.name}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  startEdit(product);
+                                }}
+                              >
+                                <Pencil size={16} />
+                              </AppButton>
+                            )}
                             {canArchive &&
                               (product.is_active ? (
                                 <AppButton
@@ -2892,7 +2906,13 @@ export function ProductManagement({
         </div>
       </div>
       {draft && (
-        <ModalLayer className="modal-backdrop">
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => {
+            setDraft(null);
+            setError("");
+          }}
+        >
           <section className="modal card">
             <div className="modal-title">
               <h2>

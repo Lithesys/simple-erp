@@ -2,7 +2,6 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { ModalLayer } from "@/components/modal-layer";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -147,7 +146,6 @@ export function RoleManagement() {
   const queryClient = useQueryClient();
   const [roles, setRoles] = useState<Role[]>([]);
   const [editing, setEditing] = useState<Role | null>(null);
-  const [viewingRole, setViewingRole] = useState<Role | null>(null);
   const { register, handleSubmit, reset, watch, setValue } = useForm<Role>({
     defaultValues: {
       id: "",
@@ -306,17 +304,7 @@ export function RoleManagement() {
                 <Shield size={17} />
               </div>
               <div
-                style={{ flex: 1, cursor: "pointer" }}
-                role="button"
-                tabIndex={0}
-                onClick={() => setViewingRole(role)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    setViewingRole(role);
-                  }
-                }}
-                aria-label={`Xem vai trò ${role.name}`}
+                style={{ flex: 1, minWidth: 0 }}
               >
                 <div style={{ fontWeight: 650 }}>
                   {role.name}
@@ -341,15 +329,31 @@ export function RoleManagement() {
                         .join(" · ") || "Chưa được cấp quyền"}
                 </div>
               </div>
-              <AppButton
-                variant="ghost"
-                className="aspect-square my-auto"
-                title="Xóa vai trò"
-                disabled={role.is_system}
-                onClick={() => remove(role)}
-              >
-                <Trash2 size={16} />
-              </AppButton>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                {!role.is_system && (
+                  <AppButton
+                    variant="ghost"
+                    className="aspect-square my-auto"
+                    title="Chỉnh sửa vai trò"
+                    aria-label={`Chỉnh sửa vai trò ${role.name}`}
+                    onClick={() => {
+                      reset(role);
+                      setEditing(role);
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </AppButton>
+                )}
+                <AppButton
+                  variant="ghost"
+                  className="aspect-square my-auto"
+                  title="Xóa vai trò"
+                  disabled={role.is_system}
+                  onClick={() => remove(role)}
+                >
+                  <Trash2 size={16} />
+                </AppButton>
+              </div>
             </section>
           ))}
         </div>
@@ -367,60 +371,11 @@ export function RoleManagement() {
           if (action) void action();
         }}
       />
-      <EntityDetailModal
-        open={Boolean(viewingRole)}
-        onClose={() => setViewingRole(null)}
-        ariaLabel={`Thông tin vai trò ${viewingRole?.name || ""}`}
-      >
-        {viewingRole && (
-          <>
-            <div className="modal-title">
-              <h2>{viewingRole.name}</h2>
-              <div style={{ display: "flex", alignItems: "center" }}>
-                {!viewingRole.is_system && (
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    title="Chỉnh sửa quyền"
-                    aria-label="Chỉnh sửa quyền"
-                    onClick={() => {
-                      reset(viewingRole);
-                      setEditing(viewingRole);
-                      setViewingRole(null);
-                    }}
-                  >
-                    <Pencil size={16} />
-                  </AppButton>
-                )}
-                <AppButton
-                  variant="ghost"
-                  type="button"
-                  aria-label="Đóng thông tin vai trò"
-                  onClick={() => setViewingRole(null)}
-                >
-                  <X size={18} />
-                </AppButton>
-              </div>
-            </div>
-            <p className="muted">
-              {viewingRole.description || "Chưa có mô tả"}
-            </p>
-            <div className="permission-categories">
-              {viewingRole.is_system && viewingRole.name === "Admin"
-                ? "Toàn quyền quản trị"
-                : viewingRole.permissions
-                    .map(
-                      (key) =>
-                        permissionGroups.find((item) => item.permission === key)
-                          ?.label || key,
-                    )
-                    .join(" · ") || "Chưa được cấp quyền"}
-            </div>
-          </>
-        )}
-      </EntityDetailModal>
       {editing && (
-        <ModalLayer className="modal-backdrop">
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => setEditing(null)}
+        >
           <form className="modal card" onSubmit={handleSubmit(save)}>
             <div className="modal-title">
               <h2>{editing.id ? "Sửa vai trò" : "Tạo vai trò"}</h2>

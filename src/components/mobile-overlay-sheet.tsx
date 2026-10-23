@@ -32,6 +32,7 @@ export function MobileOverlaySheet({
     <ModalLayer
       className="mobile-overlay-backdrop"
       data-mobile-overlay-sheet
+      onEscape={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

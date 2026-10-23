@@ -1357,6 +1357,9 @@ export function DebtManagement({
       {editing && (
         <ModalLayer
           className="modal-backdrop"
+          onEscape={() => {
+            if (!busy) setEditing(null);
+          }}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy) setEditing(null);
           }}
@@ -1449,6 +1452,9 @@ export function DebtManagement({
       {createTypeSource && (
         <ModalLayer
           className="modal-backdrop"
+          onEscape={() => {
+            if (!typeBusy) setCreateTypeSource(null);
+          }}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !typeBusy)
               setCreateTypeSource(null);
@@ -1509,6 +1515,9 @@ export function DebtManagement({
       {typeManagerOpen && (
         <ModalLayer
           className="modal-backdrop"
+          onEscape={() => {
+            if (!typeBusy) setTypeManagerOpen(false);
+          }}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !typeBusy)
               setTypeManagerOpen(false);
