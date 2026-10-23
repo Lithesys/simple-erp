@@ -369,6 +369,13 @@ export function AppTableBody<T>({
     columns: AppTableColumn<T>[],
   ) => ReactNode;
 }) {
+  const isInteractiveRowTarget = (target: EventTarget | null) =>
+    target instanceof Element &&
+    Boolean(
+      target.closest(
+        "button, a, input, select, textarea, [contenteditable='true'], [role='button'], [role='menuitem'], [role='combobox'], [data-row-click-ignore]",
+      ),
+    );
   return (
     <tbody>
       {leadingRows}
@@ -394,13 +401,7 @@ export function AppTableBody<T>({
             onClick={
               clickable && onRowClick
                 ? (event) => {
-                    if (
-                      event.target instanceof Element &&
-                      event.target.closest(
-                        "button, a, input, select, textarea, [role='button'], [role='menuitem']",
-                      )
-                    )
-                      return;
+                    if (isInteractiveRowTarget(event.target)) return;
                     onRowClick(row);
                   }
                 : undefined
@@ -410,6 +411,7 @@ export function AppTableBody<T>({
                 ? (event) => {
                     if (
                       event.target !== event.currentTarget ||
+                      isInteractiveRowTarget(event.target) ||
                       (event.key !== "Enter" && event.key !== " ")
                     )
                       return;

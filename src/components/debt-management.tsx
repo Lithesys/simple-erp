@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Boxes, Pencil, Trash2, X } from "lucide-react";
+import { Boxes, Settings2, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { useDebounce } from "@/lib/debounce";
 import { createClient } from "@/lib/supabase/client";
@@ -616,6 +616,12 @@ export function DebtManagement({
       setError(result.error.message);
       throw result.error;
     }
+    setRows((current) =>
+      current.map((row) => (row.id === id ? { ...row, ...values } : row)),
+    );
+    setViewingDebt((current) =>
+      current?.id === id ? { ...current, ...values } : current,
+    );
     setRevision((current) => current + 1);
   }
 
@@ -663,8 +669,9 @@ export function DebtManagement({
     setBusy(true);
     setError("");
     const item = debtTypes.find((current) => current.name === editItem.trim());
+    const selectedCustomerId = editCustomer.id || editing.customer_id;
     const nextValues = {
-      customer_id: editCustomer.id,
+      customer_id: selectedCustomerId,
       debt_item: editItem.trim(),
       quantity: amount,
       debt_date: editDebtDate,
@@ -688,6 +695,34 @@ export function DebtManagement({
       return;
     }
     if (item) rememberItem(item.name);
+    setRows((current) =>
+      current.map((row) =>
+        row.id === editing.id
+          ? {
+              ...row,
+              customer_id: selectedCustomerId,
+              customer_name: editCustomer.name,
+              debt_item: nextValues.debt_item,
+              quantity: nextValues.quantity,
+              debt_date: nextValues.debt_date,
+              paid_date: nextValues.paid_date,
+            }
+          : row,
+      ),
+    );
+    setViewingDebt((current) =>
+      current?.id === editing.id
+        ? {
+            ...current,
+            customer_id: selectedCustomerId,
+            customer_name: editCustomer.name,
+            debt_item: nextValues.debt_item,
+            quantity: nextValues.quantity,
+            debt_date: nextValues.debt_date,
+            paid_date: nextValues.paid_date,
+          }
+        : current,
+    );
     setEditing(null);
     setRevision((current) => current + 1);
   }
@@ -788,7 +823,7 @@ export function DebtManagement({
         />
       ),
     },
-    ...(canCreate || canUpdate || canDelete
+    ...(canDelete
       ? [
           {
             key: "actions",
@@ -798,17 +833,6 @@ export function DebtManagement({
             draggable: false,
             render: (row: DebtRow) => (
               <>
-                {canUpdate && (
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    aria-label={`Sửa khoản nợ ${row.debt_item} của ${row.customer_name}`}
-                    disabled={busyRowId === row.id}
-                    onClick={() => editRow(row)}
-                  >
-                    <Pencil size={16} />
-                  </AppButton>
-                )}
                 {canDelete && (
                   <AppButton
                     variant="ghost"
@@ -1113,7 +1137,7 @@ export function DebtManagement({
                   }}
                   onClick={() => setTypeManagerOpen(true)}
                 >
-                  <Pencil size={10} style={{ width: 10, height: 10 }} />
+                  <Settings2 size={12} style={{ width: 12, height: 12 }} />
                 </AppButton>
               )}
             </div>
@@ -1254,14 +1278,36 @@ export function DebtManagement({
           <>
             <div className="modal-title">
               <h2 id="activity-debt-detail-title">Chi tiết khoản nợ</h2>
-              <AppButton
-                variant="ghost"
-                type="button"
-                className="mobile-dialog-close"
-                aria-label="Đóng chi tiết khoản nợ"
-                iconLeft={<X aria-hidden="true" />}
-                onClick={closeDebtDetail}
-              />
+              <div style={{ display: "flex", alignItems: "center" }}>
+                {canUpdate && (
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    aria-label="Sửa khoản nợ"
+                    title="Sửa khoản nợ"
+                    onClick={() => {
+                      if (!activeViewingDebt) return;
+                      const debt = {
+                        ...activeViewingDebt,
+                        total_rows: total,
+                        total_quantity: totalQuantity,
+                      };
+                      closeDebtDetail();
+                      editRow(debt);
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </AppButton>
+                )}
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  className="mobile-dialog-close"
+                  aria-label="Đóng chi tiết khoản nợ"
+                  iconLeft={<X aria-hidden="true" />}
+                  onClick={closeDebtDetail}
+                />
+              </div>
             </div>
             <dl className="activity-linked-record-fields">
               <div>

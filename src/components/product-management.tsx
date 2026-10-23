@@ -797,6 +797,59 @@ export function ProductManagement({
         );
         if (bundleError) throw bundleError;
       }
+      setRows((current) =>
+        current.map((row) => {
+          if (row.id !== productId) return row;
+          return {
+            ...row,
+            name: values.name.trim(),
+            unit: values.unit.trim() || "cái",
+            stock: values.kind === "product" ? stock : row.stock,
+            product_prices: [
+              ...(row.product_prices || []).filter(
+                (currentPrice) =>
+                  !prices.some(
+                    (price) =>
+                      price.price_list_id === currentPrice.price_list_id,
+                  ),
+              ),
+              ...prices.map((price) => ({
+                price_list_id: price.price_list_id,
+                price: price.price,
+              })),
+            ],
+            ...(canUpdateCost && values.kind === "product"
+              ? { product_costs: { cost } }
+              : {}),
+          };
+        }),
+      );
+      setDetailProduct((current) =>
+        current === null || productId === undefined || current.id !== productId
+          ? current
+          : {
+              ...current,
+              name: values.name.trim(),
+              unit: values.unit.trim() || "cái",
+              stock: values.kind === "product" ? stock : current.stock,
+              product_prices: [
+                ...(current.product_prices || []).filter(
+                  (currentPrice) =>
+                    !prices.some(
+                      (price) =>
+                        price.price_list_id === currentPrice.price_list_id,
+                    ),
+                ),
+                ...prices.map((price) => ({
+                  price_list_id: price.price_list_id,
+                  price: price.price,
+                })),
+              ],
+              ...(canUpdateCost && values.kind === "product"
+                ? { product_costs: { cost } }
+                : {}),
+            },
+      );
       setDraft(null);
       await invalidateProductCaches();
       await load();
@@ -912,6 +965,21 @@ export function ProductManagement({
               : { ...row, product_costs: { cost: next } },
         ),
       );
+      setDetailProduct((current) =>
+        current?.id !== product.id
+          ? current
+          : priceListId
+            ? {
+                ...current,
+                product_prices: [
+                  ...(current.product_prices || []).filter(
+                    (entry) => entry.price_list_id !== priceListId,
+                  ),
+                  { price_list_id: priceListId, price: next },
+                ],
+              }
+            : { ...current, product_costs: { cost: next } },
+      );
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "Không lưu được giá.",
@@ -932,6 +1000,7 @@ export function ProductManagement({
     return (
       <AppInput
         className="field inline-money-cell"
+        data-row-click-ignore
         aria-label={
           listId
             ? `Giá ${lists.find((list) => list.id === listId)?.name || ""} của ${product.name}`
@@ -941,7 +1010,9 @@ export function ProductManagement({
         disabled={listId === null ? !canUpdateCost : !canUpdate}
         title={savingCells.includes(key) ? "Đang lưu…" : undefined}
         onFocus={(event) => event.currentTarget.select()}
+        onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
+          event.stopPropagation();
           if (event.key === "Enter") {
             event.preventDefault();
             const input = event.currentTarget;
@@ -1692,6 +1763,17 @@ export function ProductManagement({
                 {selectedDetailProduct?.sku || "Thông tin và nhật ký tồn kho"}
               </p>
             </div>
+            {canUpdate && selectedDetailProduct && (
+              <AppButton
+                variant="ghost"
+                type="button"
+                title="Chỉnh sửa hàng hóa"
+                aria-label="Chỉnh sửa hàng hóa"
+                onClick={() => startEdit(selectedDetailProduct)}
+              >
+                <Pencil size={16} />
+              </AppButton>
+            )}
           </div>
         ) : (
           <>
@@ -2013,8 +2095,18 @@ export function ProductManagement({
                             ? { display: "none" }
                             : undefined
                         }
-                        onClick={() => openProduct(product)}
+                        onClick={(event) => {
+                          if (
+                            event.target instanceof Element &&
+                            event.target.closest(
+                              "button, a, input, select, textarea, [role='button'], [data-row-click-ignore]",
+                            )
+                          )
+                            return;
+                          openProduct(product);
+                        }}
                         onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
                             openProduct(product);
@@ -2106,31 +2198,15 @@ export function ProductManagement({
                           )}
                         <td className="product-mobile-actions">
                           <div className="action-list">
-                            {canUpdate && (
-                              <AppButton
-                                variant="ghost"
-                                iconOnly
-
-                                title="Chỉnh sửa"
-                                aria-label={"Chỉnh sửa " + product.name}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  startEdit(product);
-                                }}
-                              >
-                                <Pencil size={15} />
-                                <span className="product-mobile-action-label">
-                                  Chỉnh sửa
-                                </span>
-                              </AppButton>
-                            )}
                             {canArchive &&
                               (product.is_active ? (
                                 <AppButton
                                   variant="danger"
                                   iconOnly
                                   title="Ngừng kinh doanh"
-                                  aria-label={"Ngừng kinh doanh " + product.name}
+                                  aria-label={
+                                    "Ngừng kinh doanh " + product.name
+                                  }
                                   onClick={(event) => {
                                     event.stopPropagation();
                                     void archive(product);
@@ -2193,14 +2269,32 @@ export function ProductManagement({
                                         {product.sku}
                                       </span>
                                     </div>
-                                    <AppButton
-                                      variant="ghost"
-                                      type="button"
-                                      className="mobile-dialog-close"
-                                      aria-label="Đóng chi tiết hàng hóa"
-                                      iconLeft={<X aria-hidden="true" />}
-                                      onClick={closeProductDetail}
-                                    />
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                      }}
+                                    >
+                                      {canUpdate && (
+                                        <AppButton
+                                          variant="ghost"
+                                          type="button"
+                                          title="Chỉnh sửa hàng hóa"
+                                          aria-label="Chỉnh sửa hàng hóa"
+                                          onClick={() => startEdit(product)}
+                                        >
+                                          <Pencil size={16} />
+                                        </AppButton>
+                                      )}
+                                      <AppButton
+                                        variant="ghost"
+                                        type="button"
+                                        className="mobile-dialog-close"
+                                        aria-label="Đóng chi tiết hàng hóa"
+                                        iconLeft={<X aria-hidden="true" />}
+                                        onClick={closeProductDetail}
+                                      />
+                                    </div>
                                   </div>
                                 )}
                                 <div

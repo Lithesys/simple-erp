@@ -213,6 +213,11 @@ export function CustomerManagement({
             .single();
           if (result.error) throw result.error;
         }
+        setRows((current) =>
+          current.map((customer) =>
+            customer.id === editing.id ? { ...customer, ...payload } : customer,
+          ),
+        );
       } else {
         const result = await supabase.from("customers").insert(payload);
         if (result.error) throw result.error;
@@ -290,7 +295,7 @@ export function CustomerManagement({
         </span>
       ),
     },
-    ...(canUpdate || canDelete
+    ...(canDelete
       ? [
           {
             key: "actions",
@@ -298,19 +303,6 @@ export function CustomerManagement({
             hideable: false,
             render: (row: Customer) => (
               <>
-                {canUpdate && (
-                  <AppButton
-                    variant="ghost"
-                    aria-label={`Sửa ${row.name}`}
-                    onClick={() => {
-                      setError("");
-                      reset(row);
-                      setEditing(row);
-                    }}
-                  >
-                    <Pencil size={16} />
-                  </AppButton>
-                )}
                 {canDelete && (
                   <AppButton
                     variant="ghost"
@@ -518,21 +510,8 @@ export function CustomerManagement({
                           </span>
                           <span>{customer.address || "Chưa có địa chỉ"}</span>
                         </AppButton>
-                        {(canUpdate || canDelete) && (
+                        {canDelete && (
                           <div className="mobile-record-card-actions">
-                            {canUpdate && (
-                              <AppButton
-                                variant="ghost"
-                                aria-label={`Sửa ${customer.name}`}
-                                onClick={() => {
-                                  setError("");
-                                  reset(customer);
-                                  setEditing(customer);
-                                }}
-                              >
-                                <Pencil size={16} />
-                              </AppButton>
-                            )}
                             {canDelete && (
                               <AppButton
                                 variant="ghost"
@@ -633,14 +612,32 @@ export function CustomerManagement({
                 <h2>{activeCustomer.name}</h2>
                 <p className="muted">Thông tin khách hàng</p>
               </div>
-              <AppButton
-                variant="ghost"
-                type="button"
-                aria-label="Đóng thông tin khách hàng"
-                onClick={closeCustomerDetail}
-              >
-                <X size={18} />
-              </AppButton>
+              <div style={{ display: "flex", alignItems: "center" }}>
+                {canUpdate && (
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    title="Chỉnh sửa khách hàng"
+                    aria-label="Chỉnh sửa khách hàng"
+                    onClick={() => {
+                      setError("");
+                      reset(activeCustomer);
+                      setEditing(activeCustomer);
+                      closeCustomerDetail();
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </AppButton>
+                )}
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  aria-label="Đóng thông tin khách hàng"
+                  onClick={closeCustomerDetail}
+                >
+                  <X size={18} />
+                </AppButton>
+              </div>
             </div>
             <dl className="mobile-detail-list">
               <div>
@@ -660,7 +657,7 @@ export function CustomerManagement({
                 <dd>{activeCustomer.address || "Chưa có"}</dd>
               </div>
             </dl>
-            {(canUpdate || canDelete) && (
+            {canDelete && (
               <div className="form-actions">
                 {canDelete && (
                   <AppButton
@@ -674,20 +671,6 @@ export function CustomerManagement({
                     }}
                   >
                     Xóa khách hàng
-                  </AppButton>
-                )}
-                {canUpdate && (
-                  <AppButton
-                    variant="primary"
-                    type="button"
-                    onClick={() => {
-                      setError("");
-                      reset(activeCustomer);
-                      setEditing(activeCustomer);
-                      closeCustomerDetail();
-                    }}
-                  >
-                    <Pencil size={16} /> Sửa thông tin
                   </AppButton>
                 )}
               </div>

@@ -9,7 +9,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Check,
-  Eye,
   Plus,
   Trash2,
   X,
@@ -1284,18 +1283,6 @@ export function PurchaseManagement({
                         <div className="mobile-record-card-actions">
                           {order.status !== "cancelled" && (
                             <>
-                              {canEditOrder && (
-                                <AppButton
-                                  variant="ghost"
-                                  type="button"
-                                  aria-label={`Chỉnh sửa ${order.purchase_no}`}
-                                  title="Chỉnh sửa đơn nhập"
-                                  disabled={busy}
-                                  onClick={() => void editOrder(order)}
-                                >
-                                  <Pencil size={16} />
-                                </AppButton>
-                              )}
                               {canApprove && order.status === "pending" && (
                                 <AppButton
                                   variant="ghost"
@@ -1417,33 +1404,8 @@ export function PurchaseManagement({
                       hideable: false,
                       render: (order: PurchaseOrder) => (
                         <>
-                          {canRead && (
-                            <AppButton
-                              variant="ghost"
-
-                              title="Xem hàng hóa"
-                              aria-label="Xem hàng hóa"
-                              onClick={() => void openOrder(order)}
-                            >
-                              <Eye size={16} />
-                              <span>Xem chi tiết</span>
-                            </AppButton>
-                          )}
                           {order.status !== "cancelled" && (
                             <>
-                              {canEditOrder && (
-                                <AppButton
-                                  variant="ghost"
-
-                                  title="Chỉnh sửa đơn nhập"
-                                  aria-label="Chỉnh sửa đơn nhập"
-                                  disabled={busy}
-                                  onClick={() => void editOrder(order)}
-                                >
-                                  <Pencil size={16} />
-                                  <span>Chỉnh sửa</span>
-                                </AppButton>
-                              )}
                               {canApprove && order.status === "pending" && (
                                 <AppButton
                                   variant="ghost"
@@ -1830,15 +1792,28 @@ export function PurchaseManagement({
                       : "Đợi duyệt"}
                 </div>
               </div>
-              <AppButton
-                variant="ghost"
-
-                onClick={() => {
-                  closePurchaseDetail();
-                }}
-              >
-                <X size={18} />
-              </AppButton>
+              <div style={{ display: "flex", alignItems: "center" }}>
+                {canEditOrder && selectedOrder.status !== "cancelled" && (
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    title="Chỉnh sửa đơn nhập"
+                    aria-label="Chỉnh sửa đơn nhập"
+                    disabled={busy}
+                    onClick={() => void editOrder(selectedOrder)}
+                  >
+                    <Pencil size={16} />
+                  </AppButton>
+                )}
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  aria-label="Đóng chi tiết đơn nhập"
+                  onClick={closePurchaseDetail}
+                >
+                  <X size={18} />
+                </AppButton>
+              </div>
             </div>
             <div className="table-wrap purchase-detail-table-wrap">
               <AppTable

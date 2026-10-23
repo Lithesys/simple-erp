@@ -11,7 +11,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Eye,
   Pencil,
   SlidersHorizontal,
   X,
@@ -737,11 +736,7 @@ export function OrdersManagement({
   function openOrderProduct(item: Line) {
     if (!item.product_id) return;
     window.open(
-      productDetailsHrefForRoute(
-        isMobileRoute,
-        item.sku,
-        item.product_id,
-      ),
+      productDetailsHrefForRoute(isMobileRoute, item.sku, item.product_id),
       "_blank",
       "noopener,noreferrer",
     );
@@ -820,6 +815,9 @@ export function OrdersManagement({
       profit: profitResult.data?.profit ?? selected.profit,
     };
     setSelected(updated);
+    setRows((current) =>
+      current.map((order) => (order.id === updated.id ? updated : order)),
+    );
     const updatedItems = values.items
       .filter((item) => item.quantity > 0)
       .map((item) => ({
@@ -864,6 +862,11 @@ export function OrdersManagement({
         return;
       }
       setSelected({ ...target, status: "cancelled" });
+      setRows((current) =>
+        current.map((order) =>
+          order.id === target.id ? { ...order, status: "cancelled" } : order,
+        ),
+      );
       toast.success("Đã hủy " + target.order_no + " và cộng lại tồn kho.");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
@@ -872,11 +875,7 @@ export function OrdersManagement({
       await queryClient.invalidateQueries({
         queryKey: ["order-product-filter-options"],
       });
-      await load(
-        page,
-        size,
-        filters,
-      );
+      await load(page, size, filters);
     };
     setConfirmRequest({
       title: "Hủy đơn hàng?",
@@ -1002,23 +1001,6 @@ export function OrdersManagement({
           },
         ]
       : []),
-    {
-      key: "actions",
-      label: "",
-      hideable: false,
-      render: (order: Order) => (
-        <AppButton
-          variant="ghost"
-          title="Xem chi tiết"
-          onClick={(event) => {
-            event.stopPropagation();
-            void open(order);
-          }}
-        >
-          <Eye size={16} />
-        </AppButton>
-      ),
-    },
   ];
 
   const detailExportGroups: {
@@ -1882,9 +1864,7 @@ export function OrdersManagement({
                   {formatDateTime(selected.created_at)} ·{" "}
                   {selected.customer_name}
                   {selected.status === "cancelled" && (
-                    <strong
-                      style={{ color: "#b42318", marginInlineStart: 8 }}
-                    >
+                    <strong style={{ color: "#b42318", marginInlineStart: 8 }}>
                       · Đã hủy
                     </strong>
                   )}
@@ -2016,11 +1996,13 @@ export function OrdersManagement({
                       </div>
                       {item.components?.map((component) => (
                         <small key={component.sku}>
-                          ↳ {renderOrderProductLink(
+                          ↳{" "}
+                          {renderOrderProductLink(
                             component.product_name,
                             component.sku,
                             component.product_id,
-                          )}: {" "}
+                          )}
+                          :{" "}
                           {formatQuantity(
                             Number(item.quantity) *
                               component.quantity_per_bundle,
@@ -2165,11 +2147,13 @@ export function OrdersManagement({
                           {item.sku}
                           {item.components?.map((component) => (
                             <div key={component.sku}>
-                              ↳ {renderOrderProductLink(
+                              ↳{" "}
+                              {renderOrderProductLink(
                                 component.product_name,
                                 component.sku,
                                 component.product_id,
-                              )}: {" "}
+                              )}
+                              :{" "}
                               {formatQuantity(
                                 Number(item.quantity) *
                                   component.quantity_per_bundle,

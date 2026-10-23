@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AppSelect } from "@/components/app-select";
 import { DataTable, type DataTableSort } from "@/components/data-table";
+import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
 import { formatDateTime } from "@/lib/date";
@@ -80,6 +81,7 @@ export function AccountManagement() {
   const [activeTotal, setActiveTotal] = useState(0);
   const [roles, setRoles] = useState<Role[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [viewingAccount, setViewingAccount] = useState<Account | null>(null);
   const { register, handleSubmit, reset, control } = useForm<Draft>({
     defaultValues: {
       username: "",
@@ -177,6 +179,7 @@ export function AccountManagement() {
   }, [load]);
   const visible = users;
   function start(user?: Account) {
+    setViewingAccount(null);
     setError("");
     const nextDraft = user
       ? {
@@ -213,6 +216,29 @@ export function AccountManagement() {
       if (!response.ok) {
         setError(body.error || "Không lưu được tài khoản.");
         return;
+      }
+      if (values.id) {
+        const role = roles.find((item) => item.id === values.role_id);
+        setUsers((current) =>
+          current.map((user) =>
+            user.id !== values.id
+              ? user
+              : {
+                  ...user,
+                  email: values.email.trim(),
+                  profile: {
+                    username: values.username.trim(),
+                    display_name: values.display_name.trim(),
+                    is_active: values.is_active,
+                    role_id: values.role_id,
+                    roles: {
+                      id: values.role_id,
+                      name: role?.name || user.profile?.roles?.name || "",
+                    },
+                  },
+                },
+          ),
+        );
       }
       setDraft(null);
       await queryClient.invalidateQueries({ queryKey: ["accounts"] });
@@ -302,6 +328,7 @@ export function AccountManagement() {
                   },
                 }}
                 rows={visible}
+                onRowClick={setViewingAccount}
                 rowKey={(user) => user.id}
                 totalRows={total}
                 empty="Không có tài khoản phù hợp trong trang này."
@@ -376,24 +403,13 @@ export function AccountManagement() {
                     label: "",
                     hideable: false,
                     render: (user: Account) => (
-                      <>
-                        <AppButton
-                          variant="ghost"
-
-                          title="Chỉnh sửa"
-                          onClick={() => start(user)}
-                        >
-                          <Pencil size={15} />
-                        </AppButton>
-                        <AppButton
-                          variant="ghost"
-
-                          title="Xóa"
-                          onClick={() => void remove(user)}
-                        >
-                          <Trash2 size={15} />
-                        </AppButton>
-                      </>
+                      <AppButton
+                        variant="ghost"
+                        title="Xóa"
+                        onClick={() => void remove(user)}
+                      >
+                        <Trash2 size={15} />
+                      </AppButton>
                     ),
                   },
                 ]}
@@ -547,6 +563,80 @@ export function AccountManagement() {
           </section>
         </div>
       )}
+      <EntityDetailModal
+        open={Boolean(viewingAccount)}
+        onClose={() => setViewingAccount(null)}
+        panelClassName="mobile-customer-detail"
+        ariaLabel={`Thông tin tài khoản ${viewingAccount?.email || ""}`}
+        portal
+      >
+        {viewingAccount && (
+          <>
+            <div className="modal-title">
+              <h2>
+                {viewingAccount.profile?.display_name || viewingAccount.email}
+              </h2>
+              <div style={{ display: "flex", alignItems: "center" }}>
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  title="Chỉnh sửa tài khoản"
+                  aria-label="Chỉnh sửa tài khoản"
+                  onClick={() => start(viewingAccount)}
+                >
+                  <Pencil size={16} />
+                </AppButton>
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  aria-label="Đóng thông tin tài khoản"
+                  onClick={() => setViewingAccount(null)}
+                >
+                  <X size={18} />
+                </AppButton>
+              </div>
+            </div>
+            <dl className="mobile-detail-list">
+              <div>
+                <dt>Tên đăng nhập</dt>
+                <dd>{viewingAccount.profile?.username || "Chưa có"}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>{viewingAccount.email}</dd>
+              </div>
+              <div>
+                <dt>Tên hiển thị</dt>
+                <dd>
+                  {viewingAccount.profile?.display_name || "Chưa đặt tên"}
+                </dd>
+              </div>
+              <div>
+                <dt>Vai trò</dt>
+                <dd>
+                  {viewingAccount.profile?.roles?.name || "Chưa gán vai trò"}
+                </dd>
+              </div>
+              <div>
+                <dt>Trạng thái</dt>
+                <dd>
+                  {viewingAccount.profile?.is_active
+                    ? "Đang hoạt động"
+                    : "Đã khóa"}
+                </dd>
+              </div>
+              <div>
+                <dt>Đăng nhập gần nhất</dt>
+                <dd>
+                  {viewingAccount.last_sign_in_at
+                    ? formatDateTime(viewingAccount.last_sign_in_at)
+                    : "Chưa đăng nhập"}
+                </dd>
+              </div>
+            </dl>
+          </>
+        )}
+      </EntityDetailModal>
       <ConfirmDialog
         request={confirmRequest}
         onCancel={() => {
