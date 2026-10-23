@@ -845,7 +845,7 @@ export function StockCheckManagement({
                   ariaLabel="Lọc phiếu kiểm kho theo ngày"
                 />
               </label>
-              <label>
+              <div className="stock-check-filter-field">
                 <span>Mã phiếu hoặc ghi chú</span>
                 <SearchInputField
                   value={query}
@@ -853,8 +853,9 @@ export function StockCheckManagement({
                   onClear={() => updateQuery("")}
                   placeholder="Tìm phiếu kiểm kho"
                   aria-label="Tìm phiếu kiểm kho"
+                  showSearchIcon={false}
                 />
-              </label>
+              </div>
               <label>
                 <span>Trạng thái</span>
                 <select

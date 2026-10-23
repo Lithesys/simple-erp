@@ -37,14 +37,16 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.stock-check-filter-grid label,
+.stock-check-filter-grid > label,
+.stock-check-filter-field,
 .stock-check-product-search,
 .stock-check-note {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
-.stock-check-filter-grid label > span,
+.stock-check-filter-grid > label > span,
+.stock-check-filter-field > span,
 .stock-check-product-search > label,
 .stock-check-note > span {
   color: var(--text-secondary);
