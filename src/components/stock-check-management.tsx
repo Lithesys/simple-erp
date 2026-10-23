@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Check, Eye, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Check,
+  Eye,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
@@ -22,6 +30,7 @@ import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useDebounce } from "@/lib/debounce";
+import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatDateTime } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
@@ -291,6 +300,10 @@ export function StockCheckManagement({
   }
 
   const activeSelected = selected?.id === detailModal.id ? selected : null;
+
+  function productDetailHref(sku: string, productId: string) {
+    return productDetailsHrefForRoute(isMobile, sku, productId);
+  }
 
   function startCreate() {
     setSelected(null);
@@ -738,6 +751,65 @@ export function StockCheckManagement({
 
   return (
     <>
+      {activeSelected && !formOpen && (
+        <article className="print-only stock-check-print">
+          <header className="stock-check-print__header">
+            <h1>Phiếu kiểm kho {activeSelected.stock_check_no}</h1>
+            <p>
+              {formatDateTime(activeSelected.created_at)} ·{" "}
+              {statuses[activeSelected.status]} · {activeSelected.actor_name}
+            </p>
+            {activeSelected.note && <p>Ghi chú: {activeSelected.note}</p>}
+          </header>
+          <table>
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>Mã hàng</th>
+                <th>Tên hàng</th>
+                <th>ĐVT</th>
+                <th>Tồn kho</th>
+                <th>Thực tế</th>
+                <th>SL lệch</th>
+                {canViewCost && <th>Giá trị lệch</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {activeSelected.items.map((item, index) => (
+                <tr key={item.id || `${item.sku}-${index}`}>
+                  <td>{index + 1}</td>
+                  <td>{item.sku}</td>
+                  <td>{item.product_name}</td>
+                  <td>{item.unit}</td>
+                  <td>
+                    {item.stock_before == null
+                      ? "—"
+                      : formatQuantity(item.stock_before)}
+                  </td>
+                  <td>
+                    {item.actual_stock == null
+                      ? "—"
+                      : formatQuantity(item.actual_stock)}
+                  </td>
+                  <td>{formatQuantity(item.applied_delta)}</td>
+                  {canViewCost && (
+                    <td>
+                      {item.value_delta == null
+                        ? "—"
+                        : formatVnd(item.value_delta)}
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {!activeSelected.items.length && (
+                <tr>
+                  <td colSpan={canViewCost ? 8 : 7}>Phiếu chưa có mặt hàng.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </article>
+      )}
       <div className="page-heading">
         <div>
           <h1>Kiểm kho</h1>
@@ -1010,7 +1082,24 @@ export function StockCheckManagement({
                       <tr key={line.product.product_id || line.product.sku}>
                         <td>{index + 1}</td>
                         <td>{line.product.sku}</td>
-                        <td>{line.product.name}</td>
+                        <td>
+                          {line.product.product_id ? (
+                            <a
+                              className="stock-check-product-detail-link"
+                              href={productDetailHref(
+                                line.product.sku,
+                                line.product.product_id,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Mở hàng hóa ${line.product.name} trong tab mới`}
+                            >
+                              {line.product.name}
+                            </a>
+                          ) : (
+                            line.product.name
+                          )}
+                        </td>
                         <td>{line.product.unit}</td>
                         <td className="number-cell">
                           {before == null ? "—" : formatQuantity(before)}
@@ -1140,14 +1229,45 @@ export function StockCheckManagement({
                   {statuses[selected.status]} · {selected.actor_name}
                 </p>
               </div>
-              <AppButton
-                variant="ghost"
-                type="button"
-                aria-label="Đóng"
-                onClick={closeStockCheckDetail}
-              >
-                <X size={18} />
-              </AppButton>
+              <div className="stock-check-detail-header-actions">
+                {selected.status !== "cancelled" &&
+                  canUpdate &&
+                  (selected.status === "draft" || canComplete) && (
+                    <AppButton
+                      variant="ghost"
+                      iconOnly
+                      type="button"
+                      title="Sửa phiếu"
+                      aria-label="Sửa phiếu kiểm kho"
+                      onClick={() => void startEdit(selected)}
+                    >
+                      <Pencil size={16} />
+                    </AppButton>
+                  )}
+                {selected.status === "completed" &&
+                  canDelete &&
+                  canComplete && (
+                    <AppButton
+                      variant="danger"
+                      iconOnly
+                      type="button"
+                      title="Hủy phiếu"
+                      aria-label="Hủy phiếu kiểm kho"
+                      onClick={() => cancelCompleted(selected)}
+                    >
+                      <X size={16} />
+                    </AppButton>
+                  )}
+                <AppButton
+                  variant="ghost"
+                  iconOnly
+                  type="button"
+                  aria-label="Đóng"
+                  onClick={closeStockCheckDetail}
+                >
+                  <X size={18} />
+                </AppButton>
+              </div>
             </div>
             {selected.note && (
               <p className="stock-check-detail-note">{selected.note}</p>
@@ -1171,7 +1291,21 @@ export function StockCheckManagement({
                     <tr key={item.id || `${item.sku}-${index}`}>
                       <td>{index + 1}</td>
                       <td>{item.sku}</td>
-                      <td>{item.product_name}</td>
+                      <td>
+                        {item.product_id ? (
+                          <a
+                            className="stock-check-product-detail-link"
+                            href={productDetailHref(item.sku, item.product_id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Mở hàng hóa ${item.product_name} trong tab mới`}
+                          >
+                            {item.product_name}
+                          </a>
+                        ) : (
+                          item.product_name
+                        )}
+                      </td>
                       <td>{item.unit}</td>
                       <td>
                         {item.stock_before == null
@@ -1222,7 +1356,17 @@ export function StockCheckManagement({
                 ))}
               </div>
             )}
-            <div className="stock-check-form-footer">
+            <div className="stock-check-detail-footer">
+              <AppButton
+                variant="secondary"
+                type="button"
+                onClick={() => window.print()}
+              >
+                <span className="stock-check-detail-footer-label">
+                  <Printer size={15} aria-hidden="true" />
+                  In phiếu
+                </span>
+              </AppButton>
               {canExport && (
                 <AppButton
                   variant="default"
@@ -1232,35 +1376,6 @@ export function StockCheckManagement({
                   Xuất chi tiết
                 </AppButton>
               )}
-              {selected.status !== "cancelled" &&
-                canUpdate &&
-                (selected.status === "draft" || canComplete) && (
-                  <AppButton
-                    variant="default"
-                    type="button"
-                    onClick={() => void startEdit(selected)}
-                  >
-                    <Pencil size={15} />
-                    Sửa phiếu
-                  </AppButton>
-                )}
-              {selected.status === "completed" && canDelete && canComplete && (
-                <AppButton
-                  variant="danger"
-                  type="button"
-                  onClick={() => cancelCompleted(selected)}
-                >
-                  <X size={15} />
-                  Hủy phiếu
-                </AppButton>
-              )}
-              <AppButton
-                variant="secondary"
-                type="button"
-                onClick={closeStockCheckDetail}
-              >
-                Đóng
-              </AppButton>
             </div>
           </>
         )}

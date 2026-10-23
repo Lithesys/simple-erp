@@ -34,15 +34,11 @@ import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { NumberInputField } from "@/components/number-input-field";
 import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import {
-  mobileProductDetailsHref,
-  productDetailsHref,
-} from "@/lib/management-navigation";
+import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
-import { announceAppNavigationStart } from "@/lib/navigation-progress";
 import {
   ConfirmDialog,
   type ConfirmRequest,
@@ -100,6 +96,7 @@ type Line = {
   unit_price: number;
   line_total: number;
   components?: {
+    product_id: string | null;
     sku: string;
     product_name: string;
     unit: string;
@@ -190,7 +187,6 @@ export function OrdersManagement({
   const detailModal = useEntityDetailId();
   const detailOrderId = detailModal.id;
   const isMobileDetailRoute = Boolean(detailOrderId && isMobileRoute);
-  const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]);
@@ -596,7 +592,9 @@ export function OrdersManagement({
             if (!lines.length) return [];
             const componentResult = await supabase
               .from("order_item_components")
-              .select("order_item_id,sku,product_name,unit,quantity_per_bundle")
+              .select(
+                "order_item_id,product_id,sku,product_name,unit,quantity_per_bundle",
+              )
               .in(
                 "order_item_id",
                 lines.map((line) => line.id),
@@ -610,6 +608,7 @@ export function OrdersManagement({
               const existing =
                 componentsByOrderItem.get(component.order_item_id) ?? [];
               existing.push({
+                product_id: component.product_id,
                 sku: component.sku,
                 product_name: component.product_name,
                 unit: component.unit,
@@ -737,11 +736,34 @@ export function OrdersManagement({
 
   function openOrderProduct(item: Line) {
     if (!item.product_id) return;
-    announceAppNavigationStart();
-    router.push(
-      isMobileRoute
-        ? mobileProductDetailsHref(item.product_id)
-        : productDetailsHref(item.sku, item.product_id),
+    window.open(
+      productDetailsHrefForRoute(
+        isMobileRoute,
+        item.sku,
+        item.product_id,
+      ),
+      "_blank",
+      "noopener,noreferrer",
+    );
+  }
+
+  function renderOrderProductLink(
+    name: string,
+    sku: string,
+    productId: string | null | undefined,
+  ) {
+    if (!productId) return name;
+    return (
+      <a
+        href={productDetailsHrefForRoute(isMobileRoute, sku, productId)}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Mở hàng hóa ${name} trong tab mới`}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        {name}
+      </a>
     );
   }
 
@@ -1987,41 +2009,32 @@ export function OrdersManagement({
                       openOrderProduct(item);
                     }}
                   >
-                    {!editing && item.product_id ? (
-                      <div className="order-detail-product">
-                        <div className="order-detail-product-heading">
-                          <strong>{item.product_name}</strong>
-                          <span> - {item.sku}</span>
-                        </div>
-                        {item.components?.map((component) => (
-                          <small key={component.sku}>
-                            ↳ {component.product_name}:{" "}
-                            {formatQuantity(
-                              Number(item.quantity) *
-                                component.quantity_per_bundle,
-                            )}{" "}
-                            {component.unit}
-                          </small>
-                        ))}
+                    <div className="order-detail-product">
+                      <div className="order-detail-product-heading">
+                        <strong>
+                          {renderOrderProductLink(
+                            item.product_name,
+                            item.sku,
+                            item.product_id,
+                          )}
+                        </strong>
+                        <span> - {item.sku}</span>
                       </div>
-                    ) : (
-                      <div className="order-detail-product">
-                        <div className="order-detail-product-heading">
-                          <strong>{item.product_name}</strong>
-                          <span> - {item.sku}</span>
-                        </div>
-                        {item.components?.map((component) => (
-                          <small key={component.sku}>
-                            ↳ {component.product_name}:{" "}
-                            {formatQuantity(
-                              Number(item.quantity) *
-                                component.quantity_per_bundle,
-                            )}{" "}
-                            {component.unit}
-                          </small>
-                        ))}
-                      </div>
-                    )}
+                      {item.components?.map((component) => (
+                        <small key={component.sku}>
+                          ↳ {renderOrderProductLink(
+                            component.product_name,
+                            component.sku,
+                            component.product_id,
+                          )}: {" "}
+                          {formatQuantity(
+                            Number(item.quantity) *
+                              component.quantity_per_bundle,
+                          )}{" "}
+                          {component.unit}
+                        </small>
+                      ))}
+                    </div>
                     <div className="order-detail-line-metrics">
                       <div>
                         <span>Số lượng</span>
@@ -2158,7 +2171,11 @@ export function OrdersManagement({
                           {item.sku}
                           {item.components?.map((component) => (
                             <div key={component.sku}>
-                              ↳ {component.product_name}:{" "}
+                              ↳ {renderOrderProductLink(
+                                component.product_name,
+                                component.sku,
+                                component.product_id,
+                              )}: {" "}
                               {formatQuantity(
                                 Number(item.quantity) *
                                   component.quantity_per_bundle,

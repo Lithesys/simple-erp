@@ -5,6 +5,7 @@ import {
   orderDetailsHref,
   productManagementListHref,
   productDetailsHref,
+  productDetailsHrefForRoute,
   purchaseOrderDetailsHref,
 } from "./management-navigation";
 
@@ -12,6 +13,15 @@ describe("management detail navigation", () => {
   it("filters the product list and requests its detail row", () => {
     expect(productDetailsHref("SKU 10", "product-id")).toBe(
       "/management/products?q=SKU+10&id=product-id",
+    );
+  });
+
+  it("keeps product detail links on the matching desktop or mobile route", () => {
+    expect(productDetailsHrefForRoute(false, "SKU 10", "product-id")).toBe(
+      "/management/products?q=SKU+10&id=product-id",
+    );
+    expect(productDetailsHrefForRoute(true, "SKU 10", "product-id")).toBe(
+      "/mobile/management/products?id=product-id",
     );
   });
 

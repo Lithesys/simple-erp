@@ -54,6 +54,7 @@ import {
 } from "@/components/data-export-controls";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
+import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 
 type PurchaseProduct = {
   id: string;
@@ -82,6 +83,7 @@ type PurchaseLine = {
 type PurchaseFormValues = { purchasedAt: string; lines: PurchaseLine[] };
 type PurchaseItem = {
   id: string;
+  product_id?: string | null;
   sku: string;
   product_name: string;
   unit: string;
@@ -1673,20 +1675,36 @@ export function PurchaseManagement({
                 const product = products.find(
                   (item) => item.id === line.product_id,
                 );
+                const selectedItem = selectedItems.find(
+                  (item) => item.id === line.id,
+                );
                 const name =
                   product?.name ||
-                  selectedItems.find((item) => item.id === line.id)
-                    ?.product_name ||
+                  selectedItem?.product_name ||
                   "Chọn hàng hóa";
+                const sku = product?.sku || selectedItem?.sku || "";
+                const productId = product?.id || selectedItem?.product_id;
                 return (
                   <div className="purchase-line" key={line.id}>
                     <div className="purchase-product-name">
-                      {name}
-                      <small>
-                        {product?.sku ||
-                          selectedItems.find((item) => item.id === line.id)
-                            ?.sku}
-                      </small>
+                      {productId ? (
+                        <a
+                          className="purchase-product-detail-link"
+                          href={productDetailsHrefForRoute(
+                            isMobileRoute,
+                            sku,
+                            productId,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Mở hàng hóa ${name} trong tab mới`}
+                        >
+                          {name}
+                        </a>
+                      ) : (
+                        name
+                      )}
+                      <small>{sku}</small>
                     </div>
                     <div className="purchase-quantity">
                       <NumberInputField
@@ -1890,25 +1908,47 @@ export function PurchaseManagement({
                       </td>
                     </tr>
                   ) : (
-                    selectedItems.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          {item.product_name}
-                          <div className="muted" style={{ fontSize: 11 }}>
-                            {item.sku}
-                          </div>
-                        </td>
-                        <td>
-                          {formatQuantity(Number(item.quantity))} {item.unit}
-                        </td>
-                        {canViewCost && (
-                          <>
-                            <td>{formatVnd(Number(item.unit_cost))}</td>
-                            <td>{formatVnd(Number(item.line_total))}</td>
-                          </>
-                        )}
-                      </tr>
-                    ))
+                    selectedItems.map((item) => {
+                      const productId =
+                        item.product_id ||
+                        products.find((product) => product.sku === item.sku)
+                          ?.id;
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            {productId ? (
+                              <a
+                                className="purchase-product-detail-link"
+                                href={productDetailsHrefForRoute(
+                                  isMobileRoute,
+                                  item.sku,
+                                  productId,
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Mở hàng hóa ${item.product_name} trong tab mới`}
+                              >
+                                {item.product_name}
+                              </a>
+                            ) : (
+                              item.product_name
+                            )}
+                            <div className="muted" style={{ fontSize: 11 }}>
+                              {item.sku}
+                            </div>
+                          </td>
+                          <td>
+                            {formatQuantity(Number(item.quantity))} {item.unit}
+                          </td>
+                          {canViewCost && (
+                            <>
+                              <td>{formatVnd(Number(item.unit_cost))}</td>
+                              <td>{formatVnd(Number(item.line_total))}</td>
+                            </>
+                          )}
+                        </tr>
+                      );
+                    })
                   )}
                   {!detailLoading && !selectedItems.length && (
                     <tr>

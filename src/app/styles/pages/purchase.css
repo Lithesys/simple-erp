@@ -119,6 +119,16 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.purchase-product-detail-link {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.purchase-product-detail-link:hover {
+  color: var(--primary-strong, var(--primary));
+}
 .purchase-product-name small {
   color: var(--text-secondary);
   font-size: 11px;

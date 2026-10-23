@@ -143,9 +143,29 @@
 .stock-check-detail .modal-title {
   flex: 0 0 auto;
 }
+.stock-check-detail-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.stock-check-detail-header-actions > .app-button {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
 .stock-check-form .modal-title p,
 .stock-check-detail .modal-title p {
   margin: 4px 0 0;
+}
+.stock-check-product-detail-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.stock-check-product-detail-link:hover {
+  color: var(--primary-strong, var(--primary));
 }
 .stock-check-product-results {
   display: grid;
@@ -231,6 +251,24 @@
   justify-content: flex-end;
   flex: 0 0 auto;
 }
+.stock-check-detail-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stock-check-detail-footer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.stock-check-form-footer > .app-button,
+.stock-check-detail-footer > .app-button {
+  height: 36px;
+  min-height: 36px;
+  padding-block: 0;
+  white-space: nowrap;
+}
 .stock-check-concurrency-note {
   padding: 10px 12px;
   border-radius: 8px;
@@ -258,6 +296,46 @@
 .stock-check-create-only {
   margin-top: 14px;
   padding: 16px;
+}
+.stock-check-print {
+  page: stock-check;
+  color: #111;
+  background: #fff;
+  font-size: 11px;
+}
+.stock-check-print__header {
+  margin-bottom: 14px;
+}
+.stock-check-print__header h1 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+.stock-check-print__header p {
+  margin: 3px 0;
+}
+.stock-check-print table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.stock-check-print th,
+.stock-check-print td {
+  padding: 6px 8px;
+  border: 1px solid #aeb7c2;
+  text-align: left;
+}
+.stock-check-print th {
+  background: #e2f0ff;
+}
+.stock-check-print th:nth-child(n + 5),
+.stock-check-print td:nth-child(n + 5) {
+  text-align: right;
+}
+
+@media print {
+  @page stock-check {
+    size: A4 landscape;
+    margin: 10mm;
+  }
 }
 
 @media (max-width: 760px) {
@@ -289,9 +367,21 @@
     padding-top: 10px;
     background: var(--surface);
   }
+  .stock-check-detail-footer {
+    position: sticky;
+    bottom: 0;
+    padding-top: 10px;
+    background: var(--surface);
+  }
   .stock-check-form-footer > .app-button {
     flex: 1;
-    min-height: 44px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .stock-check-detail-footer > .app-button {
+    flex: 0 0 auto;
+    height: 36px;
+    min-height: 36px;
   }
   .stock-check-lines {
     min-width: 760px;
