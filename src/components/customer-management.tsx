@@ -36,6 +36,7 @@ import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
 import { usePathname } from "next/navigation";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
@@ -603,7 +604,6 @@ export function CustomerManagement({
         onClose={closeCustomerDetail}
         panelClassName="mobile-customer-detail"
         ariaLabel={`Thông tin khách hàng ${activeCustomer?.name || ""}`}
-        portal
       >
         {activeCustomer && (
           <>
@@ -683,7 +683,6 @@ export function CustomerManagement({
         onClose={closeCustomerDetail}
         panelClassName="mobile-customer-detail"
         ariaLabel="Thông tin khách hàng"
-        portal
       >
         <div className="entity-detail-loading">
           {detailLoading
@@ -707,7 +706,7 @@ export function CustomerManagement({
         }}
       />
       {editing && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <form
             className="modal card"
             role="dialog"
@@ -765,7 +764,7 @@ export function CustomerManagement({
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

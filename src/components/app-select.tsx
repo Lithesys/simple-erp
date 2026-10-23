@@ -79,7 +79,7 @@ const styles: StylesConfig<
   }),
   menu: (base) => ({
     ...base,
-    zIndex: 80,
+    zIndex: "var(--z-modal-popover)",
     marginTop: 4,
     overflow: "hidden",
     border: "1px solid var(--border)",
@@ -88,7 +88,7 @@ const styles: StylesConfig<
     boxShadow: "var(--shadow-card)",
   }),
   menuList: (base) => ({ ...base, padding: 4, maxHeight: 260 }),
-  menuPortal: (base) => ({ ...base, zIndex: 80 }),
+  menuPortal: (base) => ({ ...base, zIndex: "var(--z-modal-popover)" }),
   option: (base, state) => {
     const primaryAction = state.data.appearance === "primary";
     return {

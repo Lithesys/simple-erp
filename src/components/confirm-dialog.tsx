@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ModalLayer } from "@/components/modal-layer";
 
 export type ConfirmRequest = {
   title: string;
@@ -19,7 +20,7 @@ export function ConfirmDialog({
 }) {
   if (!request) return null;
   return (
-    <div
+    <ModalLayer
       className="modal-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
@@ -47,6 +48,6 @@ export function ConfirmDialog({
           </AppButton>
         </div>
       </section>
-    </div>
+    </ModalLayer>
   );
 }

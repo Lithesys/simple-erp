@@ -26,6 +26,7 @@ import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-met
 import { SearchInputField } from "@/components/search-input-field";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
@@ -936,7 +937,7 @@ export function StockCheckManagement({
       )}
 
       {formOpen && (
-        <div
+        <ModalLayer
           className="modal-backdrop stock-check-modal-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy)
@@ -1213,7 +1214,7 @@ export function StockCheckManagement({
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
 
       <EntityDetailModal

@@ -40,6 +40,7 @@ Panel có tìm theo tên và lọc Tất cả / Còn hàng / Hết hàng. Lọc 
 
 ## Thành phần và trạng thái
 
+- Mọi modal và sheet dạng lớp phủ phải render backdrop bằng `ModalLayer`. Component này portal lớp phủ vào `document.body` và sắp xếp các modal đang mở theo thứ tự, để modal mở sau luôn nằm trên modal đang mở trước đó. `--z-modal` trong `tokens.css` là lớp nền chung, `--z-modal-popover` dành cho dropdown/date picker bên trong modal; không đặt z-index riêng cho từng modal.
 - Dùng `AppButton` cho nút; biến thể gồm primary, secondary, ghost, danger và default. Icon dùng `iconLeft`/`iconRight`; kích thước đặc thù giữ qua class bổ sung trên component.
 - `AppButton` cung cấp hover, active, focus-visible và disabled theo token; không dựng style nút mới trong từng màn hình.
 - `AppInput` là primitive của input HTML, có `iconLeft`/`iconRight`; `SearchInputField`, `NumberInputField` và `DateRangeInput` dùng chung primitive này.

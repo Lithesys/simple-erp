@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Download, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
+import { ModalLayer } from "@/components/modal-layer";
 import { AppInput } from "@/components/app-input";
 import { useStableCallback } from "@/lib/use-stable-callback";
 
@@ -161,7 +162,7 @@ export function DataExportFieldModal({
   }
 
   return (
-    <div
+    <ModalLayer
       className="modal-backdrop no-print"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
@@ -262,6 +263,6 @@ export function DataExportFieldModal({
           </div>
         </div>
       </form>
-    </div>
+    </ModalLayer>
   );
 }

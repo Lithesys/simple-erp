@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ModalLayer } from "@/components/modal-layer";
 import { AppInput } from "@/components/app-input";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -334,7 +335,7 @@ export function PriceListManagement() {
         }}
       />
       {renaming && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <form
             className="modal card"
             onSubmit={renameForm.handleSubmit(saveName)}
@@ -365,7 +366,7 @@ export function PriceListManagement() {
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

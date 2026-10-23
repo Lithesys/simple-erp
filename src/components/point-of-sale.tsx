@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ModalLayer } from "@/components/modal-layer";
 import { AppTextarea } from "@/components/app-textarea";
 import { mergeClassNames } from "@/lib/class-names";
 import { ReceiptPrint } from "@/components/receipt-print";
@@ -1062,7 +1063,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         }))}
       />
       {receipt && (
-        <div
+        <ModalLayer
           className="modal-backdrop no-print"
           onClick={() => setReceipt(null)}
         >
@@ -1099,7 +1100,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
               </AppButton>
             </div>
           </div>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

@@ -27,6 +27,7 @@ import {
 } from "@/components/customer-picker";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { DateRangeInput } from "@/components/date-range-input";
 import { InlineEditField } from "@/components/inline-edit-field";
@@ -1272,7 +1273,6 @@ export function DebtManagement({
         onClose={closeDebtDetail}
         panelClassName="activity-linked-record-modal"
         ariaLabel="Chi tiết khoản nợ"
-        portal
       >
         {activeViewingDebt && (
           <>
@@ -1343,7 +1343,6 @@ export function DebtManagement({
         onClose={closeDebtDetail}
         panelClassName="activity-linked-record-modal"
         ariaLabel="Chi tiết khoản nợ"
-        portal
       >
         <div className="entity-detail-loading">
           {!(canRead || canUpdate || canDelete)
@@ -1356,7 +1355,7 @@ export function DebtManagement({
         </div>
       </EntityDetailModal>
       {editing && (
-        <div
+        <ModalLayer
           className="modal-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !busy) setEditing(null);
@@ -1445,10 +1444,10 @@ export function DebtManagement({
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
       {createTypeSource && (
-        <div
+        <ModalLayer
           className="modal-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !typeBusy)
@@ -1505,10 +1504,10 @@ export function DebtManagement({
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
       {typeManagerOpen && (
-        <div
+        <ModalLayer
           className="modal-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !typeBusy)
@@ -1607,7 +1606,7 @@ export function DebtManagement({
               ghi vẫn giữ tên cũ.
             </p>
           </section>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

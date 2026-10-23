@@ -127,9 +127,6 @@
   min-width: 150px;
   text-align: center;
 }
-.stock-check-modal-backdrop {
-  z-index: 1500;
-}
 .stock-check-form,
 .stock-check-detail {
   width: min(1100px, calc(100vw - 32px));

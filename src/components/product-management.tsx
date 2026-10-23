@@ -54,6 +54,7 @@ import {
 } from "@/components/data-export-controls";
 import { usePathname, useRouter } from "next/navigation";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import {
   orderDetailsHref,
@@ -2256,7 +2257,6 @@ export function ProductManagement({
                               presentation={
                                 isMobileDetailRoute ? "inline" : "overlay"
                               }
-                              portal={!isMobileDetailRoute}
                               panelClassName="product-detail-modal"
                               ariaLabel={`Chi tiết hàng hóa ${product.name}`}
                             >
@@ -2824,7 +2824,6 @@ export function ProductManagement({
             onClose={closeProductDetail}
             panelClassName="product-detail-modal"
             ariaLabel="Chi tiết hàng hóa"
-            portal
           >
             <div className="product-detail-loading">
               {detailProductLoading
@@ -2893,7 +2892,7 @@ export function ProductManagement({
         </div>
       </div>
       {draft && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <section className="modal card">
             <div className="modal-title">
               <h2>
@@ -3137,7 +3136,7 @@ export function ProductManagement({
               </div>
             </form>
           </section>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

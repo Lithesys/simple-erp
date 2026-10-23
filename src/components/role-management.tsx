@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Shield, Trash2, X } from "lucide-react";
@@ -370,7 +371,6 @@ export function RoleManagement() {
         open={Boolean(viewingRole)}
         onClose={() => setViewingRole(null)}
         ariaLabel={`Thông tin vai trò ${viewingRole?.name || ""}`}
-        portal
       >
         {viewingRole && (
           <>
@@ -420,7 +420,7 @@ export function RoleManagement() {
         )}
       </EntityDetailModal>
       {editing && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <form className="modal card" onSubmit={handleSubmit(save)}>
             <div className="modal-title">
               <h2>{editing.id ? "Sửa vai trò" : "Tạo vai trò"}</h2>
@@ -509,7 +509,7 @@ export function RoleManagement() {
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
     </>
   );

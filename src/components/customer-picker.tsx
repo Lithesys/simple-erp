@@ -275,7 +275,7 @@ export function CustomerPicker({
               position: "fixed",
               left: 0,
               top: 0,
-              zIndex: 120,
+              zIndex: "var(--z-modal-popover)",
               width: 0,
               maxHeight: 0,
               overflowY: "auto",

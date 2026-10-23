@@ -16,6 +16,7 @@ import {
 import { AppSelect } from "@/components/app-select";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
 import { formatDateTime } from "@/lib/date";
@@ -455,7 +456,7 @@ export function AccountManagement() {
         </div>
       </div>
       {draft && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <section className="modal card">
             <div className="modal-title">
               <h2>{draft.id ? "Cập nhật tài khoản" : "Tạo tài khoản"}</h2>
@@ -561,14 +562,13 @@ export function AccountManagement() {
               </div>
             </form>
           </section>
-        </div>
+        </ModalLayer>
       )}
       <EntityDetailModal
         open={Boolean(viewingAccount)}
         onClose={() => setViewingAccount(null)}
         panelClassName="mobile-customer-detail"
         ariaLabel={`Thông tin tài khoản ${viewingAccount?.email || ""}`}
-        portal
       >
         {viewingAccount && (
           <>

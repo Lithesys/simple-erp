@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
+import { ModalLayer } from "@/components/modal-layer";
 import { mergeClassNames } from "@/lib/class-names";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 
@@ -26,10 +26,10 @@ export function MobileOverlaySheet({
   const dialogRef = useRef<HTMLElement>(null);
   useDialogBehavior(open, dialogRef, onClose);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open) return null;
 
-  return createPortal(
-    <div
+  return (
+    <ModalLayer
       className="mobile-overlay-backdrop"
       data-mobile-overlay-sheet
       onClick={(event) => {
@@ -59,7 +59,6 @@ export function MobileOverlaySheet({
         </header>
         <div className="mobile-overlay-content">{children}</div>
       </section>
-    </div>,
-    document.body,
+    </ModalLayer>
   );
 }

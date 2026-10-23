@@ -1,9 +1,9 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { useRef } from "react";
 import { mergeClassNames } from "@/lib/class-names";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
+import { ModalLayer } from "@/components/modal-layer";
 
 export function EntityDetailModal({
   open,
@@ -13,7 +13,6 @@ export function EntityDetailModal({
   panelClassName,
   ariaLabel,
   presentation = "overlay",
-  portal = false,
   renderWhenClosed = false,
 }: {
   open: boolean;
@@ -23,7 +22,6 @@ export function EntityDetailModal({
   panelClassName?: string;
   ariaLabel?: string;
   presentation?: "overlay" | "inline";
-  portal?: boolean;
   renderWhenClosed?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -32,8 +30,8 @@ export function EntityDetailModal({
   if (!open) return renderWhenClosed ? <>{children}</> : null;
   if (presentation === "inline") return <>{children}</>;
 
-  const modal = (
-    <div
+  return (
+    <ModalLayer
       ref={dialogRef}
       className={mergeClassNames("modal-backdrop no-print", className)}
       onMouseDown={(event) => {
@@ -52,10 +50,6 @@ export function EntityDetailModal({
       ) : (
         children
       )}
-    </div>
+    </ModalLayer>
   );
-
-  if (portal && typeof document !== "undefined")
-    return createPortal(modal, document.body);
-  return modal;
 }

@@ -21,6 +21,7 @@ import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
+import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { MobileSortControl } from "@/components/mobile-sort-control";
@@ -1469,7 +1470,7 @@ export function PurchaseManagement({
       )}
 
       {(createOpen || editingOrderId) && (
-        <div className="modal-backdrop">
+        <ModalLayer className="modal-backdrop">
           <form
             className="modal card purchase-form"
             onSubmit={
@@ -1768,7 +1769,7 @@ export function PurchaseManagement({
               </AppButton>
             </div>
           </form>
-        </div>
+        </ModalLayer>
       )}
 
       <EntityDetailModal
@@ -1776,7 +1777,6 @@ export function PurchaseManagement({
         onClose={closePurchaseDetail}
         panelClassName="purchase-detail-modal"
         ariaLabel={`Chi tiết ${selectedOrder?.purchase_no || "đơn nhập"}`}
-        portal
       >
         {selectedOrder && !editingOrderId && (
           <>
@@ -1974,7 +1974,6 @@ export function PurchaseManagement({
         onClose={closePurchaseDetail}
         panelClassName="purchase-detail-modal"
         ariaLabel="Chi tiết đơn nhập"
-        portal
       >
         {editingOrderId ? (
           <p>Đang mở biểu mẫu chỉnh sửa…</p>
