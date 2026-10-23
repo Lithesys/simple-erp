@@ -114,6 +114,10 @@
   color: var(--text-primary);
   margin-left: 6px;
 }
+.activity-purchase-status {
+  margin-left: 6px;
+  color: var(--text-secondary);
+}
 
 .activity-invoice-note {
   display: grid;

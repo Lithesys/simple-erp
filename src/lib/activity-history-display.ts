@@ -44,8 +44,28 @@ type InvoiceItemPresentation = {
   lineTotal: ActivityHistoryChange | null;
 };
 
+type PurchaseOrderPresentation = {
+  kind: "purchase";
+  purchaseNumber: string;
+  total: ActivityHistoryChange | null;
+  status: ActivityHistoryChange | null;
+};
+
+type PurchaseItemPresentation = {
+  kind: "purchase-item";
+  productName: string;
+  quantity: ActivityHistoryChange | null;
+  unit: ActivityHistoryChange | null;
+  unitCost: ActivityHistoryChange | null;
+  lineTotal: ActivityHistoryChange | null;
+};
+
 export type InvoiceDetailPresentation =
-  InvoiceOrderPresentation | InvoiceItemPresentation | null;
+  | InvoiceOrderPresentation
+  | InvoiceItemPresentation
+  | PurchaseOrderPresentation
+  | PurchaseItemPresentation
+  | null;
 
 function currentValue(change: ActivityHistoryChange | undefined) {
   if (!change) return undefined;
@@ -83,6 +103,33 @@ export function getInvoiceDetailPresentation(
           : savedProductName || detail.entity_label || "Hàng hóa",
       quantity: fields.quantity ?? null,
       unitPrice: fields.unit_price ?? null,
+      lineTotal: fields.line_total ?? null,
+    };
+  }
+
+  if (detail.entity_type === "purchase_orders") {
+    return {
+      kind: "purchase",
+      purchaseNumber: String(
+        detail.entity_label || currentValue(fields.purchase_no) || "",
+      ),
+      total: fields.total ?? null,
+      status: fields.status ?? null,
+    };
+  }
+
+  if (detail.entity_type === "purchase_order_items") {
+    const productName = currentValue(fields.product_name);
+    const savedProductName = detail.product_name?.trim();
+    return {
+      kind: "purchase-item",
+      productName:
+        typeof productName === "string" && productName.trim()
+          ? productName
+          : savedProductName || detail.entity_label || "Hàng hóa",
+      quantity: fields.quantity ?? null,
+      unit: fields.unit ?? null,
+      unitCost: fields.unit_cost ?? null,
       lineTotal: fields.line_total ?? null,
     };
   }

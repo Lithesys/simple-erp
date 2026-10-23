@@ -197,12 +197,12 @@ function formatActivityChange(
 
 function ActivityDetailContent({
   detail,
-  compactInvoice,
+  compactDocument,
 }: {
   detail: ActivityDetail;
-  compactInvoice: boolean;
+  compactDocument: boolean;
 }) {
-  const presentation = compactInvoice
+  const presentation = compactDocument
     ? getInvoiceDetailPresentation(detail)
     : null;
 
@@ -242,7 +242,35 @@ function ActivityDetailContent({
     );
   }
 
-  if (presentation?.kind === "item") {
+  if (presentation?.kind === "purchase") {
+    const total = formatActivityChange(presentation.total, "total");
+    const status = formatActivityChange(presentation.status, "status");
+    return (
+      <section className="activity-details">
+        <div className="activity-details-title">
+          <strong>{detail.action}</strong>
+          <div className="activity-invoice-summary">
+            {presentation.purchaseNumber && (
+              <span>{presentation.purchaseNumber}</span>
+            )}
+            {total && (
+              <strong className="activity-invoice-due">
+                {presentation.purchaseNumber
+                  ? ` - Tổng tiền nhập ${total}`
+                  : `Tổng tiền nhập ${total}`}
+              </strong>
+            )}
+            {status && (
+              <span className="activity-purchase-status">{status}</span>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (presentation?.kind === "item" || presentation?.kind === "purchase-item") {
+    const isPurchaseItem = presentation.kind === "purchase-item";
     const quantityAdjustment =
       detail.action === "Cập nhật" &&
       presentation.quantity?.before !== null &&
@@ -253,13 +281,29 @@ function ActivityDetailContent({
         : null;
     const quantity = formatActivityChange(presentation.quantity, "quantity");
     const unitPriceChange =
-      presentation.unitPrice ??
-      deriveInvoiceUnitPrice(presentation.quantity, presentation.lineTotal);
-    const unitPrice = formatActivityChange(unitPriceChange, "unit_price");
+      presentation.kind === "purchase-item"
+        ? (presentation.unitCost ??
+          deriveInvoiceUnitPrice(presentation.quantity, presentation.lineTotal))
+        : (presentation.unitPrice ??
+          deriveInvoiceUnitPrice(
+            presentation.quantity,
+            presentation.lineTotal,
+          ));
+    const unitPrice = formatActivityChange(
+      unitPriceChange,
+      isPurchaseItem ? "unit_cost" : "unit_price",
+    );
     const lineTotal = formatActivityChange(
       presentation.lineTotal,
       "line_total",
     );
+    const unit =
+      presentation.kind === "purchase-item"
+        ? formatActivityChange(presentation.unit, "unit")
+        : null;
+    const itemQuantity = [quantity, unit && unit !== "—" ? unit : null]
+      .filter(Boolean)
+      .join(" ");
     return (
       <section className="activity-details">
         <p className="activity-invoice-item">
@@ -276,11 +320,13 @@ function ActivityDetailContent({
             </>
           ) : (
             <>
-              {presentation.productName} - <strong>{quantity ?? "—"}</strong>
+              {presentation.productName} -{" "}
+              <strong>{itemQuantity || "—"}</strong>
             </>
           )}
-          {" - "}Đơn giá {unitPrice ?? "—"} - Thành tiền{" "}
-          <strong>{lineTotal ?? "—"}</strong>
+          {" - "}
+          {isPurchaseItem ? "Giá nhập" : "Đơn giá"} {unitPrice ?? "—"} - Thành
+          tiền <strong>{lineTotal ?? "—"}</strong>
         </p>
       </section>
     );
@@ -357,7 +403,9 @@ function ActivityDetails({ row }: { row: ActivityRow }) {
         <ActivityDetailContent
           key={detail.id}
           detail={detail}
-          compactInvoice={row.feature === "Đơn hàng"}
+          compactDocument={
+            row.feature === "Đơn hàng" || row.feature === "Nhập hàng"
+          }
         />
       ))}
       {details.length > 3 && (
