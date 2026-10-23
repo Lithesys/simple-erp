@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
+import { AppPagination } from "@/components/app-pagination";
 import { mergeClassNames } from "@/lib/class-names";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +37,6 @@ import {
 } from "@/lib/date";
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
-import { matchesSearchQuery } from "@/lib/search";
 import { searchProductsLocally } from "@/lib/pos-search-cache";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
@@ -110,6 +110,7 @@ const defaultPurchaseSort: DataTableSort = {
   key: "purchased_at",
   direction: "desc",
 };
+const purchasePageSize = 20;
 
 function localDateTimeValue() {
   return formatDateTimeLocal(new Date());
@@ -137,6 +138,9 @@ export function PurchaseManagement({
   const queryClient = useQueryClient();
   const [products, setProducts] = useState<PurchaseProduct[]>([]);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [page, setPage] = useState(0);
+  const [tableRequestBusy, setTableRequestBusy] = useState(false);
+  const listRequestIdRef = useRef(0);
   const [exportBusy, setExportBusy] = useState(false);
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -193,9 +197,51 @@ export function PurchaseManagement({
   const [productQuery, setProductQuery] = useState("");
   const [activeProductIndex, setActiveProductIndex] = useState(0);
 
+  const updateQuery = useCallback(
+    (value: string) => {
+      setQuery(value);
+      setPage(0);
+    },
+    [setQuery],
+  );
+  const updateProductFilterQuery = useCallback(
+    (value: string) => {
+      setProductFilterQuery(value);
+      setPage(0);
+    },
+    [setProductFilterQuery],
+  );
+  const updateStatusFilters = useCallback(
+    (value: string[]) => {
+      setStatusFilters(value);
+      setPage(0);
+    },
+    [setStatusFilters],
+  );
+  const updateCreatedAtRange = useCallback(
+    (value: { from: string; to: string }) => {
+      setCreatedAtRange(value);
+      setPage(0);
+    },
+    [setCreatedAtRange],
+  );
+  const updateSort = useCallback(
+    (value: DataTableSort) => {
+      setSort(value);
+      setPage(0);
+    },
+    [setSort],
+  );
+
   useEffect(() => {
     const readUrlFilters = (useDefaultsWhenEmpty: boolean) => {
       const params = new URLSearchParams(window.location.search);
+      const requestedPage = Number(params.get("page"));
+      setPage(
+        Number.isFinite(requestedPage) && requestedPage > 0
+          ? Math.floor(requestedPage)
+          : 0,
+      );
       const hasPurchaseFilters = ["q", "product", "status", "from", "to"].some(
         (key) => params.has(key),
       );
@@ -234,7 +280,7 @@ export function PurchaseManagement({
     if (!urlFiltersReady) return;
     const url = new URL(window.location.href);
     const params = url.searchParams;
-    for (const key of ["q", "product", "status", "from", "to"])
+    for (const key of ["q", "product", "status", "from", "to", "page"])
       params.delete(key);
     if (query) params.set("q", query);
     if (productFilterQuery) params.set("product", productFilterQuery);
@@ -243,6 +289,7 @@ export function PurchaseManagement({
     else params.set("status", "all");
     if (createdAtRange.from) params.set("from", createdAtRange.from);
     if (createdAtRange.to) params.set("to", createdAtRange.to);
+    if (page > 0) params.set("page", String(page));
     const next =
       url.pathname + (params.size ? `?${params.toString()}` : "") + url.hash;
     if (
@@ -256,12 +303,66 @@ export function PurchaseManagement({
   }, [
     createdAtRange,
     productFilterQuery,
+    page,
     query,
     statusFilters,
     urlFiltersReady,
   ]);
 
+  const fetchPurchaseOrdersPage = useCallback(
+    async (offset: number, limit: number) => {
+      const result = await supabase.rpc("get_purchase_orders", {
+        p_from: createdAtRange.from || null,
+        p_to: createdAtRange.to || null,
+        p_sort: sort.key,
+        p_direction: sort.direction,
+        p_query: debouncedQuery,
+        p_product_query: debouncedProductFilterQuery,
+        p_statuses: statusFilters,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (result.error) throw result.error;
+      return (result.data || {
+        rows: [],
+        total: 0,
+        payable_total: null,
+      }) as {
+        rows: PurchaseOrder[];
+        total: number;
+        payable_total: number | null;
+      };
+    },
+    [
+      createdAtRange.from,
+      createdAtRange.to,
+      debouncedQuery,
+      debouncedProductFilterQuery,
+      sort.direction,
+      sort.key,
+      statusFilters,
+      supabase,
+    ],
+  );
+
+  const loadAllPurchaseOrders = useCallback(async () => {
+    const allOrders: PurchaseOrder[] = [];
+    let total = 0;
+    let offset = 0;
+    let loadedRows = 0;
+    do {
+      const result = await fetchPurchaseOrdersPage(offset, 100);
+      allOrders.push(...result.rows);
+      total = Number(result.total || 0);
+      loadedRows = result.rows.length;
+      offset += loadedRows;
+    } while (offset < total && loadedRows > 0);
+    return allOrders;
+  }, [fetchPurchaseOrdersPage]);
+
   const load = useCallback(async () => {
+    const requestId = ++listRequestIdRef.current;
+    setTableRequestBusy(true);
     try {
       const [productRows, orderRows] = await Promise.all([
         canCreate || canUpdate
@@ -299,45 +400,52 @@ export function PurchaseManagement({
                 statusFilters,
                 sort.key,
                 sort.direction,
+                page,
+                purchasePageSize,
               ],
-              async () => {
-                const result = await supabase.rpc("get_purchase_orders", {
-                  p_from: createdAtRange.from || null,
-                  p_to: createdAtRange.to || null,
-                  p_sort: sort.key,
-                  p_direction: sort.direction,
-                  p_query: debouncedQuery,
-                  p_product_query: debouncedProductFilterQuery,
-                  p_statuses: statusFilters,
-                });
-                if (result.error) throw result.error;
-                return result.data;
-              },
+              () =>
+                fetchPurchaseOrdersPage(
+                  page * purchasePageSize,
+                  purchasePageSize,
+                ),
             )
           : Promise.resolve([]),
       ]);
+      if (requestId !== listRequestIdRef.current) return;
       setProducts((productRows || []) as PurchaseProduct[]);
       const purchaseData = orderRows as {
         rows?: PurchaseOrder[];
         total?: number;
         payable_total?: number | null;
       } | null;
-      setOrders(purchaseData?.rows || []);
-      setOrderTotal(Number(purchaseData?.total || 0));
+      const nextTotal = Number(purchaseData?.total || 0);
+      setOrderTotal(nextTotal);
       setPayableTotal(
         purchaseData?.payable_total == null
           ? null
           : Number(purchaseData.payable_total),
       );
+      const lastPage = Math.max(0, Math.ceil(nextTotal / purchasePageSize) - 1);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setOrders(purchaseData?.rows || []);
       setError("");
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : "Không tải được dữ liệu nhập hàng.",
-      );
+      if (requestId === listRequestIdRef.current) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Không tải được dữ liệu nhập hàng.",
+        );
+      }
+    } finally {
+      if (requestId === listRequestIdRef.current) {
+        setTableRequestBusy(false);
+        finishInitialLoad();
+      }
     }
-    finishInitialLoad();
   }, [
     canCreate,
     canUpdate,
@@ -348,6 +456,8 @@ export function PurchaseManagement({
     debouncedProductFilterQuery,
     statusFilters,
     sort,
+    page,
+    fetchPurchaseOrdersPage,
     queryClient,
     finishInitialLoad,
     supabase,
@@ -402,19 +512,7 @@ export function PurchaseManagement({
     setFiltersOpen(false),
   );
 
-  const visibleOrders = useMemo(
-    () =>
-      orders.filter(
-        (order) =>
-          (!statusFilters.length || statusFilters.includes(order.status)) &&
-          matchesSearchQuery(order.purchase_no, debouncedQuery) &&
-          matchesSearchQuery(
-            order.product_search || "",
-            debouncedProductFilterQuery,
-          ),
-      ),
-    [orders, debouncedQuery, debouncedProductFilterQuery, statusFilters],
-  );
+  const visibleOrders = orders;
   const purchaseExportColumns = [
     {
       key: "purchase_no",
@@ -488,11 +586,12 @@ export function PurchaseManagement({
     setExportBusy(true);
     setExportError("");
     try {
+      const exportOrders = await loadAllPurchaseOrders();
       downloadCsvFile(
         "don-nhap-tong-quan.csv",
-        createCsv(columns, visibleOrders),
+        createCsv(columns, exportOrders),
       );
-      toast.success(`Đã xuất ${visibleOrders.length} đơn nhập.`);
+      toast.success(`Đã xuất ${exportOrders.length} đơn nhập.`);
     } catch (caught) {
       const message =
         caught instanceof Error
@@ -516,9 +615,10 @@ export function PurchaseManagement({
       setExportBusy(true);
       setExportError("");
       try {
+        const exportOrders = await loadAllPurchaseOrders();
         const itemsByOrder = new Map<string, PurchaseItem[]>();
-        for (let offset = 0; offset < visibleOrders.length; offset += 10) {
-          const batch = visibleOrders.slice(offset, offset + 10);
+        for (let offset = 0; offset < exportOrders.length; offset += 10) {
+          const batch = exportOrders.slice(offset, offset + 10);
           const results = await Promise.all(
             batch.map(async (order) => {
               const result = await supabase.rpc("get_purchase_order_items", {
@@ -532,7 +632,7 @@ export function PurchaseManagement({
             itemsByOrder.set(orderId, items);
         }
         const rows: PurchaseExportRow[] = [];
-        for (const order of visibleOrders) {
+        for (const order of exportOrders) {
           const items = itemsByOrder.get(order.id) ?? [];
           if (items.length) {
             for (const item of items) rows.push({ order, item });
@@ -587,7 +687,7 @@ export function PurchaseManagement({
         );
         setDetailExportOpen(false);
         toast.success(
-          `Đã xuất ${rows.length} dòng từ ${visibleOrders.length} đơn nhập.`,
+          `Đã xuất ${rows.length} dòng từ ${exportOrders.length} đơn nhập.`,
         );
       } catch (caught) {
         const message =
@@ -1101,7 +1201,7 @@ export function PurchaseManagement({
                 start={createdAtRange.from}
                 end={createdAtRange.to}
                 ariaLabel="Lọc đơn nhập theo ngày tạo"
-                onChange={(from, to) => setCreatedAtRange({ from, to })}
+                onChange={(from, to) => updateCreatedAtRange({ from, to })}
               />
             </div>
             <AppButton
@@ -1163,8 +1263,8 @@ export function PurchaseManagement({
                         aria-label="Tìm mã đơn nhập"
                         placeholder="Mã đơn nhập"
                         value={query}
-                        onChange={setQuery}
-                        onClear={() => setQuery("")}
+                        onChange={updateQuery}
+                        onClear={() => updateQuery("")}
                       />
                     </label>
                     <label className="form-label">
@@ -1174,8 +1274,8 @@ export function PurchaseManagement({
                         aria-label="Tìm hàng hóa trong đơn nhập"
                         placeholder="Tìm tên hoặc mã hàng hóa"
                         value={productFilterQuery}
-                        onChange={setProductFilterQuery}
-                        onClear={() => setProductFilterQuery("")}
+                        onChange={updateProductFilterQuery}
+                        onClear={() => updateProductFilterQuery("")}
                       />
                     </label>
                   </div>
@@ -1185,7 +1285,7 @@ export function PurchaseManagement({
                       ariaLabel="Trạng thái đơn nhập"
                       isMulti
                       value={statusFilters}
-                      onChange={setStatusFilters}
+                      onChange={updateStatusFilters}
                       options={[
                         { value: "pending", label: "Đợi duyệt" },
                         { value: "received", label: "Đã nhập hàng" },
@@ -1230,7 +1330,7 @@ export function PurchaseManagement({
                       { key: "status", label: "Trạng thái" },
                     ]}
                     sort={sort}
-                    onChange={setSort}
+                    onChange={updateSort}
                   />
                   {visibleOrders.length ? (
                     visibleOrders.map((order) => (
@@ -1323,7 +1423,7 @@ export function PurchaseManagement({
                   onVisibleColumnsChange={setVisibleColumnKeys}
                   serverSort={{
                     value: sort,
-                    onChange: setSort,
+                    onChange: updateSort,
                   }}
                   rows={visibleOrders}
                   rowKey={(order) => order.id}
@@ -1438,6 +1538,13 @@ export function PurchaseManagement({
                   ]}
                 />
               </div>
+              <AppPagination
+                page={page}
+                pageSize={purchasePageSize}
+                totalRows={orderTotal}
+                onPageChange={setPage}
+                disabled={tableRequestBusy}
+              />
             </section>
           ))}
         {!canListOrders && (
