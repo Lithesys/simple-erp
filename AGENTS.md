@@ -12,6 +12,10 @@ Use `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, an
 
 Follow the formatter and linter selected for the project, and commit their configuration with the source. Until then, use consistent indentation within each file, descriptive names, and small modules with one clear responsibility. Use `PascalCase` for types/components where the language ecosystem expects it, and `camelCase` for variables and functions; follow established framework conventions when they are added.
 
+## Required Table Components
+
+Before creating or changing any table, read and follow [the required table guidelines](docs/table-guidelines.md). Row-detail clicks, pagination, left filter panels, and table toolbars must use shared components; if a shared component is missing, extract or extend it in the same change before adding page-specific markup. Update the table guidelines and component reference when the shared contract changes.
+
 ## Testing Guidelines
 
 Vitest is used for unit tests (`npm test`). Add focused unit tests with new behavior and bug fixes, and document how to run them.

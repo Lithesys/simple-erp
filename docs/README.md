@@ -9,6 +9,7 @@
 - [Functions](./functions/README.md): mô tả các nhóm function nghiệp vụ và RPC.
 - [Database migrations](./database-migrations.md): quy trình apply schema từ xa, chuẩn bị rollback và xác minh migration history.
 - [UI components](./components/README.md): field, filter, bảng, button, dialog, menu và màn hình dùng chung.
+- [Quy chuẩn bắt buộc về bảng](./table-guidelines.md): row detail, phân trang, filter sidebar và toolbar phải dùng component chung.
 - [Execution plan 2026-10-07 - 05](./plans/2026-10-07%20-%2005.txt): backlog gần nhất cho POS, nhập hàng và đơn hàng.
 - [Execution plan 2026-10-08 - 02](./plans/2026-10-08%20-%2002.txt): bộ lọc ngày, Dashboard, bảng dữ liệu và các chỉnh sửa quản lý.
 

@@ -14,15 +14,19 @@ Tài liệu này mô tả các component dùng chung, quy ước CSS và cách g
 
 ## Filter và tìm kiếm
 
-- **Filter tĩnh/sidebar** — ghép các field trong `.product-filters` hoặc layout riêng của trang. Dùng `.filter-label`, `.filter-group` để chia nhóm và giữ filter đồng hành với nội dung bảng trên màn hình lớn.
+- **Filter sidebar của bảng** — bắt buộc theo [quy chuẩn bảng](../table-guidelines.md). Các wrapper hiện có còn một số cấu trúc theo trang; khi tạo hoặc thay đổi sidebar, trích xuất/dùng wrapper React chung trong `src/components/` cùng thay đổi. Không mở rộng markup sidebar riêng theo trang.
 - **Filter có popover** — dùng khi filter cần mở theo yêu cầu, như trang Đơn hàng và Nhập hàng. Nút trigger hiển thị kính lúp và `SlidersHorizontal`; popover neo dưới khung filter bằng `.orders-filter-panel`. Quản lý `aria-expanded`/`aria-controls`, đóng khi nhấn Escape hoặc bấm ra ngoài, và giữ các field draft hoặc cập nhật tức thời theo hành vi nghiệp vụ của trang. Filter ngày của Nhập hàng lọc theo `created_at`, tách biệt với ngày nhập/duyệt; xem hợp đồng tại [RPC functions](../functions/README.md).
 - **`CustomerPicker`** ([source](../../src/components/customer-picker.tsx)) — trường tên khách hàng với gợi ý từ danh bạ, chọn bằng bàn phím, có thể nhập khách lẻ, và tùy chọn hiển thị số điện thoại/địa chỉ. Quyền bật gợi ý và quyền truy cập dữ liệu do màn hình gọi quyết định.
 - **`SearchInputField`** cũng là primitive tìm kiếm trong filter, POS và picker; tránh tự dựng icon kính lúp và nút xóa riêng nếu component hiện tại đáp ứng.
 
 ## Bảng và dữ liệu
 
+Mọi bảng phải tuân theo [quy chuẩn bắt buộc về bảng](../table-guidelines.md), gồm row detail, pagination, filter sidebar và toolbar.
+
 - **`AppTable`** ([source](../../src/components/app-table.tsx)) — bảng dùng chung có các slot `heading`, `toolbarSummary`, `tools` và `summary`. `AppTable.Header` nhận cột với `title`, `sortable`, `draggable`, `align`, và `total`; truyền `sort`, `onSortChange`, `onColumnMove` để bật sort API và kéo thả cột. `AppTable.Body` nhận `rows`, `columns`, `rowKey`, trạng thái `empty`, và tùy chọn `renderRow`/`renderCell` cho dòng đặc thù. Dùng `AppTable.Row`/`AppTable.Cell` khi tự dựng markup; zebra mặc định dùng dòng lẻ trong suốt và dòng chẵn xanh nhạt trong suốt, có thể tắt bằng `striped={false}`.
 - **`DataTable`** ([source](../../src/components/data-table.tsx)) — tiện ích nghiệp vụ xây trên `AppTable`, giữ menu ẩn/hiện cột, thứ tự cột lưu theo từng bảng, menu gom thao tác và sort API. Cấu hình qua `DataColumn<T>`; `value` bật sort mặc định, `sortable: false` tắt sort, `draggable: false` giữ cố định cột. Dùng `total` cho tổng API từng cột (`summary` vẫn được hỗ trợ tương thích), `totalRows` cho số kết quả API, `toolbarSummary` cho số liệu trên thanh công cụ, và `summary` cho nội dung tổng kết phía dưới bảng.
+- **`AppPagination`** ([source](../../src/components/app-pagination.tsx)) — phân trang dùng chung, nhận chỉ số trang từ 0 cùng page size và tổng số dòng.
+- **`MobileTableToolbarMetrics`** ([source](../../src/components/mobile-table-toolbar-metrics.tsx)) — summary dạng metric cards dùng chung trên mobile.
 - Bảng tự dựng bằng `AppTable` có thể truyền `<thead>`/`<tbody>` riêng hoặc dùng `AppTable.Header`/`AppTable.Body`. Tổng của tập dữ liệu có phân trang hoặc giới hạn phải đến từ API; chỉ giữ phép cộng phía trình duyệt cho dữ liệu chi tiết đã tải đầy đủ hoặc giá trị đang thay đổi trong form.
 
 ```tsx

@@ -1,0 +1,16 @@
+*Feature:
+- Thêm trang "Lịch sử thao tác" của người dùng bao gồm:
+	- CRUD hàng hoá:
+		- Với chỉnh hàng tồn vẫn sẽ báo là chỉnh hàng tồn thay vì báo tạo phiếu KK.
+	- CRUD đơn hàng:
+		- Báo chi tiết theo từng dòng nếu sửa số lượng nhiều hàng hoá.
+	- CRUD nhập hàng:
+	- CRUD đơn nợ:
+	- Login/Logout kèm tên thiết bị
+- Sử dụng pagination và các feature khác như các table có sẵn.
+- Sử dụng lodash/deep compare để so sánh thay đổi của entity
+- Thiết kế như trong ảnh:
+	- Không bao gồm nút Lọc. Tạo sẵn bộ lọc bên trái giống các trang khác
+	- Không bao gồm phần "Tìm kiếm thiết lập" phía trên
+	- Từ khoá sẽ tìm theo "Tính năng", "Nhân viên", "Chi tiết"
+- Đưa daterange lên đầu
