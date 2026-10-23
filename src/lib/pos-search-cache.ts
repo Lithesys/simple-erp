@@ -19,6 +19,19 @@ export type PosSearchData = {
   savedAt: number;
 };
 
+export function searchProductsLocally<T extends Pick<Product, "name" | "sku">>(
+  products: T[],
+  query: string,
+  limit = 8,
+) {
+  if (!query.trim()) return [];
+  return products
+    .filter((product) =>
+      matchesSearchQuery(`${product.name} ${product.sku}`, query),
+    )
+    .slice(0, limit);
+}
+
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
   return new Promise((resolve, reject) => {
@@ -73,6 +86,15 @@ export async function readPosSearchCache(userId: string) {
   const cache = (await read<PosSearchData>(cacheKey(userId)))?.value ?? null;
   loadedCaches.set(userId, cache);
   return cache;
+}
+
+export async function readPosSearchProducts(supabase: SupabaseClient) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.user.id) return null;
+  const cache = await readPosSearchCache(session.user.id);
+  return cache?.products ?? null;
 }
 
 export async function writePosSearchCache(

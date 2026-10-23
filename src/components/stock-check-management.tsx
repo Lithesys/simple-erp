@@ -2,15 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import {
-  Ban,
-  Check,
-  Pencil,
-  Plus,
-  Printer,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Ban, Check, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
@@ -31,6 +23,10 @@ import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useDebounce } from "@/lib/debounce";
+import {
+  readPosSearchProducts,
+  searchProductsLocally,
+} from "@/lib/pos-search-cache";
 import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatDateTime } from "@/lib/date";
@@ -156,6 +152,10 @@ export function StockCheckManagement({
   const [productQuery, setProductQuery] = useState("");
   const productQueryDebounced = useDebounce(productQuery);
   const [products, setProducts] = useState<StockCheckProduct[]>([]);
+  const [cachedProducts, setCachedProducts] = useState<StockCheckProduct[]>([]);
+  const [loadedProductQuery, setLoadedProductQuery] = useState<string | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -259,13 +259,51 @@ export function StockCheckManagement({
   useEffect(() => {
     if (!formOpen) return;
     let active = true;
-    void (async () => {
-      const result = await supabase.rpc("get_stock_check_products", {
-        p_query: productQueryDebounced,
+    void readPosSearchProducts(supabase)
+      .then((cachedProducts) => {
+        if (!active || !cachedProducts) return;
+        const cachedOptions = cachedProducts
+          .filter((product) => product.is_active && product.kind === "product")
+          .map((product) => ({
+            id: product.id,
+            sku: product.sku,
+            name: product.name,
+            unit: product.unit,
+            stock: product.stock,
+            unit_cost:
+              canViewCost && product.product_costs
+                ? product.product_costs.cost
+                : null,
+          }));
+        setCachedProducts(cachedOptions);
+      })
+      .catch(() => {
+        // The local cache is an optional instant-search layer.
       });
-      if (!active) return;
-      if (result.error) setError(result.error.message);
-      else setProducts((result.data || []) as StockCheckProduct[]);
+    return () => {
+      active = false;
+    };
+  }, [canViewCost, formOpen, supabase]);
+  useEffect(() => {
+    if (!formOpen) return;
+    let active = true;
+    void (async () => {
+      try {
+        const result = await supabase.rpc("get_stock_check_products", {
+          p_query: productQueryDebounced,
+        });
+        if (!active) return;
+        if (result.error) setError(result.error.message);
+        else setProducts((result.data || []) as StockCheckProduct[]);
+      } catch (caught) {
+        if (!active) return;
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Không tìm được hàng hóa.",
+        );
+      }
+      if (active) setLoadedProductQuery(productQueryDebounced);
     })();
     return () => {
       active = false;
@@ -301,6 +339,22 @@ export function StockCheckManagement({
   }
 
   const activeSelected = selected?.id === detailModal.id ? selected : null;
+  const productSearchLoading =
+    productQuery !== productQueryDebounced ||
+    loadedProductQuery !== productQueryDebounced;
+  const visibleSearchProducts = useMemo(() => {
+    const allProducts = new Map(
+      cachedProducts.map((product) => [product.id, product]),
+    );
+    for (const product of products) allProducts.set(product.id, product);
+    return searchProductsLocally(
+      [...allProducts.values()].filter(
+        (product) =>
+          !lines.some((line) => line.product.product_id === product.id),
+      ),
+      productQuery,
+    );
+  }, [cachedProducts, lines, productQuery, products]);
 
   function productDetailHref(sku: string, productId: string) {
     return productDetailsHrefForRoute(isMobile, sku, productId);
@@ -992,38 +1046,35 @@ export function StockCheckManagement({
                 placeholder="Tìm theo mã hoặc tên hàng"
                 aria-label="Tìm hàng hóa để kiểm kho"
               />
-              {!!productQueryDebounced && (
+              {!!productQuery.trim() && (
                 <div
                   className="stock-check-product-results"
                   role="listbox"
                   aria-label="Kết quả hàng hóa"
                 >
-                  {products
-                    .filter(
-                      (product) =>
-                        !lines.some(
-                          (line) => line.product.product_id === product.id,
-                        ),
-                    )
-                    .map((product) => (
-                      <AppButton
-                        variant="ghost"
-                        key={product.id}
-                        type="button"
-                        role="option"
-                        onClick={() => addProduct(product)}
-                      >
-                        <span>
-                          <strong>{product.name}</strong>
-                          <small>
-                            {product.sku} · {product.unit}
-                          </small>
-                        </span>
-                        <span>Tồn: {formatQuantity(product.stock)}</span>
-                      </AppButton>
-                    ))}
-                  {!products.length && (
-                    <p className="muted">Không tìm thấy hàng hóa.</p>
+                  {visibleSearchProducts.map((product) => (
+                    <AppButton
+                      variant="ghost"
+                      key={product.id}
+                      type="button"
+                      role="option"
+                      onClick={() => addProduct(product)}
+                    >
+                      <span>
+                        <strong>{product.name}</strong>
+                        <small>
+                          {product.sku} · {product.unit}
+                        </small>
+                      </span>
+                      <span>Tồn: {formatQuantity(product.stock)}</span>
+                    </AppButton>
+                  ))}
+                  {!visibleSearchProducts.length && (
+                    <p className="muted">
+                      {productSearchLoading
+                        ? "Đang tìm hàng hóa…"
+                        : "Không tìm thấy hàng hóa."}
+                    </p>
                   )}
                 </div>
               )}

@@ -19,7 +19,6 @@ import { NumberInputField } from "@/components/number-input-field";
 import { PosCartLine } from "@/components/pos-cart-line";
 import { formatDateTime } from "@/lib/date";
 import { AppSelect } from "@/components/app-select";
-import { matchesSearchQuery } from "@/lib/search";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
@@ -34,6 +33,7 @@ import {
 import {
   clearPosSearchCache,
   readPosSearchCache,
+  searchProductsLocally,
   syncPosSearchData,
 } from "@/lib/pos-search-cache";
 
@@ -381,10 +381,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     setSaleValue("listId", defaultListId);
   }, [orderTabsReady, listId, priceLists, setSaleValue]);
   const filtered = useMemo(() => {
-    if (!query.trim()) return [];
-    return products
-      .filter((item) => matchesSearchQuery(`${item.name} ${item.sku}`, query))
-      .slice(0, 8);
+    return searchProductsLocally(products, query);
   }, [products, query]);
   const rawSubtotal = cart.reduce(
     (sum, item) => sum + Math.round(item.price * item.quantity),
@@ -1106,4 +1103,3 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     </>
   );
 }
-

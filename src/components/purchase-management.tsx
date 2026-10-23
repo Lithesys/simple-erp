@@ -37,6 +37,7 @@ import {
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
 import { matchesSearchQuery } from "@/lib/search";
+import { searchProductsLocally } from "@/lib/pos-search-cache";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
   ConfirmDialog,
@@ -190,7 +191,6 @@ export function PurchaseManagement({
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const [productQuery, setProductQuery] = useState("");
-  const debouncedProductQuery = useDebounce(productQuery);
   const [activeProductIndex, setActiveProductIndex] = useState(0);
 
   useEffect(() => {
@@ -614,19 +614,16 @@ export function PurchaseManagement({
   );
 
   const availableProducts = useMemo(() => {
-    return products
-      .filter(
+    return searchProductsLocally(
+      products.filter(
         (product) =>
           !(editingOrderId ? editLines : lines).some(
             (line) => line.product_id === product.id,
-          ) &&
-          matchesSearchQuery(
-            `${product.name} ${product.sku}`,
-            debouncedProductQuery,
           ),
-      )
-      .slice(0, 8);
-  }, [products, debouncedProductQuery, editingOrderId, editLines, lines]);
+      ),
+      productQuery,
+    );
+  }, [products, productQuery, editingOrderId, editLines, lines]);
 
   function startCreate() {
     if (!canCreate) return;
@@ -1567,7 +1564,6 @@ export function PurchaseManagement({
                     }
                     if (
                       event.key === "Enter" &&
-                      debouncedProductQuery === productQuery &&
                       availableProducts[activeProductIndex]
                     ) {
                       event.preventDefault();

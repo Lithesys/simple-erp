@@ -6,7 +6,7 @@ import { mergeClassNames } from "@/lib/class-names";
 import { AppTable } from "@/components/app-table";
 import { ReceiptPrint } from "@/components/receipt-print";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -47,6 +47,10 @@ import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
+import {
+  readPosSearchProducts,
+  searchProductsLocally,
+} from "@/lib/pos-search-cache";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
@@ -216,6 +220,9 @@ export function OrdersManagement({
   const [productOptions, setProductOptions] = useState<ProductFilterOption[]>(
     [],
   );
+  const [cachedProducts, setCachedProducts] = useState<
+    { sku: string; name: string }[]
+  >([]);
   const [loadedProductSearch, setLoadedProductSearch] = useState<string | null>(
     null,
   );
@@ -225,9 +232,37 @@ export function OrdersManagement({
     address: "",
   });
   const debouncedProductSearch = useDebounce(productSearch);
+  const localProductOptions = useMemo(
+    () =>
+      searchProductsLocally(cachedProducts, productSearch).map((product) => ({
+        sku: product.sku,
+        product_name: product.name,
+      })),
+    [cachedProducts, productSearch],
+  );
+  const visibleProductOptions = useMemo(() => {
+    const options = new Map<string, ProductFilterOption>();
+    for (const product of localProductOptions)
+      if (!options.has(product.sku)) options.set(product.sku, product);
+    const currentRemoteOptions =
+      loadedProductSearch === safeFilterText(debouncedProductSearch) &&
+      safeFilterText(productSearch) === safeFilterText(debouncedProductSearch)
+        ? productOptions
+        : [];
+    for (const product of currentRemoteOptions)
+      if (!options.has(product.sku)) options.set(product.sku, product);
+    return [...options.values()];
+  }, [
+    debouncedProductSearch,
+    loadedProductSearch,
+    localProductOptions,
+    productOptions,
+    productSearch,
+  ]);
   const productOptionsLoading =
-    loadedProductSearch !== safeFilterText(debouncedProductSearch) ||
-    safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch);
+    visibleProductOptions.length === 0 &&
+    (loadedProductSearch !== safeFilterText(debouncedProductSearch) ||
+      safeFilterText(productSearch) !== safeFilterText(debouncedProductSearch));
   const [selected, setSelected] = useState<Order | null>(null);
   const loadedDetailOrderIdRef = useRef<string | null>(null);
   const detailRequestIdRef = useRef(0);
@@ -505,6 +540,18 @@ export function OrdersManagement({
   useEffect(() => {
     if (!filtersOpen) return;
     let active = true;
+    void readPosSearchProducts(supabase)
+      .then((products) => {
+        if (!active || !products) return;
+        setCachedProducts(
+          products
+            .filter((product) => product.is_active)
+            .map(({ sku, name }) => ({ sku, name })),
+        );
+      })
+      .catch(() => {
+        // The local cache is an optional instant-search layer.
+      });
     const term = safeFilterText(debouncedProductSearch);
     queryClient
       .fetchQuery({
@@ -1489,8 +1536,8 @@ export function OrdersManagement({
                         >
                           {productOptionsLoading ? (
                             <span className="muted">Đang tải sản phẩm…</span>
-                          ) : productOptions.length ? (
-                            productOptions.map((product) => {
+                          ) : visibleProductOptions.length ? (
+                            visibleProductOptions.map((product) => {
                               const checked = draftFilters.productSkus.includes(
                                 product.sku,
                               );
@@ -1539,9 +1586,15 @@ export function OrdersManagement({
                               title={`Bỏ ${sku}`}
                               onClick={() => toggleProduct(sku)}
                             >
-                              {productOptions.find(
-                                (product) => product.sku === sku,
-                              )?.product_name || sku}
+                              <span className="orders-product-chip-label">
+                                {productOptions.find(
+                                  (product) => product.sku === sku,
+                                )?.product_name ||
+                                  cachedProducts.find(
+                                    (product) => product.sku === sku,
+                                  )?.name ||
+                                  sku}
+                              </span>
                               <X size={13} aria-hidden="true" />
                             </AppButton>
                           ))}

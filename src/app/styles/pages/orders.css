@@ -341,6 +341,13 @@
   color: var(--text-primary);
   font-size: var(--font-size-sm);
 }
+.orders-product-chip-label {
+  min-width: 0;
+  max-width: min(24rem, calc(100vw - 140px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .orders-product-chip svg {
   flex: none;
   color: var(--text-secondary);
