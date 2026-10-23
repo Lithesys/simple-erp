@@ -42,6 +42,10 @@ The prepared rollback for [20261010081009_allow_negative_inventory_sales.sql](..
 
 The migration [20261022100312_soft_cancel_orders_restore_products.sql](../migrations/20261022100312_soft_cancel_orders_restore_products.sql) adds the product status filter and reactivation RPC, converts order deletion RPCs to irreversible cancellation, and blocks hard deletes and reopening canceled orders. Cancellation restores sold quantities to stock and retains the order and item snapshots. The rollback [20261022100312_soft_cancel_orders_restore_products.sql](../rollbacks/20261022100312_soft_cancel_orders_restore_products.sql) restores hard-delete behavior; review the warning in that script before applying it.
 
+## Order line editing
+
+The migration [20261023073328_edit_order_line_management.sql](../migrations/20261023073328_edit_order_line_management.sql) lets `edit_order` receive the final set of order lines, so an authorized editor can add products, update quantities and prices, or remove lines. New products are checked against current catalog and combo data; additions require `products.read`. Inventory deltas, order-item snapshots, totals, and audit records are committed atomically while stock rows are locked in stable order. The rollback [20261023073328_edit_order_line_management.sql](../rollbacks/20261023073328_edit_order_line_management.sql) restores the previous RPC, which only updates and removes existing lines.
+
 ## Reading inactive products
 
 The migration [20261023025527_products_read_inactive_products.sql](../migrations/20261023025527_products_read_inactive_products.sql) lets `products.read` users view inactive products while preserving the separate `products.archive` requirement for archiving and reactivation. The rollback [20261023025527_products_read_inactive_products.sql](../rollbacks/20261023025527_products_read_inactive_products.sql) restores the previous RLS policy. The regression test [products_read_inactive.sql](../tests/products_read_inactive.sql) verifies read access, status-filter results, and denied reactivation without the lifecycle permission.

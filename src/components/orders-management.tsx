@@ -12,7 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
+  Plus,
   SlidersHorizontal,
+  Trash2,
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -48,9 +50,14 @@ import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
 import {
+  attachProductBundleItems,
+  hasSellableBundleItems,
+} from "@/lib/product-bundles";
+import {
   readPosSearchProducts,
   searchProductsLocally,
 } from "@/lib/pos-search-cache";
+import type { Product } from "@/lib/types";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
@@ -79,6 +86,7 @@ type Order = {
   customer_address: string;
   note?: string;
   price_list_name: string;
+  price_list_id?: string | null;
   subtotal: number;
   discount: number;
   total: number;
@@ -98,6 +106,7 @@ type Line = {
   quantity: number;
   unit_price: number;
   line_total: number;
+  is_new?: boolean;
   components?: {
     product_id: string | null;
     sku: string;
@@ -172,6 +181,7 @@ const normalizeOrderUnitPrice = (value: number | string) =>
 
 export function OrdersManagement({
   canReadAll,
+  canReadProducts,
   canViewProfit,
   canCancel,
   canEdit,
@@ -179,6 +189,7 @@ export function OrdersManagement({
   userId,
 }: {
   canReadAll: boolean;
+  canReadProducts: boolean;
   canViewProfit: boolean;
   canCancel: boolean;
   canEdit: boolean;
@@ -223,6 +234,9 @@ export function OrdersManagement({
   const [cachedProducts, setCachedProducts] = useState<
     { sku: string; name: string }[]
   >([]);
+  const [editProductCatalog, setEditProductCatalog] = useState<Product[]>([]);
+  const [editProductCatalogReady, setEditProductCatalogReady] = useState(false);
+  const [editProductSearch, setEditProductSearch] = useState("");
   const [loadedProductSearch, setLoadedProductSearch] = useState<string | null>(
     null,
   );
@@ -239,6 +253,10 @@ export function OrdersManagement({
         product_name: product.name,
       })),
     [cachedProducts, productSearch],
+  );
+  const editProductOptions = useMemo(
+    () => searchProductsLocally(editProductCatalog, editProductSearch, 8),
+    [editProductCatalog, editProductSearch],
   );
   const visibleProductOptions = useMemo(() => {
     const options = new Map<string, ProductFilterOption>();
@@ -584,6 +602,55 @@ export function OrdersManagement({
     };
   }, [debouncedProductSearch, filtersOpen, queryClient, supabase, userId]);
   useEffect(() => {
+    if (!editing || !canReadProducts) {
+      setEditProductSearch("");
+      return;
+    }
+    let active = true;
+    setEditProductCatalogReady(false);
+    void (async () => {
+      const cached = await readPosSearchProducts(supabase).catch(() => null);
+      if (!active) return;
+      if (cached?.length) {
+        setEditProductCatalog(cached.filter((product) => product.is_active));
+        setEditProductCatalogReady(true);
+        return;
+      }
+      const products = await queryClient.fetchQuery({
+        queryKey: ["pos-products"],
+        staleTime: 30_000,
+        queryFn: async () => {
+          const all: Product[] = [];
+          for (let offset = 0; ; offset += 500) {
+            const result = await supabase
+              .from("products")
+              .select(
+                "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)",
+              )
+              .eq("is_active", true)
+              .order("name")
+              .range(offset, offset + 499);
+            if (result.error) throw result.error;
+            const batch = (result.data ?? []) as unknown as Product[];
+            all.push(...batch);
+            if (batch.length < 500)
+              return attachProductBundleItems(supabase, all);
+          }
+        },
+      });
+      if (!active) return;
+      setEditProductCatalog(products as Product[]);
+      setEditProductCatalogReady(true);
+    })().catch(() => {
+      if (!active) return;
+      setEditProductCatalog([]);
+      setEditProductCatalogReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [canReadProducts, editing, queryClient, supabase]);
+  useEffect(() => {
     if (!filtersOpen) return;
     function closeFilter(event: PointerEvent) {
       if (filterRootRef.current?.contains(event.target as Node)) return;
@@ -739,7 +806,7 @@ export function OrdersManagement({
             const result = await supabase
               .from("orders")
               .select(
-                "id,order_no,customer_name,customer_phone,customer_address,note,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
+                "id,order_no,customer_name,customer_phone,customer_address,note,price_list_id,price_list_name,subtotal,discount,total,created_at,cashier_id,status" +
                   profitJoin,
               )
               .eq("id", detailOrderId)
@@ -815,14 +882,102 @@ export function OrdersManagement({
     detailModal.close();
   }
 
+  function addProductToOrderEdit(product: Product) {
+    if (!selected) return;
+    if (!canReadProducts) {
+      setError("Cần quyền xem hàng hóa để thêm sản phẩm vào đơn.");
+      return;
+    }
+    if (!hasSellableBundleItems(product)) {
+      setError(`Combo "${product.name}" chưa có hàng hóa thành phần khả dụng.`);
+      return;
+    }
+    const price = product.product_prices?.find(
+      (item) => item.price_list_id === selected.price_list_id,
+    )?.price;
+    const unitPrice = price ?? 0;
+
+    const currentItems = orderEditForm.getValues("items");
+    const existing = currentItems.find((item) => item.product_id === product.id);
+    if (existing) {
+      orderEditForm.setValue(
+        "items",
+        currentItems.map((item) =>
+          item.product_id === product.id
+            ? {
+                ...item,
+                quantity:
+                  Math.round(
+                    (Number(item.quantity) + 1) / DECIMAL_INPUT_STEP,
+                  ) * DECIMAL_INPUT_STEP,
+              }
+            : item,
+        ),
+        { shouldDirty: true, shouldValidate: true },
+      );
+    } else {
+      const quantity = 1;
+      const components = (product.bundle_items ?? []).map((component) => ({
+        product_id: component.product_id,
+        sku: component.sku,
+        product_name: component.name,
+        unit: component.unit,
+        quantity_per_bundle: component.quantity_per_bundle,
+      }));
+      orderEditForm.setValue(
+        "items",
+        [
+          ...currentItems,
+          {
+            id: `new:${product.id}`,
+            is_new: true,
+            display_order: currentItems.length,
+            product_id: product.id,
+            sku: product.sku,
+            product_name: product.name,
+            unit: product.unit,
+            quantity,
+            unit_price: Number(unitPrice),
+            line_total: Math.round(Number(unitPrice) * quantity),
+            components,
+          },
+        ],
+        { shouldDirty: true, shouldValidate: true },
+      );
+    }
+    setEditProductSearch("");
+    setError("");
+  }
+
+  function removeProductFromOrderEdit(itemId: string) {
+    const currentItems = orderEditForm.getValues("items");
+    if (currentItems.length <= 1) {
+      setError("Đơn hàng cần có ít nhất một sản phẩm.");
+      return;
+    }
+    orderEditForm.setValue(
+      "items",
+      currentItems.filter((item) => item.id !== itemId),
+      { shouldDirty: true, shouldValidate: true },
+    );
+    setError("");
+  }
+
   async function saveOrderEdit(values: OrderEditValues) {
     if (!selected || savingEdit || !editing) return;
+    const savedItems = values.items.filter((item) => Number(item.quantity) > 0);
+    if (!savedItems.length) {
+      setError("Đơn hàng cần có ít nhất một sản phẩm.");
+      return;
+    }
     setSavingEdit(true);
     setError("");
     const { data, error: editError } = await supabase.rpc("edit_order", {
       p_order_id: selected.id,
-      p_lines: values.items.map((item) => ({
-        id: item.id,
+      p_lines: savedItems.map((item) => ({
+        ...(item.is_new
+          ? { product_id: item.product_id }
+          : { id: item.id }),
         quantity: item.quantity,
         unit_price: normalizeOrderUnitPrice(item.unit_price),
       })),
@@ -831,8 +986,8 @@ export function OrdersManagement({
       p_customer_phone: values.customerPhone,
       p_customer_address: values.customerAddress,
     });
-    setSavingEdit(false);
     if (editError) {
+      setSavingEdit(false);
       setError(editError.message);
       return;
     }
@@ -865,18 +1020,9 @@ export function OrdersManagement({
     setRows((current) =>
       current.map((order) => (order.id === updated.id ? updated : order)),
     );
-    const updatedItems = values.items
-      .filter((item) => item.quantity > 0)
-      .map((item) => ({
-        ...item,
-        unit_price: normalizeOrderUnitPrice(item.unit_price),
-        line_total: Math.round(
-          normalizeOrderUnitPrice(item.unit_price) * Number(item.quantity),
-        ),
-      }));
-    orderEditForm.setValue("items", updatedItems);
-    setOriginalItems(updatedItems);
+    await loadOrderDetail(updated, ++detailRequestIdRef.current);
     setEditing(false);
+    setSavingEdit(false);
     toast.success("Đã cập nhật đơn hàng và tồn kho.");
     await queryClient.invalidateQueries({ queryKey: ["orders"] });
     await queryClient.invalidateQueries({
@@ -914,6 +1060,7 @@ export function OrdersManagement({
           order.id === target.id ? { ...order, status: "cancelled" } : order,
         ),
       );
+      closeOrderDetail();
       toast.success("Đã hủy " + target.order_no + " và cộng lại tồn kho.");
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       await queryClient.invalidateQueries({
@@ -1990,6 +2137,68 @@ export function OrdersManagement({
             {!editing && selected.note?.trim() && (
               <p className="order-detail-note">Ghi chú: {selected.note}</p>
             )}
+            {editing && canReadProducts && (
+              <div className="order-edit-product-picker">
+                <label className="form-label" htmlFor="order-edit-product-search">
+                  Thêm hàng hóa
+                </label>
+                <AppInput
+                  id="order-edit-product-search"
+                  className="field"
+                  value={editProductSearch}
+                  placeholder="Tìm theo tên hoặc mã hàng"
+                  autoComplete="off"
+                  onChange={(event) => setEditProductSearch(event.target.value)}
+                />
+                {editProductSearch.trim() && (
+                  <div className="order-edit-product-options" role="listbox">
+                    {!editProductCatalogReady ? (
+                      <p className="muted">Đang tải danh sách hàng hóa…</p>
+                    ) : editProductOptions.length ? (
+                      editProductOptions.map((product) => {
+                        const price = product.product_prices?.find(
+                          (item) => item.price_list_id === selected.price_list_id,
+                        )?.price;
+                        return (
+                          <button
+                            className="order-edit-product-option"
+                            key={product.id}
+                            type="button"
+                            role="option"
+                            aria-selected="false"
+                            onClick={() => addProductToOrderEdit(product)}
+                          >
+                            <span>
+                              <strong>{product.name}</strong>
+                              <small>
+                                {product.sku} · {product.unit}
+                              </small>
+                            </span>
+                            <span className="order-edit-product-option-price">
+                              {price === undefined
+                                ? "Nhập giá"
+                                : formatVnd(price)}
+                              <Plus size={15} />
+                            </span>
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p className="muted">
+                        {editProductCatalog.length
+                          ? "Không tìm thấy hàng hóa phù hợp."
+                          : "Không tải được danh sách hàng hóa để tìm kiếm."}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {editing && !canReadProducts && (
+              <p className="muted">
+                Cần quyền xem hàng hóa để tìm và thêm sản phẩm vào đơn.
+              </p>
+            )}
             {detailOrderId ? (
               <section
                 className="order-detail-items"
@@ -2043,9 +2252,37 @@ export function OrdersManagement({
                     }}
                   >
                     <div className="order-detail-product">
-                      <div className="order-detail-product-heading">
-                        <strong>{item.product_name}</strong>
-                        <span> - {item.sku}</span>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                        }}
+                      >
+                        <div
+                          className="order-detail-product-heading"
+                          style={{ flex: "1 1 auto" }}
+                        >
+                          <strong>{item.product_name}</strong>
+                          <span> - {item.sku}</span>
+                        </div>
+                        {editing && (
+                          <AppButton
+                            variant="ghost"
+                            type="button"
+                            title="Xóa sản phẩm khỏi đơn"
+                            aria-label={`Xóa ${item.product_name} khỏi đơn hàng`}
+                            disabled={items.length <= 1}
+                            style={{ minHeight: 36, minWidth: 36, padding: "0 8px" }}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              removeProductFromOrderEdit(item.id);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </AppButton>
+                        )}
                       </div>
                       {item.components?.map((component) => (
                         <small key={component.sku}>
@@ -2136,6 +2373,7 @@ export function OrdersManagement({
                     <th>SL</th>
                     <th>Đơn giá</th>
                     <th>Thành tiền</th>
+                    {editing && <th>Thao tác</th>}
                   </tr>
                   <tr className="table-summary-row">
                     <th>Tổng</th>
@@ -2163,6 +2401,7 @@ export function OrdersManagement({
                           : selected.subtotal,
                       )}
                     </th>
+                    {editing && <th></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -2270,6 +2509,24 @@ export function OrdersManagement({
                             : item.line_total,
                         )}
                       </td>
+                      {editing && (
+                        <td>
+                          <AppButton
+                            variant="ghost"
+                            type="button"
+                            title="Xóa sản phẩm khỏi đơn"
+                            aria-label={`Xóa ${item.product_name} khỏi đơn hàng`}
+                            disabled={items.length <= 1}
+                            style={{ minHeight: 36, minWidth: 36, padding: "0 8px" }}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              removeProductFromOrderEdit(item.id);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </AppButton>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
