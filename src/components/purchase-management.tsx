@@ -1683,27 +1683,10 @@ export function PurchaseManagement({
                   selectedItem?.product_name ||
                   "Chọn hàng hóa";
                 const sku = product?.sku || selectedItem?.sku || "";
-                const productId = product?.id || selectedItem?.product_id;
                 return (
                   <div className="purchase-line" key={line.id}>
                     <div className="purchase-product-name">
-                      {productId ? (
-                        <a
-                          className="purchase-product-detail-link"
-                          href={productDetailsHrefForRoute(
-                            isMobileRoute,
-                            sku,
-                            productId,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`Mở hàng hóa ${name} trong tab mới`}
-                        >
-                          {name}
-                        </a>
-                      ) : (
-                        name
-                      )}
+                      {name}
                       <small>{sku}</small>
                     </div>
                     <div className="purchase-quantity">
@@ -1913,26 +1896,46 @@ export function PurchaseManagement({
                         item.product_id ||
                         products.find((product) => product.sku === item.sku)
                           ?.id;
+                      const openProduct = () => {
+                        if (!productId) return;
+                        window.open(
+                          productDetailsHrefForRoute(
+                            isMobileRoute,
+                            item.sku,
+                            productId,
+                          ),
+                          "_blank",
+                          "noopener,noreferrer",
+                        );
+                      };
                       return (
-                        <tr key={item.id}>
+                        <tr
+                          key={item.id}
+                          className={
+                            productId
+                              ? "purchase-detail-product-row--clickable"
+                              : undefined
+                          }
+                          tabIndex={productId ? 0 : undefined}
+                          aria-label={
+                            productId
+                              ? `Mở hàng hóa ${item.product_name} trong tab mới`
+                              : undefined
+                          }
+                          onClick={productId ? openProduct : undefined}
+                          onKeyDown={(event) => {
+                            if (
+                              event.target !== event.currentTarget ||
+                              !productId ||
+                              (event.key !== "Enter" && event.key !== " ")
+                            )
+                              return;
+                            event.preventDefault();
+                            openProduct();
+                          }}
+                        >
                           <td>
-                            {productId ? (
-                              <a
-                                className="purchase-product-detail-link"
-                                href={productDetailsHrefForRoute(
-                                  isMobileRoute,
-                                  item.sku,
-                                  productId,
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`Mở hàng hóa ${item.product_name} trong tab mới`}
-                              >
-                                {item.product_name}
-                              </a>
-                            ) : (
-                              item.product_name
-                            )}
+                            {item.product_name}
                             <div className="muted" style={{ fontSize: 11 }}>
                               {item.sku}
                             </div>

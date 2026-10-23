@@ -6,7 +6,7 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 
 | Nhóm       | Mã quyền             | Cho phép                                                                              |
 | ---------- | -------------------- | ------------------------------------------------------------------------------------- |
-| Hàng hóa   | `products.read`      | Xem danh sách hàng hóa và giá bán được hiển thị theo bảng giá.                        |
+| Hàng hóa   | `products.read`      | Xem danh sách hàng hóa đang và đã ngừng kinh doanh, cùng giá bán theo bảng giá.       |
 | Hàng hóa   | `products.create`    | Tạo hàng hóa.                                                                         |
 | Hàng hóa   | `products.update`    | Sửa tên, đơn vị và giá hàng hóa. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
 | Hàng hóa   | `products.archive`   | Ngừng kinh doanh hoặc mở bán lại hàng hóa.                                             |
@@ -51,7 +51,7 @@ Cột **Tiền lời** trong danh sách đơn hàng và chỉ số **Tiền lờ
 
 ## Trạng thái hàng hóa và đơn hàng
 
-Ngừng kinh doanh chỉ đổi trạng thái hàng hóa; bản ghi, đơn giá và lịch sử vẫn được giữ. Người có `products.archive` có thể mở bộ lọc **Tình trạng kinh doanh** để xem hàng đã ngừng và kinh doanh lại.
+Ngừng kinh doanh chỉ đổi trạng thái hàng hóa; bản ghi, đơn giá và lịch sử vẫn được giữ. Người có `products.read` xem được cả hàng đang và đã ngừng kinh doanh. Chỉ người có `products.archive` mới được ngừng kinh doanh hoặc kinh doanh lại; thiếu quyền này thì không hiện thao tác kinh doanh lại.
 
 Hủy đơn giữ nguyên hóa đơn và các dòng hàng, đổi trạng thái thành **Đã hủy**, đồng thời cộng số lượng đã bán lại vào kho. Đơn đã hủy không thể mở lại và không bị xóa khỏi danh sách. Quyền `orders.delete` chỉ còn cho phép hủy đơn; database chặn xóa cứng.
 

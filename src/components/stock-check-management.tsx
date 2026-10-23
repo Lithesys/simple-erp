@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  Ban,
   Check,
-  Eye,
   Pencil,
   Plus,
   Printer,
@@ -303,6 +303,14 @@ export function StockCheckManagement({
 
   function productDetailHref(sku: string, productId: string) {
     return productDetailsHrefForRoute(isMobile, sku, productId);
+  }
+
+  function openProductInNewTab(sku: string, productId: string) {
+    window.open(
+      productDetailHref(sku, productId),
+      "_blank",
+      "noopener,noreferrer",
+    );
   }
 
   function startCreate() {
@@ -684,24 +692,6 @@ export function StockCheckManagement({
       hideable: false,
       render: (row) => (
         <div className="stock-check-actions">
-          <AppButton
-            variant="ghost"
-            type="button"
-            aria-label={`Xem ${row.stock_check_no}`}
-            onClick={() => void openDetail(row)}
-          >
-            <Eye size={15} />
-          </AppButton>
-          {row.status === "draft" && canUpdate && (
-            <AppButton
-              variant="ghost"
-              type="button"
-              aria-label={`Sửa ${row.stock_check_no}`}
-              onClick={() => void startEdit(row)}
-            >
-              <Pencil size={15} />
-            </AppButton>
-          )}
           {row.status === "draft" && canUpdate && canComplete && (
             <AppButton
               variant="primary"
@@ -720,16 +710,6 @@ export function StockCheckManagement({
               onClick={() => removeDraft(row)}
             >
               <Trash2 size={15} />
-            </AppButton>
-          )}
-          {row.status === "completed" && canUpdate && canComplete && (
-            <AppButton
-              variant="ghost"
-              type="button"
-              aria-label={`Sửa ${row.stock_check_no}`}
-              onClick={() => void startEdit(row)}
-            >
-              <Pencil size={15} />
             </AppButton>
           )}
           {row.status === "completed" && canDelete && canComplete && (
@@ -919,6 +899,7 @@ export function StockCheckManagement({
                 toolbarSummary={<span>{formatQuantity(total)} phiếu</span>}
                 serverSort={{ value: sort, onChange: updateSort }}
                 totalRows={total}
+                onRowClick={(row) => void openDetail(row)}
               />
               {rows.length > pageSize && (
                 <div className="stock-check-pagination">
@@ -1079,27 +1060,50 @@ export function StockCheckManagement({
                         : actual - Number(before);
                     const cost = line.product.unit_cost;
                     return (
-                      <tr key={line.product.product_id || line.product.sku}>
+                      <tr
+                        key={line.product.product_id || line.product.sku}
+                        className={
+                          line.product.product_id
+                            ? "stock-check-product-row--clickable"
+                            : undefined
+                        }
+                        tabIndex={line.product.product_id ? 0 : undefined}
+                        aria-label={
+                          line.product.product_id
+                            ? `Mở hàng hóa ${line.product.name} trong tab mới`
+                            : undefined
+                        }
+                        onClick={(event) => {
+                          if (!line.product.product_id) return;
+                          if (
+                            event.target instanceof Element &&
+                            event.target.closest(
+                              "button, a, input, select, textarea",
+                            )
+                          )
+                            return;
+                          openProductInNewTab(
+                            line.product.sku,
+                            line.product.product_id,
+                          );
+                        }}
+                        onKeyDown={(event) => {
+                          if (
+                            event.target !== event.currentTarget ||
+                            !line.product.product_id ||
+                            (event.key !== "Enter" && event.key !== " ")
+                          )
+                            return;
+                          event.preventDefault();
+                          openProductInNewTab(
+                            line.product.sku,
+                            line.product.product_id,
+                          );
+                        }}
+                      >
                         <td>{index + 1}</td>
                         <td>{line.product.sku}</td>
-                        <td>
-                          {line.product.product_id ? (
-                            <a
-                              className="stock-check-product-detail-link"
-                              href={productDetailHref(
-                                line.product.sku,
-                                line.product.product_id,
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`Mở hàng hóa ${line.product.name} trong tab mới`}
-                            >
-                              {line.product.name}
-                            </a>
-                          ) : (
-                            line.product.name
-                          )}
-                        </td>
+                        <td>{line.product.name}</td>
                         <td>{line.product.unit}</td>
                         <td className="number-cell">
                           {before == null ? "—" : formatQuantity(before)}
@@ -1255,7 +1259,7 @@ export function StockCheckManagement({
                       aria-label="Hủy phiếu kiểm kho"
                       onClick={() => cancelCompleted(selected)}
                     >
-                      <X size={16} />
+                      <Ban size={16} />
                     </AppButton>
                   )}
                 <AppButton
@@ -1288,24 +1292,36 @@ export function StockCheckManagement({
                 </thead>
                 <tbody>
                   {selected.items.map((item, index) => (
-                    <tr key={item.id || `${item.sku}-${index}`}>
+                    <tr
+                      key={item.id || `${item.sku}-${index}`}
+                      className={
+                        item.product_id
+                          ? "stock-check-product-row--clickable"
+                          : undefined
+                      }
+                      tabIndex={item.product_id ? 0 : undefined}
+                      aria-label={
+                        item.product_id
+                          ? `Mở hàng hóa ${item.product_name} trong tab mới`
+                          : undefined
+                      }
+                      onClick={() => {
+                        if (!item.product_id) return;
+                        openProductInNewTab(item.sku, item.product_id);
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          !item.product_id ||
+                          (event.key !== "Enter" && event.key !== " ")
+                        )
+                          return;
+                        event.preventDefault();
+                        openProductInNewTab(item.sku, item.product_id);
+                      }}
+                    >
                       <td>{index + 1}</td>
                       <td>{item.sku}</td>
-                      <td>
-                        {item.product_id ? (
-                          <a
-                            className="stock-check-product-detail-link"
-                            href={productDetailHref(item.sku, item.product_id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={`Mở hàng hóa ${item.product_name} trong tab mới`}
-                          >
-                            {item.product_name}
-                          </a>
-                        ) : (
-                          item.product_name
-                        )}
-                      </td>
+                      <td>{item.product_name}</td>
                       <td>{item.unit}</td>
                       <td>
                         {item.stock_before == null

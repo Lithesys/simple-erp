@@ -159,14 +159,6 @@
 .stock-check-detail .modal-title p {
   margin: 4px 0 0;
 }
-.stock-check-product-detail-link {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.stock-check-product-detail-link:hover {
-  color: var(--primary-strong, var(--primary));
-}
 .stock-check-product-results {
   display: grid;
   max-height: 220px;
@@ -234,6 +226,18 @@
 }
 .stock-check-lines tbody tr:last-child td {
   border-bottom: 0;
+}
+.stock-check-lines tbody tr.stock-check-product-row--clickable {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.stock-check-lines tbody tr.stock-check-product-row--clickable:hover,
+.stock-check-lines tbody tr.stock-check-product-row--clickable:focus-visible {
+  background: var(--surface-subtle);
+}
+.stock-check-lines tbody tr.stock-check-product-row--clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .stock-check-lines .number-cell {
   text-align: right;

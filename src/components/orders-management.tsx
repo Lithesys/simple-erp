@@ -2011,13 +2011,7 @@ export function OrdersManagement({
                   >
                     <div className="order-detail-product">
                       <div className="order-detail-product-heading">
-                        <strong>
-                          {renderOrderProductLink(
-                            item.product_name,
-                            item.sku,
-                            item.product_id,
-                          )}
-                        </strong>
+                        <strong>{item.product_name}</strong>
                         <span> - {item.sku}</span>
                       </div>
                       {item.components?.map((component) => (

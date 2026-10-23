@@ -119,15 +119,17 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.purchase-product-detail-link {
-  width: fit-content;
-  max-width: 100%;
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.purchase-detail-product-row--clickable {
+  cursor: pointer;
+  transition: background-color 120ms ease;
 }
-.purchase-product-detail-link:hover {
-  color: var(--primary-strong, var(--primary));
+.purchase-detail-product-row--clickable:hover,
+.purchase-detail-product-row--clickable:focus-visible {
+  background: var(--surface-subtle);
+}
+.purchase-detail-product-row--clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 .purchase-product-name small {
   color: var(--text-secondary);

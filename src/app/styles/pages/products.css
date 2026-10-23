@@ -153,6 +153,13 @@
   color: var(--primary);
   font-weight: var(--weight-regular);
 }
+
+@media (min-width: 981px) {
+  .product-filters > .filter-group + .filter-group {
+    margin-top: 14px;
+  }
+}
+
 .product-results {
   min-width: 0;
 }

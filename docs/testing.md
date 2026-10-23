@@ -38,6 +38,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 ### Nhân viên
 
 - Xác nhận vai trò trong dữ liệu quyền là nhân viên và thanh điều hướng chỉ hiện trang được cấp quyền.
+- Nếu nhân viên có `products.read` nhưng không có `products.archive`, xác nhận bộ lọc Hàng hóa vẫn hiển thị các hàng đã ngừng kinh doanh, mở được chi tiết hàng đã ngừng, và không hiện thao tác **Kinh doanh lại**.
 - Kiểm tra `/pos`, `/dashboard`, `/account`, `/management/products`, `/management/purchase`, `/management/customers`, `/debt` và `/management/orders` theo quyền của tài khoản.
 - Kiểm tra `/stock-check` theo quyền được cấp; xác nhận tài khoản không có quyền xem/ghi không thấy dữ liệu hoặc không thể gọi RPC trái quyền.
 - Nếu nhân viên được cấp quyền xem/bán hàng, xác nhận Combo hiển thị thành phần trong POS; không tạo Combo hoặc thanh toán.
