@@ -956,6 +956,7 @@ export function StockCheckManagement({
                 serverSort={{ value: sort, onChange: updateSort }}
                 totalRows={total}
                 onRowClick={(row) => void openDetail(row)}
+                activeRowId={detailModal.activeId}
               />
               {rows.length > pageSize && (
                 <div className="stock-check-pagination">

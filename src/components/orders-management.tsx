@@ -7,14 +7,7 @@ import { mergeClassNames } from "@/lib/class-names";
 import { AppTable } from "@/components/app-table";
 import { ReceiptPrint } from "@/components/receipt-print";
 
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -212,7 +205,6 @@ export function OrdersManagement({
   const supabase = createClient();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<Order[]>([]);
-  const mobileOrderListScrollTopRef = useRef<number | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -773,22 +765,11 @@ export function OrdersManagement({
       if (detailOrderId === order.id) return;
       setSelected(null);
       setEditing(false);
-      if (!detailOrderId && isMobileRoute) {
-        mobileOrderListScrollTopRef.current = window.scrollY;
-      }
       if (detailOrderId) detailModal.replace(order.id);
       else detailModal.open(order.id);
     },
-    [detailModal, detailOrderId, isMobileRoute],
+    [detailModal, detailOrderId],
   );
-
-  useLayoutEffect(() => {
-    if (!isMobileRoute || detailOrderId) return;
-    const scrollTop = mobileOrderListScrollTopRef.current;
-    if (scrollTop === null) return;
-    mobileOrderListScrollTopRef.current = null;
-    window.scrollTo(0, scrollTop);
-  }, [detailOrderId, isMobileRoute]);
 
   useEffect(() => {
     const legacyOrderId = new URLSearchParams(window.location.search).get(
@@ -1518,317 +1499,279 @@ export function OrdersManagement({
   return (
     <>
       <div className="page-heading">
-        {isMobileDetailRoute ? (
-          <div className="mobile-record-detail-heading">
-            <AppButton
-              variant="default"
-              type="button"
-              className="mobile-record-detail-back"
-              aria-label="Quay lại danh sách đơn hàng"
-              onClick={closeOrderDetail}
-            >
-              <ChevronLeft size={18} />
-            </AppButton>
-            <div>
-              <h1>
-                {selected?.order_no
-                  ? `Đơn hàng ${selected.order_no}`
-                  : "Chi tiết đơn hàng"}
-              </h1>
-              <p>
-                {selected?.customer_name || "Thông tin hóa đơn và sản phẩm"}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div>
-              <h1>Đơn hàng</h1>
-              <p>
-                Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách
-                hàng.
-              </p>
-            </div>
-            <DataExportMenu
-              disabled={loading || visibleTableColumnKeys.length === 0}
-              busy={exportBusy}
-              onOverview={handleExportOverview}
-              onDetails={handleOpenDetailExport}
-            />
-          </>
-        )}
+        <div>
+          <h1>Đơn hàng</h1>
+          <p>
+            Tra cứu hóa đơn theo thời gian, trạng thái, sản phẩm và khách hàng.
+          </p>
+        </div>
+        <DataExportMenu
+          disabled={loading || visibleTableColumnKeys.length === 0}
+          busy={exportBusy}
+          onOverview={handleExportOverview}
+          onDetails={handleOpenDetailExport}
+        />
       </div>
-      <div
-        className={mergeClassNames(
-          "orders-workspace",
-          isMobileDetailRoute && "order-detail-workspace",
-        )}
-      >
-        {!isMobileDetailRoute && (
-          <aside
-            ref={filterRootRef}
-            className="product-filters card orders-filter"
+      <div className="orders-workspace">
+        <aside
+          ref={filterRootRef}
+          className="product-filters card orders-filter"
+        >
+          <div className="orders-filter-date">
+            <span>Khoảng thời gian</span>
+            <DateRangeInput
+              start={draftFilters.from}
+              end={draftFilters.to}
+              ariaLabel="Lọc đơn hàng theo ngày"
+              onChange={changeDraftDates}
+            />
+          </div>
+          <AppButton
+            variant="default"
+            type="button"
+            className="orders-filter-trigger"
+            aria-expanded={filtersOpen}
+            aria-controls="orders-filter-panel"
+            onClick={toggleFilters}
           >
-            <div className="orders-filter-date">
-              <span>Khoảng thời gian</span>
-              <DateRangeInput
-                start={draftFilters.from}
-                end={draftFilters.to}
-                ariaLabel="Lọc đơn hàng theo ngày"
-                onChange={changeDraftDates}
-              />
-            </div>
-            <AppButton
-              variant="default"
-              type="button"
-              className="orders-filter-trigger"
-              aria-expanded={filtersOpen}
-              aria-controls="orders-filter-panel"
-              onClick={toggleFilters}
-            >
-              <span>
-                {filters.invoice ||
-                filters.customer ||
-                filters.productSkus.length ||
-                filters.statuses.length !== 1 ||
-                filters.statuses[0] !== "completed" ? (
-                  <span>
-                    {[
-                      filters.invoice && `Mã hóa đơn: ${filters.invoice}`,
-                      filters.productSkus.length > 0 &&
-                        `${filters.productSkus.length} sản phẩm`,
-                      filters.customer && `Khách hàng: ${filters.customer}`,
-                      filters.statuses.length === 0
-                        ? "Mọi trạng thái"
-                        : filters.statuses.length !== 1 ||
-                            filters.statuses[0] !== "completed"
-                          ? filters.statuses
-                              .map((status) =>
-                                status === "completed"
-                                  ? "Hoàn thành"
-                                  : "Đã hủy",
-                              )
-                              .join(", ")
-                          : "Hoàn thành",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                ) : (
-                  <span>Lọc đơn hàng</span>
-                )}
-              </span>
-              <SlidersHorizontal size={18} aria-hidden="true" />
-            </AppButton>
-            {filtersOpen && (
-              <>
-                {isMobileRoute && (
-                  <div
-                    className="mobile-filter-scrim"
-                    aria-hidden="true"
-                    onMouseDown={() => {
+            <span>
+              {filters.invoice ||
+              filters.customer ||
+              filters.productSkus.length ||
+              filters.statuses.length !== 1 ||
+              filters.statuses[0] !== "completed" ? (
+                <span>
+                  {[
+                    filters.invoice && `Mã hóa đơn: ${filters.invoice}`,
+                    filters.productSkus.length > 0 &&
+                      `${filters.productSkus.length} sản phẩm`,
+                    filters.customer && `Khách hàng: ${filters.customer}`,
+                    filters.statuses.length === 0
+                      ? "Mọi trạng thái"
+                      : filters.statuses.length !== 1 ||
+                          filters.statuses[0] !== "completed"
+                        ? filters.statuses
+                            .map((status) =>
+                              status === "completed" ? "Hoàn thành" : "Đã hủy",
+                            )
+                            .join(", ")
+                        : "Hoàn thành",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              ) : (
+                <span>Lọc đơn hàng</span>
+              )}
+            </span>
+            <SlidersHorizontal size={18} aria-hidden="true" />
+          </AppButton>
+          {filtersOpen && (
+            <>
+              {isMobileRoute && (
+                <div
+                  className="mobile-filter-scrim"
+                  aria-hidden="true"
+                  onMouseDown={() => {
+                    setFiltersOpen(false);
+                    setProductPickerOpen(false);
+                  }}
+                />
+              )}
+              <div
+                ref={filterPanelRef}
+                id="orders-filter-panel"
+                className="orders-filter-panel"
+                role={isMobileRoute ? "dialog" : undefined}
+                aria-modal={isMobileRoute ? true : undefined}
+                aria-label="Lọc đơn hàng"
+                data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
+                tabIndex={-1}
+              >
+                <div className="mobile-filter-panel-heading">
+                  <strong>Lọc đơn hàng</strong>
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    className="mobile-dialog-close"
+                    aria-label="Đóng bộ lọc"
+                    onClick={() => {
                       setFiltersOpen(false);
                       setProductPickerOpen(false);
                     }}
-                  />
-                )}
-                <div
-                  ref={filterPanelRef}
-                  id="orders-filter-panel"
-                  className="orders-filter-panel"
-                  role={isMobileRoute ? "dialog" : undefined}
-                  aria-modal={isMobileRoute ? true : undefined}
-                  aria-label="Lọc đơn hàng"
-                  data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
-                  tabIndex={-1}
-                >
-                  <div className="mobile-filter-panel-heading">
-                    <strong>Lọc đơn hàng</strong>
-                    <AppButton
-                      variant="ghost"
-                      type="button"
-                      className="mobile-dialog-close"
-                      aria-label="Đóng bộ lọc"
-                      onClick={() => {
-                        setFiltersOpen(false);
-                        setProductPickerOpen(false);
-                      }}
-                    >
-                      <X size={18} />
-                    </AppButton>
-                  </div>
-                  <div className="orders-filter-grid">
-                    <label className="form-label">
-                      Theo mã hóa đơn
-                      <AppInput
-                        className="field"
-                        placeholder="Theo mã hóa đơn"
-                        value={draftFilters.invoice}
-                        onChange={(event) =>
-                          setDraftFilters((current) => ({
-                            ...current,
-                            invoice: event.target.value,
-                          }))
-                        }
-                      />
-                    </label>
-                    <div
-                      className="form-label orders-product-filter"
-                      onBlur={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget))
-                          setProductPickerOpen(false);
-                      }}
-                    >
-                      Theo mã, tên hàng
-                      <AppInput
-                        className="field"
-                        role="combobox"
-                        aria-label="Tìm sản phẩm theo mã hoặc tên"
-                        aria-autocomplete="list"
-                        aria-expanded={productPickerOpen}
-                        aria-controls="orders-product-options"
-                        placeholder="Tìm mã hoặc tên sản phẩm"
-                        value={productSearch}
-                        onFocus={() => setProductPickerOpen(true)}
-                        onChange={(event) => {
-                          setProductSearch(event.target.value);
-                          setProductPickerOpen(true);
-                        }}
-                      />
-                      {productPickerOpen && (
-                        <div
-                          id="orders-product-options"
-                          className="orders-product-options"
-                          role="listbox"
-                          aria-label="Chọn sản phẩm"
-                          aria-multiselectable="true"
-                        >
-                          {productOptionsLoading ? (
-                            <span className="muted">Đang tải sản phẩm…</span>
-                          ) : visibleProductOptions.length ? (
-                            visibleProductOptions.map((product) => {
-                              const checked = draftFilters.productSkus.includes(
-                                product.sku,
-                              );
-                              return (
-                                <AppButton
-                                  variant="ghost"
-                                  type="button"
-                                  role="option"
-                                  aria-selected={checked}
-                                  key={product.sku}
-                                  className={mergeClassNames(
-                                    "orders-product-option",
-                                    checked && "selected",
-                                  )}
-                                  onMouseDown={(event) =>
-                                    event.preventDefault()
-                                  }
-                                  onClick={() => toggleProduct(product.sku)}
-                                >
-                                  <span>
-                                    <b>{product.sku}</b>
-                                    <span>{product.product_name}</span>
-                                  </span>
-                                  {checked && (
-                                    <Check size={16} aria-hidden="true" />
-                                  )}
-                                </AppButton>
-                              );
-                            })
-                          ) : (
-                            <span className="muted">
-                              Không tìm thấy sản phẩm trong các hóa đơn bạn có
-                              quyền xem.
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {draftFilters.productSkus.length > 0 && (
-                        <div className="orders-product-chips">
-                          {draftFilters.productSkus.map((sku) => (
-                            <AppButton
-                              variant="default"
-                              type="button"
-                              className="orders-product-chip"
-                              key={sku}
-                              title={`Bỏ ${sku}`}
-                              onClick={() => toggleProduct(sku)}
-                            >
-                              <span className="orders-product-chip-label">
-                                {productOptions.find(
-                                  (product) => product.sku === sku,
-                                )?.product_name ||
-                                  cachedProducts.find(
-                                    (product) => product.sku === sku,
-                                  )?.name ||
-                                  sku}
-                              </span>
-                              <X size={13} aria-hidden="true" />
-                            </AppButton>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <CustomerPicker
-                      searchOnly
-                      searchLabel="Theo tên hoặc SĐT khách hàng"
-                      showSearchIcon={false}
-                      suggestionsEnabled={canSearchCustomers}
-                      disabled={false}
-                      value={draftContact}
-                      onChange={(contact) => {
-                        setDraftContact(contact);
+                  >
+                    <X size={18} />
+                  </AppButton>
+                </div>
+                <div className="orders-filter-grid">
+                  <label className="form-label">
+                    Theo mã hóa đơn
+                    <AppInput
+                      className="field"
+                      placeholder="Theo mã hóa đơn"
+                      value={draftFilters.invoice}
+                      onChange={(event) =>
                         setDraftFilters((current) => ({
                           ...current,
-                          customer: contact.name,
-                        }));
+                          invoice: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <div
+                    className="form-label orders-product-filter"
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget))
+                        setProductPickerOpen(false);
+                    }}
+                  >
+                    Theo mã, tên hàng
+                    <AppInput
+                      className="field"
+                      role="combobox"
+                      aria-label="Tìm sản phẩm theo mã hoặc tên"
+                      aria-autocomplete="list"
+                      aria-expanded={productPickerOpen}
+                      aria-controls="orders-product-options"
+                      placeholder="Tìm mã hoặc tên sản phẩm"
+                      value={productSearch}
+                      onFocus={() => setProductPickerOpen(true)}
+                      onChange={(event) => {
+                        setProductSearch(event.target.value);
+                        setProductPickerOpen(true);
                       }}
                     />
+                    {productPickerOpen && (
+                      <div
+                        id="orders-product-options"
+                        className="orders-product-options"
+                        role="listbox"
+                        aria-label="Chọn sản phẩm"
+                        aria-multiselectable="true"
+                      >
+                        {productOptionsLoading ? (
+                          <span className="muted">Đang tải sản phẩm…</span>
+                        ) : visibleProductOptions.length ? (
+                          visibleProductOptions.map((product) => {
+                            const checked = draftFilters.productSkus.includes(
+                              product.sku,
+                            );
+                            return (
+                              <AppButton
+                                variant="ghost"
+                                type="button"
+                                role="option"
+                                aria-selected={checked}
+                                key={product.sku}
+                                className={mergeClassNames(
+                                  "orders-product-option",
+                                  checked && "selected",
+                                )}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => toggleProduct(product.sku)}
+                              >
+                                <span>
+                                  <b>{product.sku}</b>
+                                  <span>{product.product_name}</span>
+                                </span>
+                                {checked && (
+                                  <Check size={16} aria-hidden="true" />
+                                )}
+                              </AppButton>
+                            );
+                          })
+                        ) : (
+                          <span className="muted">
+                            Không tìm thấy sản phẩm trong các hóa đơn bạn có
+                            quyền xem.
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {draftFilters.productSkus.length > 0 && (
+                      <div className="orders-product-chips">
+                        {draftFilters.productSkus.map((sku) => (
+                          <AppButton
+                            variant="default"
+                            type="button"
+                            className="orders-product-chip"
+                            key={sku}
+                            title={`Bỏ ${sku}`}
+                            onClick={() => toggleProduct(sku)}
+                          >
+                            <span className="orders-product-chip-label">
+                              {productOptions.find(
+                                (product) => product.sku === sku,
+                              )?.product_name ||
+                                cachedProducts.find(
+                                  (product) => product.sku === sku,
+                                )?.name ||
+                                sku}
+                            </span>
+                            <X size={13} aria-hidden="true" />
+                          </AppButton>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <fieldset className="orders-filter-statuses">
-                    <legend>Trạng thái đơn hàng</legend>
-                    <label>
-                      <AppInput
-                        type="checkbox"
-                        checked={draftFilters.statuses.includes("completed")}
-                        onChange={() => toggleStatus("completed")}
-                      />
-                      Hoàn thành
-                    </label>
-                    <label>
-                      <AppInput
-                        type="checkbox"
-                        checked={draftFilters.statuses.includes("cancelled")}
-                        onChange={() => toggleStatus("cancelled")}
-                      />
-                      Đã hủy
-                    </label>
-                  </fieldset>
-                  <div className="orders-filter-actions">
-                    <AppButton
-                      variant="ghost"
-                      type="button"
-
-                      onClick={clearFilters}
-                    >
-                      Xóa bộ lọc
-                    </AppButton>
-                    <AppButton
-                      variant="primary"
-                      type="button"
-
-                      onClick={applyFilters}
-                    >
-                      Tìm kiếm
-                    </AppButton>
-                  </div>
+                  <CustomerPicker
+                    searchOnly
+                    searchLabel="Theo tên hoặc SĐT khách hàng"
+                    showSearchIcon={false}
+                    suggestionsEnabled={canSearchCustomers}
+                    disabled={false}
+                    value={draftContact}
+                    onChange={(contact) => {
+                      setDraftContact(contact);
+                      setDraftFilters((current) => ({
+                        ...current,
+                        customer: contact.name,
+                      }));
+                    }}
+                  />
                 </div>
-              </>
-            )}
-          </aside>
-        )}
-        <div className={isMobileDetailRoute ? "order-detail-list-hidden" : ""}>
+                <fieldset className="orders-filter-statuses">
+                  <legend>Trạng thái đơn hàng</legend>
+                  <label>
+                    <AppInput
+                      type="checkbox"
+                      checked={draftFilters.statuses.includes("completed")}
+                      onChange={() => toggleStatus("completed")}
+                    />
+                    Hoàn thành
+                  </label>
+                  <label>
+                    <AppInput
+                      type="checkbox"
+                      checked={draftFilters.statuses.includes("cancelled")}
+                      onChange={() => toggleStatus("cancelled")}
+                    />
+                    Đã hủy
+                  </label>
+                </fieldset>
+                <div className="orders-filter-actions">
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+
+                    onClick={clearFilters}
+                  >
+                    Xóa bộ lọc
+                  </AppButton>
+                  <AppButton
+                    variant="primary"
+                    type="button"
+
+                    onClick={applyFilters}
+                  >
+                    Tìm kiếm
+                  </AppButton>
+                </div>
+              </div>
+            </>
+          )}
+        </aside>
+        <div>
           {error && (
             <div className="alert" style={{ marginBottom: 12 }}>
               {error}
@@ -1875,6 +1818,8 @@ export function OrdersManagement({
                         variant="ghost"
                         className={mergeClassNames(
                           "mobile-record-card order-mobile-card mobile-unified-card mobile-unified-card--interactive",
+                          detailModal.activeId === order.id &&
+                            "mobile-unified-card--selected",
                           order.status === "cancelled" &&
                             "mobile-unified-card--cancelled",
                         )}
@@ -1917,6 +1862,7 @@ export function OrdersManagement({
                 <DataTable
                   storageKey="orders"
                   onRowClick={(order) => void open(order)}
+                  activeRowId={detailModal.activeId}
                   onVisibleColumnsChange={setVisibleTableColumnKeys}
                   serverSort={{
                     value:
@@ -1993,11 +1939,10 @@ export function OrdersManagement({
       <EntityDetailModal
         open={Boolean(detailOrderId && !selected)}
         onClose={closeOrderDetail}
-        presentation={isMobileDetailRoute ? "inline" : "overlay"}
       >
         {isMobileDetailRoute ? (
           <section
-            className="card order-detail-loading"
+            className="modal card order-detail-page order-detail-loading"
             role="dialog"
             aria-modal="true"
             aria-label="Đang tải chi tiết đơn hàng"
@@ -2029,11 +1974,7 @@ export function OrdersManagement({
           </section>
         )}
       </EntityDetailModal>
-      <EntityDetailModal
-        open={Boolean(selected)}
-        onClose={closeOrderDetail}
-        presentation={isMobileDetailRoute ? "inline" : "overlay"}
-      >
+      <EntityDetailModal open={Boolean(selected)} onClose={closeOrderDetail}>
         {selected && (
           <form
             className={mergeClassNames(
@@ -2112,16 +2053,14 @@ export function OrdersManagement({
                     <Pencil size={16} />
                   </AppButton>
                 )}
-                {!isMobileDetailRoute && (
-                  <AppButton
-                    variant="ghost"
-                    type="button"
-                    aria-label="Đóng chi tiết"
-                    onClick={closeOrderDetail}
-                  >
-                    <X size={18} />
-                  </AppButton>
-                )}
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  aria-label="Đóng chi tiết"
+                  onClick={closeOrderDetail}
+                >
+                  <X size={18} />
+                </AppButton>
               </div>
             </div>
             {editing ? (

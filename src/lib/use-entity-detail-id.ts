@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
 const entityDetailIdChangeEvent = "app:entity-detail-id-change";
+const activeEntityDetailIds = new Map<string, string>();
 
 function getEntityDetailId(search: string) {
   return new URLSearchParams(search).get("id") || null;
@@ -37,10 +38,18 @@ function getServerSnapshot() {
   return null;
 }
 
+function getActiveEntityDetailId() {
+  const currentId = getEntityDetailId(window.location.search);
+  return (
+    currentId || activeEntityDetailIds.get(window.location.pathname) || null
+  );
+}
+
 function updateEntityDetailId(
   id: string | null,
   options: { replace?: boolean; removeParams?: string[] } = {},
 ) {
+  if (id) activeEntityDetailIds.set(window.location.pathname, id);
   const next = buildEntityDetailUrl(
     window.location.href,
     id,
@@ -60,6 +69,18 @@ function updateEntityDetailId(
 
 export function useEntityDetailId() {
   const id = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const activeId = useSyncExternalStore(
+    subscribe,
+    getActiveEntityDetailId,
+    getServerSnapshot,
+  );
+  useEffect(() => {
+    if (!id) return;
+    const pathname = window.location.pathname;
+    if (activeEntityDetailIds.get(pathname) === id) return;
+    activeEntityDetailIds.set(pathname, id);
+    window.dispatchEvent(new Event(entityDetailIdChangeEvent));
+  }, [id]);
   const open = useCallback((nextId: string) => {
     if (!nextId.trim()) return;
     updateEntityDetailId(nextId);
@@ -71,7 +92,7 @@ export function useEntityDetailId() {
   const close = useCallback(() => updateEntityDetailId(null), []);
 
   return useMemo(
-    () => ({ id, open, replace, close }),
-    [id, open, replace, close],
+    () => ({ id, activeId, open, replace, close }),
+    [id, activeId, open, replace, close],
   );
 }

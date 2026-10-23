@@ -146,6 +146,7 @@ export function DataTable<T>({
   totalRows,
   onRowClick,
   isRowClickable,
+  activeRowId,
   onVisibleColumnsChange,
 }: {
   rows: T[];
@@ -164,6 +165,7 @@ export function DataTable<T>({
   totalRows: number;
   onRowClick?: (row: T) => void;
   isRowClickable?: (row: T) => boolean;
+  activeRowId?: string | null;
   onVisibleColumnsChange?: (columnKeys: string[]) => void;
 }) {
   const sort = serverSort.value;
@@ -340,6 +342,11 @@ export function DataTable<T>({
         rowKey={rowKey}
         onRowClick={onRowClick}
         isRowClickable={isRowClickable}
+        rowClassName={(row) =>
+          activeRowId && rowKey(row) === activeRowId
+            ? "mobile-unified-card--selected"
+            : undefined
+        }
         empty={empty}
         leadingRows={leadingRows?.(displayColumns)}
         renderCell={(column, row) =>

@@ -1231,6 +1231,7 @@ export function DebtManagement({
                 columns={columns}
                 onVisibleColumnsChange={setVisibleColumnKeys}
                 onRowClick={(row) => detailModal.open(row.id)}
+                activeRowId={detailModal.activeId}
               />
               <AppPagination
                 page={page}

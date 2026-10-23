@@ -192,27 +192,15 @@
     border-radius: var(--radius-mobile-sheet) var(--radius-mobile-sheet) 0 0;
   }
 
-  .order-detail-page-backdrop {
-    position: relative;
-    inset: auto;
-    z-index: auto;
-    display: block;
-    width: 100%;
-    min-width: 0;
-    padding: 0 0 calc(var(--mobile-nav-height) + 16px);
-    overflow: visible;
-    background: transparent;
-  }
-
   .modal.order-detail-page {
     width: 100%;
     max-width: none;
-    max-height: none;
+    max-height: 90dvh;
     min-width: 0;
     margin: 0;
-    padding: 14px 12px 20px;
-    overflow: visible;
-    border-radius: var(--radius-mobile-card);
+    padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    border-radius: var(--radius-mobile-sheet) var(--radius-mobile-sheet) 0 0;
   }
 
   .order-detail-page .app-table-shell {

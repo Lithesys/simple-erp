@@ -38,6 +38,7 @@ import { usePathname } from "next/navigation";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
+import { mergeClassNames } from "@/lib/class-names";
 
 const defaultCustomerSort: DataTableSort = { key: "name", direction: "asc" };
 
@@ -500,7 +501,11 @@ export function CustomerManagement({
                       >
                         <AppButton
                           variant="ghost"
-                          className="mobile-record-card customer-mobile-card"
+                          className={mergeClassNames(
+                            "mobile-record-card customer-mobile-card mobile-unified-card mobile-unified-card--interactive",
+                            detailModal.activeId === customer.id &&
+                              "mobile-unified-card--selected",
+                          )}
                           type="button"
                           onClick={() => openCustomer(customer)}
                           aria-label={`Xem thông tin khách hàng ${customer.name}`}
@@ -556,6 +561,7 @@ export function CustomerManagement({
                   }
                   columns={customerColumns}
                   onRowClick={openCustomer}
+                  activeRowId={detailModal.activeId}
                 />
               </div>
               <div className="pagination">

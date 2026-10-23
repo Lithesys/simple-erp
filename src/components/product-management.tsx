@@ -15,7 +15,6 @@ import {
   X,
   Boxes,
   Download,
-  ArrowLeft,
   RotateCcw,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -159,7 +158,6 @@ export function ProductManagement({
   const isMobileRoute = pathname.startsWith("/mobile/");
   const detailModal = useEntityDetailId();
   const detailProductId = detailModal.id;
-  const isMobileDetailRoute = Boolean(detailProductId && isMobileRoute);
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
@@ -1555,10 +1553,7 @@ export function ProductManagement({
     !rows.some((row) => row.id === selectedDetailProduct.id)
       ? [...rows, selectedDetailProduct]
       : rows;
-  const renderedProducts =
-    isMobileDetailRoute && selectedDetailProduct
-      ? [selectedDetailProduct]
-      : visibleProducts;
+  const renderedProducts = visibleProducts;
   const visibleStockTotal = apiTotals.stockTotal;
   const visibleInventoryCapital = apiTotals.inventoryCapital;
   function moveProductColumn(
@@ -1748,351 +1743,290 @@ export function ProductManagement({
   return (
     <>
       <div className="page-heading">
-        {isMobileDetailRoute ? (
-          <div className="mobile-record-detail-heading">
-            <AppButton
-              variant="ghost"
-              type="button"
-              aria-label="Quay lại danh sách hàng hóa"
-              onClick={closeProductDetail}
-            >
-              <ArrowLeft size={18} />
-            </AppButton>
-            <div>
-              <h1>{selectedDetailProduct?.name || "Chi tiết hàng hóa"}</h1>
-              <p>
-                {selectedDetailProduct?.sku || "Thông tin và nhật ký tồn kho"}
-              </p>
-            </div>
-            {canUpdate && selectedDetailProduct && (
+        <div>
+          <h1>Hàng hóa</h1>
+          <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <DataExportMenu
+            disabled={loading || !columnOrderLoaded}
+            busy={exportBusy}
+            onOverview={handleExportProductOverview}
+            onDetails={handleOpenProductExport}
+          />
+          {canCreate && (
+            <div className="product-add-menu" ref={addMenuRef}>
               <AppButton
-                variant="ghost"
-                type="button"
-                title="Chỉnh sửa hàng hóa"
-                aria-label="Chỉnh sửa hàng hóa"
-                onClick={() => startEdit(selectedDetailProduct)}
+                variant="default"
+                aria-label="Thêm hàng hóa"
+                aria-haspopup="menu"
+                aria-expanded={addMenuOpen}
+                onClick={() => setAddMenuOpen((open) => !open)}
               >
-                <Pencil size={16} />
+                <Plus size={16} />
+                <span className="mobile-button-label">Thêm</span>
+                <ChevronDown size={14} />
               </AppButton>
-            )}
-          </div>
-        ) : (
-          <>
-            <div>
-              <h1>Hàng hóa</h1>
-              <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <DataExportMenu
-                disabled={loading || !columnOrderLoaded}
-                busy={exportBusy}
-                onOverview={handleExportProductOverview}
-                onDetails={handleOpenProductExport}
-              />
-              {canCreate && (
-                <div className="product-add-menu" ref={addMenuRef}>
+              {addMenuOpen && (
+                <div className="product-add-menu__items" role="menu">
                   <AppButton
-                    variant="default"
-                    aria-label="Thêm hàng hóa"
-                    aria-haspopup="menu"
-                    aria-expanded={addMenuOpen}
-                    onClick={() => setAddMenuOpen((open) => !open)}
+                    variant="ghost"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      startEdit(undefined, "product");
+                    }}
                   >
-                    <Plus size={16} />
-                    <span className="mobile-button-label">Thêm</span>
-                    <ChevronDown size={14} />
+                    Hàng hóa
                   </AppButton>
-                  {addMenuOpen && (
-                    <div className="product-add-menu__items" role="menu">
-                      <AppButton
-                        variant="ghost"
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAddMenuOpen(false);
-                          startEdit(undefined, "product");
-                        }}
-                      >
-                        Hàng hóa
-                      </AppButton>
-                      <AppButton
-                        variant="ghost"
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAddMenuOpen(false);
-                          startEdit(undefined, "combo");
-                        }}
-                      >
-                        Combo
-                      </AppButton>
-                    </div>
-                  )}
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAddMenuOpen(false);
+                      startEdit(undefined, "combo");
+                    }}
+                  >
+                    Combo
+                  </AppButton>
                 </div>
               )}
             </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
       {error && !draft && (
         <div className="alert" style={{ marginBottom: 12 }}>
           {error}
         </div>
       )}
-      <div
-        className={mergeClassNames(
-          "product-workspace",
-          isMobileDetailRoute && "mobile-product-detail-page",
-        )}
-      >
-        {!isMobileDetailRoute && (
-          <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
-            <div className="filter-panel-title">
-              <Boxes size={17} />
-              <span>Bộ lọc</span>
-            </div>
-            <label className="filter-label" htmlFor="product-search">
-              Tìm hàng hóa
-            </label>
-            <div className="product-search">
-              <SearchInputField
-                id="product-search"
-                showSearchIcon={false}
-                aria-label="Tìm hàng hóa"
-                placeholder="Tên hàng hóa"
-                value={search}
-                onChange={setSearch}
-                onClear={() => setSearch("")}
+      <div className="product-workspace">
+        <aside className="product-filters card" aria-label="Bộ lọc hàng hóa">
+          <div className="filter-panel-title">
+            <Boxes size={17} />
+            <span>Bộ lọc</span>
+          </div>
+          <label className="filter-label" htmlFor="product-search">
+            Tìm hàng hóa
+          </label>
+          <div className="product-search">
+            <SearchInputField
+              id="product-search"
+              showSearchIcon={false}
+              aria-label="Tìm hàng hóa"
+              placeholder="Tên hàng hóa"
+              value={search}
+              onChange={setSearch}
+              onClear={() => setSearch("")}
+            />
+          </div>
+          <fieldset className="filter-group">
+            <legend>Tình trạng tồn kho</legend>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "all"}
+                onChange={() => updateUrl(1, size, search, "all")}
               />
-            </div>
-            <fieldset className="filter-group">
-              <legend>Tình trạng tồn kho</legend>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="stock-filter"
-                  checked={stockFilter === "all"}
-                  onChange={() => updateUrl(1, size, search, "all")}
-                />
-                Tất cả hàng hóa
-              </label>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="stock-filter"
-                  checked={stockFilter === "in-stock"}
-                  onChange={() => updateUrl(1, size, search, "in-stock")}
-                />
-                Còn hàng
-              </label>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="stock-filter"
-                  checked={stockFilter === "out-of-stock"}
-                  onChange={() => updateUrl(1, size, search, "out-of-stock")}
-                />
-                Hết hàng
-              </label>
-            </fieldset>
-            <fieldset className="filter-group">
-              <legend>Tình trạng kinh doanh</legend>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="product-status-filter"
-                  checked={businessStatusFilter === "active"}
-                  onChange={() =>
-                    updateUrl(1, size, search, stockFilter, sort, "active")
-                  }
-                />
-                Đang kinh doanh
-              </label>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="product-status-filter"
-                  checked={businessStatusFilter === "inactive"}
-                  onChange={() =>
-                    updateUrl(1, size, search, stockFilter, sort, "inactive")
-                  }
-                />
-                Ngừng kinh doanh
-              </label>
-              <label className="filter-option">
-                <AppInput
-                  type="radio"
-                  name="product-status-filter"
-                  checked={businessStatusFilter === "all"}
-                  onChange={() =>
-                    updateUrl(1, size, search, stockFilter, sort, "all")
-                  }
-                />
-                Tất cả trạng thái
-              </label>
-            </fieldset>
-            <AppButton
-              variant="ghost"
-              className="filter-reset"
-              onClick={() => updateUrl(1, size, "", "all", sort, "active")}
-            >
-              Xóa bộ lọc
-            </AppButton>
-          </aside>
-        )}
+              Tất cả hàng hóa
+            </label>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "in-stock"}
+                onChange={() => updateUrl(1, size, search, "in-stock")}
+              />
+              Còn hàng
+            </label>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="stock-filter"
+                checked={stockFilter === "out-of-stock"}
+                onChange={() => updateUrl(1, size, search, "out-of-stock")}
+              />
+              Hết hàng
+            </label>
+          </fieldset>
+          <fieldset className="filter-group">
+            <legend>Tình trạng kinh doanh</legend>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="product-status-filter"
+                checked={businessStatusFilter === "active"}
+                onChange={() =>
+                  updateUrl(1, size, search, stockFilter, sort, "active")
+                }
+              />
+              Đang kinh doanh
+            </label>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="product-status-filter"
+                checked={businessStatusFilter === "inactive"}
+                onChange={() =>
+                  updateUrl(1, size, search, stockFilter, sort, "inactive")
+                }
+              />
+              Ngừng kinh doanh
+            </label>
+            <label className="filter-option">
+              <AppInput
+                type="radio"
+                name="product-status-filter"
+                checked={businessStatusFilter === "all"}
+                onChange={() =>
+                  updateUrl(1, size, search, stockFilter, sort, "all")
+                }
+              />
+              Tất cả trạng thái
+            </label>
+          </fieldset>
+          <AppButton
+            variant="ghost"
+            className="filter-reset"
+            onClick={() => updateUrl(1, size, "", "all", sort, "active")}
+          >
+            Xóa bộ lọc
+          </AppButton>
+        </aside>
         <div
           className={mergeClassNames(
             "product-results",
             isMobileRoute && "mobile-product-list",
           )}
         >
-          {loading || (isMobileDetailRoute && detailProductLoading) ? (
+          {loading ? (
             <LoadingSkeleton rows={8} />
-          ) : isMobileDetailRoute &&
-            detailProductId &&
-            !selectedDetailProduct ? (
-            <section className="card product-detail-empty">
-              <p className="muted">
-                {detailProductError ||
-                  "Không tìm thấy hàng hóa hoặc tài khoản không có quyền xem."}
-              </p>
-            </section>
           ) : (
-            <section
-              className={mergeClassNames(
-                "card table-wrap",
-                isMobileDetailRoute && "product-detail-card",
-              )}
-            >
-              {!isMobileDetailRoute && (
-                <MobileTableToolbarMetrics
-                  metrics={[
-                    { label: "Mặt hàng", value: total },
-                    {
-                      label: "Tổng tồn kho",
-                      value: formatQuantity(visibleStockTotal),
-                    },
-                    ...(canViewCost
-                      ? [
-                          {
-                            label: "Tổng vốn tồn kho",
-                            value: formatVnd(visibleInventoryCapital),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              )}
+            <section className="card table-wrap">
+              <MobileTableToolbarMetrics
+                metrics={[
+                  { label: "Mặt hàng", value: total },
+                  {
+                    label: "Tổng tồn kho",
+                    value: formatQuantity(visibleStockTotal),
+                  },
+                  ...(canViewCost
+                    ? [
+                        {
+                          label: "Tổng vốn tồn kho",
+                          value: formatVnd(visibleInventoryCapital),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               <AppTable
                 className="product-list-mobile-table"
                 toolbarSummary={
-                  isMobileDetailRoute ? undefined : (
-                    <div className="product-table-tools-summary">
+                  <div className="product-table-tools-summary">
+                    <span>
+                      <b>{total}</b> mặt hàng
+                    </span>
+                    <span>
+                      Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
+                    </span>
+                    {canViewCost && (
                       <span>
-                        <b>{total}</b> mặt hàng
+                        Tổng vốn tồn kho:{" "}
+                        <b>{formatVnd(visibleInventoryCapital)}</b>
                       </span>
-                      <span>
-                        Tổng tồn kho: <b>{formatQuantity(visibleStockTotal)}</b>
-                      </span>
-                      {canViewCost && (
-                        <span>
-                          Tổng vốn tồn kho:{" "}
-                          <b>{formatVnd(visibleInventoryCapital)}</b>
-                        </span>
-                      )}
-                    </div>
-                  )
+                    )}
+                  </div>
                 }
                 tools={
-                  isMobileDetailRoute ? undefined : (
-                    <div className="data-table-tools-actions">
-                      <MobileSortControl
-                        columns={tableColumns.map(
-                          ({ key, label, sortable }) => ({
-                            key,
-                            label,
-                            sortable,
-                          }),
-                        )}
-                        sort={sort ?? { key: "name", direction: "asc" }}
-                        onChange={setProductSort}
-                      />
-                      <AppButton
-                        variant="default"
-                        type="button"
-                        iconLeft={<FaTable />}
-                        className="column-menu-trigger"
+                  <div className="data-table-tools-actions">
+                    <MobileSortControl
+                      columns={tableColumns.map(({ key, label, sortable }) => ({
+                        key,
+                        label,
+                        sortable,
+                      }))}
+                      sort={sort ?? { key: "name", direction: "asc" }}
+                      onChange={setProductSort}
+                    />
+                    <AppButton
+                      variant="default"
+                      type="button"
+                      iconLeft={<FaTable />}
+                      className="column-menu-trigger"
+                      aria-label="Hiện cột"
+                      aria-expanded={columnMenuOpen}
+                      onClick={() => setColumnMenuOpen((value) => !value)}
+                    >
+                      <span className="column-menu-trigger-label">Cột</span>
+                    </AppButton>
+                    {columnMenuOpen && (
+                      <div
+                        className="column-menu"
+                        role="group"
                         aria-label="Hiện cột"
-                        aria-expanded={columnMenuOpen}
-                        onClick={() => setColumnMenuOpen((value) => !value)}
                       >
-                        <span className="column-menu-trigger-label">Cột</span>
-                      </AppButton>
-                      {columnMenuOpen && (
-                        <div
-                          className="column-menu"
-                          role="group"
-                          aria-label="Hiện cột"
-                        >
-                          {tableColumns.map((column) => (
-                            <label key={column.key}>
-                              <AppInput
-                                type="checkbox"
-                                checked={!hiddenColumns.includes(column.key)}
-                                onChange={(event) =>
-                                  setHiddenColumns((current) =>
-                                    event.target.checked
-                                      ? current.filter(
-                                          (key) => key !== column.key,
-                                        )
-                                      : current.includes(column.key)
-                                        ? current
-                                        : [...current, column.key],
-                                  )
-                                }
-                              />
-                              {column.label}
-                            </label>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
+                        {tableColumns.map((column) => (
+                          <label key={column.key}>
+                            <AppInput
+                              type="checkbox"
+                              checked={!hiddenColumns.includes(column.key)}
+                              onChange={(event) =>
+                                setHiddenColumns((current) =>
+                                  event.target.checked
+                                    ? current.filter(
+                                        (key) => key !== column.key,
+                                      )
+                                    : current.includes(column.key)
+                                      ? current
+                                      : [...current, column.key],
+                                )
+                              }
+                            />
+                            {column.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 }
               >
-                {!isMobileDetailRoute && (
-                  <AppTable.Header
-                    columns={visibleColumns.map((column) => ({
-                      ...column,
-                      total:
-                        column.key === "stock"
-                          ? formatQuantity(visibleStockTotal)
-                          : column.key === "inventoryCapital"
-                            ? formatVnd(visibleInventoryCapital)
-                            : undefined,
-                    }))}
-                    sort={sort}
-                    onSortChange={setProductSort}
-                    onColumnMove={moveProductColumn}
-                    totalRows={total}
-                    trailingHeaderCell={<th />}
-                  />
-                )}
+                <AppTable.Header
+                  columns={visibleColumns.map((column) => ({
+                    ...column,
+                    total:
+                      column.key === "stock"
+                        ? formatQuantity(visibleStockTotal)
+                        : column.key === "inventoryCapital"
+                          ? formatVnd(visibleInventoryCapital)
+                          : undefined,
+                  }))}
+                  sort={sort}
+                  onSortChange={setProductSort}
+                  onColumnMove={moveProductColumn}
+                  totalRows={total}
+                  trailingHeaderCell={<th />}
+                />
                 <tbody>
                   {renderedProducts.map((product) => (
                     <Fragment key={product.id}>
                       <tr
                         className={mergeClassNames(
                           "product-row mobile-unified-card",
+                          isMobileRoute && "mobile-unified-card--interactive",
+                          isMobileRoute &&
+                            detailModal.activeId === product.id &&
+                            "mobile-unified-card--selected",
                           !isMobileRoute &&
                             detailProductId === product.id &&
                             "product-detail-source-row",
-                          isMobileRoute &&
-                            !detailProductId &&
-                            "mobile-unified-card--interactive",
                         )}
                         style={
-                          !isMobileRoute && detailProductId === product.id
+                          !rows.some((row) => row.id === product.id) ||
+                          (!isMobileRoute && detailProductId === product.id)
                             ? { display: "none" }
                             : undefined
                         }
@@ -2256,7 +2190,7 @@ export function ProductManagement({
                         <tr
                           className="product-mobile-expanded-row"
                           style={
-                            !isMobileRoute && detailProductId === product.id
+                            detailProductId === product.id
                               ? { display: "none" }
                               : undefined
                           }
@@ -2268,49 +2202,42 @@ export function ProductManagement({
                             <EntityDetailModal
                               open={detailProductId === product.id}
                               onClose={closeProductDetail}
-                              presentation={
-                                isMobileDetailRoute ? "inline" : "overlay"
-                              }
                               panelClassName="product-detail-modal"
                               ariaLabel={`Chi tiết hàng hóa ${product.name}`}
                             >
                               <div className="product-expanded">
-                                {!isMobileDetailRoute && (
-                                  <div className="modal-title">
-                                    <div>
-                                      <h2>{product.name}</h2>
-                                      <span className="muted">
-                                        {product.sku}
-                                      </span>
-                                    </div>
-                                    <div
-                                      style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                      }}
-                                    >
-                                      {canUpdate && (
-                                        <AppButton
-                                          variant="ghost"
-                                          type="button"
-                                          title="Chỉnh sửa hàng hóa"
-                                          aria-label="Chỉnh sửa hàng hóa"
-                                          onClick={() => startEdit(product)}
-                                        >
-                                          <Pencil size={16} />
-                                        </AppButton>
-                                      )}
+                                <div className="modal-title">
+                                  <div>
+                                    <h2>{product.name}</h2>
+                                    <span className="muted">{product.sku}</span>
+                                  </div>
+                                  <div
+                                    style={{
+                                      display: "flex",
+                                      alignItems: "center",
+                                    }}
+                                  >
+                                    {canUpdate && (
                                       <AppButton
                                         variant="ghost"
                                         type="button"
-                                        className="mobile-dialog-close"
-                                        aria-label="Đóng chi tiết hàng hóa"
-                                        iconLeft={<X aria-hidden="true" />}
-                                        onClick={closeProductDetail}
-                                      />
-                                    </div>
+                                        title="Chỉnh sửa hàng hóa"
+                                        aria-label="Chỉnh sửa hàng hóa"
+                                        onClick={() => startEdit(product)}
+                                      >
+                                        <Pencil size={16} />
+                                      </AppButton>
+                                    )}
+                                    <AppButton
+                                      variant="ghost"
+                                      type="button"
+                                      className="mobile-dialog-close"
+                                      aria-label="Đóng chi tiết hàng hóa"
+                                      iconLeft={<X aria-hidden="true" />}
+                                      onClick={closeProductDetail}
+                                    />
                                   </div>
-                                )}
+                                </div>
                                 <div
                                   className="stock-tabs"
                                   role="tablist"
@@ -2785,52 +2712,47 @@ export function ProductManagement({
                   )}
                 </tbody>
               </AppTable>
-              {!detailProductId && (
-                <div className="pagination">
-                  <div>
-                    Trang {page} · {total} kết quả
-                  </div>
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 9 }}
-                  >
-                    <div style={{ width: 120 }}>
-                      <AppSelect
-                        ariaLabel="Số hàng hóa trên trang"
-                        value={size}
-                        options={[20, 50, 100].map((value) => ({
-                          value: String(value),
-                          label: value + " / trang",
-                        }))}
-                        onChange={(value) => updateUrl(1, Number(value))}
-                      />
-                    </div>
-                    <AppButton
-                      variant="secondary"
-
-                      style={{ minHeight: 32, padding: "0 8px" }}
-                      disabled={page <= 1}
-                      onClick={() => updateUrl(page - 1)}
-                    >
-                      <ChevronLeft size={15} />
-                    </AppButton>
-                    <AppButton
-                      variant="secondary"
-
-                      style={{ minHeight: 32, padding: "0 8px" }}
-                      disabled={page * size >= total}
-                      onClick={() => updateUrl(page + 1)}
-                    >
-                      <ChevronRight size={15} />
-                    </AppButton>
-                  </div>
+              <div className="pagination">
+                <div>
+                  Trang {page} · {total} kết quả
                 </div>
-              )}
+                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                  <div style={{ width: 120 }}>
+                    <AppSelect
+                      ariaLabel="Số hàng hóa trên trang"
+                      value={size}
+                      options={[20, 50, 100].map((value) => ({
+                        value: String(value),
+                        label: value + " / trang",
+                      }))}
+                      onChange={(value) => updateUrl(1, Number(value))}
+                    />
+                  </div>
+                  <AppButton
+                    variant="secondary"
+
+                    style={{ minHeight: 32, padding: "0 8px" }}
+                    disabled={page <= 1}
+                    onClick={() => updateUrl(page - 1)}
+                  >
+                    <ChevronLeft size={15} />
+                  </AppButton>
+                  <AppButton
+                    variant="secondary"
+
+                    style={{ minHeight: 32, padding: "0 8px" }}
+                    disabled={page * size >= total}
+                    onClick={() => updateUrl(page + 1)}
+                  >
+                    <ChevronRight size={15} />
+                  </AppButton>
+                </div>
+              </div>
             </section>
           )}
           <EntityDetailModal
             open={Boolean(
               detailProductId &&
-              !isMobileDetailRoute &&
               (detailProductLoading ||
                 detailProductError ||
                 !selectedDetailProduct),

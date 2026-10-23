@@ -35,9 +35,22 @@
     transform: scale(0.995);
   }
 
+  .app-shell.mobile-route .mobile-unified-card--selected:not(.mobile-unified-card--cancelled) {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+    box-shadow: 0 0 0 1px var(--primary-subtle);
+  }
+
   .app-shell.mobile-route .mobile-unified-card--cancelled {
     border: 2px solid var(--danger);
     background: var(--danger-subtle);
+  }
+
+  .app-shell.mobile-route
+    .mobile-unified-card--selected.mobile-unified-card--cancelled {
+    border-color: var(--danger);
+    background: var(--danger-subtle);
+    box-shadow: 0 0 0 1px var(--danger-subtle);
   }
 
   @media (hover: hover) {

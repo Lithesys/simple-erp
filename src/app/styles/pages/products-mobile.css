@@ -110,42 +110,18 @@
     background: var(--surface);
   }
 
-  .mobile-product-detail-page .product-results {
-    min-width: 0;
-  }
-
-  .mobile-product-detail-page .product-detail-empty {
-    margin-top: 12px;
-    overflow-wrap: anywhere;
-  }
-
-  .mobile-product-detail-page .product-detail-card {
-    min-width: 0;
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .mobile-product-detail-page .app-table-shell {
+  .modal.product-detail-modal {
     width: 100%;
-    min-width: 0;
-    overflow: hidden;
+    max-width: none;
+    max-height: 90dvh;
+    padding: 14px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-mobile-sheet) var(--radius-mobile-sheet) 0 0;
   }
 
-  .mobile-product-detail-page .product-list-mobile-table {
-    width: 100%;
-    table-layout: fixed;
-  }
-
-  .mobile-product-detail-page .product-expanded {
+  .product-detail-modal .product-expanded {
     min-width: 0;
+    gap: 10px;
     overflow-wrap: anywhere;
-  }
-
-  .mobile-product-detail-page .product-mobile-expanded-row > td {
-    max-width: 100%;
   }
 }
 

@@ -1343,7 +1343,11 @@ export function PurchaseManagement({
                       >
                         <AppButton
                           variant="ghost"
-                          className="mobile-record-card purchase-mobile-card"
+                          className={mergeClassNames(
+                            "mobile-record-card purchase-mobile-card mobile-unified-card mobile-unified-card--interactive",
+                            detailModal.activeId === order.id &&
+                              "mobile-unified-card--selected",
+                          )}
                           type="button"
                           onClick={() => void openOrder(order)}
                           aria-label={`Xem phiếu nhập ${order.purchase_no}`}
@@ -1432,6 +1436,7 @@ export function PurchaseManagement({
                   rowKey={(order) => order.id}
                   totalRows={orderTotal}
                   onRowClick={(order) => void openOrder(order)}
+                  activeRowId={detailModal.activeId}
                   empty="Chưa có đơn nhập hàng phù hợp."
                   toolbarSummary={
                     <>
