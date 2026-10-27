@@ -102,12 +102,6 @@
     width: 20px;
     min-height: 24px;
   }
-  .dashboard-products-heading {
-    flex-wrap: wrap;
-  }
-  .dashboard-product-limit {
-    margin-left: auto;
-  }
 }
 
 .pos-line.pos-line-price-editable {

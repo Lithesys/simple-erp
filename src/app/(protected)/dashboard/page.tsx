@@ -2,6 +2,7 @@
 
 import { AppTable } from "@/components/app-table";
 import { AppInput } from "@/components/app-input";
+import { AppSelect } from "@/components/app-select";
 
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -28,9 +29,20 @@ import {
   summarizeDashboardOrders,
   type DashboardOrder,
 } from "@/lib/dashboard-metrics";
+import {
+  aggregateDashboardProducts,
+  sortDashboardProducts,
+  type DashboardProductMetric,
+} from "@/lib/dashboard-products";
 
 type Order = DashboardOrder & { id: string; created_at: string };
-type Sold = { product_name: string; quantity: number };
+type SoldLine = {
+  product_id: string | null;
+  product_name: string;
+  quantity: number;
+  line_total: number;
+  products: { name: string; stock: number } | null;
+};
 type DashboardRange = { from: string; to: string };
 
 async function readAllPages<T>(
@@ -60,6 +72,8 @@ export default function DashboardPage() {
     const today = getReportingDate();
     return { from: today, to: today };
   });
+  const [productMetric, setProductMetric] =
+    useState<DashboardProductMetric>("quantity");
   const [productLimit, setProductLimit] = usePreference(
     "dashboard.products.limit",
     8,
@@ -108,10 +122,12 @@ export default function DashboardPage() {
             error: result.error,
           };
         }),
-        readAllPages<Sold>(async (from, to) => {
+        readAllPages<SoldLine>(async (from, to) => {
           let request = supabase
             .from("order_items")
-            .select("id,product_name,quantity,orders!inner(created_at,status)")
+            .select(
+              "id,product_id,product_name,quantity,line_total,products(name,stock),orders!inner(created_at,status)",
+            )
             .eq("orders.status", "completed")
             .order("id", { ascending: true })
             .range(from, to);
@@ -120,32 +136,35 @@ export default function DashboardPage() {
             request = request.lt("orders.created_at", endExclusive);
           const result = await request;
           return {
-            data: result.data as unknown as Sold[] | null,
+            data: result.data as unknown as SoldLine[] | null,
             error: result.error,
           };
         }),
       ]);
 
-      const totals = new Map<string, number>();
-      for (const line of soldLines)
-        totals.set(
-          line.product_name,
-          (totals.get(line.product_name) ?? 0) + Number(line.quantity),
-        );
-
       return {
         orders,
         metrics: summarizeDashboardOrders(orders),
-        soldKinds: totals.size,
-        sold: [...totals]
-          .map(([product_name, quantity]) => ({ product_name, quantity }))
-          .sort((a, b) => b.quantity - a.quantity),
+        sold: aggregateDashboardProducts(
+          soldLines.map((line) => ({
+            product_id: line.product_id,
+            product_name: line.product_name,
+            current_product_name: line.products?.name,
+            quantity: Number(line.quantity),
+            revenue: Number(line.line_total),
+            stock: line.products?.stock ?? null,
+          })),
+        ),
       };
     },
   });
 
   const orders = useMemo(() => data?.orders ?? [], [data?.orders]);
-  const sold = (data?.sold ?? []).slice(0, visibleProductLimit);
+  const sold = sortDashboardProducts(data?.sold ?? [], productMetric).slice(
+    0,
+    visibleProductLimit,
+  );
+  const soldTotal = sold.reduce((sum, item) => sum + item[productMetric], 0);
   const chart = useMemo(
     () => buildDashboardRevenueChart(orders, range),
     [orders, range],
@@ -237,58 +256,89 @@ export default function DashboardPage() {
             </div>
           </section>
           <section className="card table-wrap dashboard-products">
-            <div className="dashboard-products-heading">
-              <h2>Sản lượng bán theo hàng hóa</h2>
-              <label className="dashboard-product-limit">
-                <span>Số hàng hiển thị</span>
-                <AppInput
-                  className="field"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  step={1}
-                  aria-label="Số hàng hóa hiển thị"
-                  value={visibleProductLimit}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    setProductLimit(
-                      Number.isFinite(value)
-                        ? Math.min(1000, Math.max(1, Math.floor(value)))
-                        : 8,
-                    );
-                  }}
-                />
-              </label>
-            </div>
-            <AppTable>
+            <AppTable
+              heading={<h2>Hàng hoá bán chạy</h2>}
+              tools={
+                <div className="dashboard-products-tools">
+                  <label className="dashboard-product-sort">
+                    <span>Sắp xếp</span>
+                    <AppSelect
+                      ariaLabel="Sắp xếp hàng hóa bán chạy theo"
+                      value={productMetric}
+                      onChange={(value) =>
+                        setProductMetric(value as DashboardProductMetric)
+                      }
+                      options={[
+                        { value: "quantity", label: "Số lượng bán" },
+                        { value: "revenue", label: "Doanh thu" },
+                      ]}
+                    />
+                  </label>
+                  <label className="dashboard-product-limit">
+                    <span>Số hàng hiển thị</span>
+                    <AppInput
+                      className="field"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      step={1}
+                      aria-label="Số hàng hóa hiển thị"
+                      value={visibleProductLimit}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        setProductLimit(
+                          Number.isFinite(value)
+                            ? Math.min(1000, Math.max(1, Math.floor(value)))
+                            : 8,
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              }
+            >
               <thead>
                 <tr>
                   <th>Hàng hóa</th>
-                  <th>Số lượng bán</th>
+                  <th className="dashboard-products-metric-heading">
+                    {productMetric === "quantity"
+                      ? "Số lượng bán"
+                      : "Doanh thu"}
+                  </th>
                 </tr>
                 <tr className="table-summary-row">
                   <th>Tổng (top {sold.length})</th>
                   <th>
-                    {formatQuantity(
-                      sold.reduce((sum, item) => sum + item.quantity, 0),
-                    )}
+                    {productMetric === "quantity"
+                      ? formatQuantity(soldTotal)
+                      : formatVnd(soldTotal)}
                   </th>
                 </tr>
               </thead>
               <tbody>
                 {sold.map((item) => (
-                  <tr key={item.product_name}>
-                    <td>{item.product_name}</td>
-                    <td>{formatQuantity(item.quantity)}</td>
+                  <tr key={item.key}>
+                    <td>
+                      <div className="dashboard-product-name">
+                        <strong>{item.product_name}</strong>
+                        <span>
+                          Hàng tồn:{" "}
+                          {item.stock === null
+                            ? "—"
+                            : formatQuantity(item.stock)}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="dashboard-products-metric-cell">
+                      {productMetric === "quantity"
+                        ? formatQuantity(item.quantity)
+                        : formatVnd(item.revenue)}
+                    </td>
                   </tr>
                 ))}
                 {sold.length === 0 && (
                   <tr>
-                    <td
-                      colSpan={2}
-                      className="muted"
-                      style={{ textAlign: "center" }}
-                    >
+                    <td colSpan={2} className="muted dashboard-products-empty">
                       Chưa có hàng bán trong khoảng thời gian này.
                     </td>
                   </tr>
