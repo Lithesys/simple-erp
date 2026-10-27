@@ -76,6 +76,12 @@
 .app-button--danger:active:not(:disabled) {
   transform: translateY(1px);
 }
+.app-button.search-clear-button:active:not(:disabled) {
+  transform: none;
+}
+.plain-input-field .app-button.search-clear-button:active:not(:disabled) {
+  transform: translateY(-50%);
+}
 .app-button--secondary {
   border-color: transparent;
   background: var(--secondary);
