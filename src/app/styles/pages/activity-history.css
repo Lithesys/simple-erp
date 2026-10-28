@@ -72,12 +72,10 @@
 .activity-details {
   min-width: 0;
   color: var(--text-primary);
+  text-align: left;
 }
 
-.activity-details--price-update,
-.activity-details--price-update .activity-details-title,
-.activity-details--price-update ul,
-.activity-details--price-update li {
+.activity-details * {
   text-align: left;
 }
 
