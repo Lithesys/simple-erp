@@ -13,9 +13,14 @@ export function formatDate(value: string | Date | null | undefined) {
 }
 
 export function formatDateTime(value: string | Date | null | undefined) {
-  return value
-    ? dayjs(value).tz(APP_TIME_ZONE).format("DD/MM/YYYY HH:mm")
-    : "—";
+  if (!value) return "—";
+
+  const parsed =
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? dayjs.tz(value, "YYYY-MM-DD", APP_TIME_ZONE)
+      : dayjs(value).tz(APP_TIME_ZONE);
+
+  return parsed.format("DD/MM/YYYY HH:mm");
 }
 
 export function formatDateTimeLocal(value: string | Date) {

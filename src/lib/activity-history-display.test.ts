@@ -1,11 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
   getActivityPriceListName,
+  formatActivityDateValue,
   formatInvoiceItemQuantityAdjustment,
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
   isProductPriceUpdate,
 } from "./activity-history-display";
+
+describe("formatActivityDateValue", () => {
+  it("formats activity timestamps with the app's centralized date formatter", () => {
+    expect(
+      formatActivityDateValue(
+        "2026-10-27T13:49:23.664819+00:00",
+        "received_at",
+      ),
+    ).toBe("27/10/2026 20:49");
+  });
+
+  it("formats date-only activity values at midnight in the app timezone", () => {
+    expect(formatActivityDateValue("2026-10-27", "debt_date")).toBe(
+      "27/10/2026 00:00",
+    );
+  });
+
+  it("leaves non-date fields and invalid date values unchanged", () => {
+    expect(
+      formatActivityDateValue("2026-10-27T13:49:23Z", "note"),
+    ).toBeNull();
+    expect(formatActivityDateValue("not-a-date", "received_at")).toBeNull();
+  });
+});
 
 describe("getActivityPriceListName", () => {
   it("returns the saved price list for a selling price update", () => {

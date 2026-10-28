@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { History } from "lucide-react";
-import dayjs from "dayjs";
 import { AppButton } from "@/components/app-button";
 import { AppPagination } from "@/components/app-pagination";
 import { AppInput } from "@/components/app-input";
@@ -17,12 +16,13 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
-import { APP_TIME_ZONE } from "@/lib/date";
+import { formatDateTime } from "@/lib/date";
 import { todayLocal } from "@/lib/format";
 import { mergeClassNames } from "@/lib/class-names";
 import {
   getActivityPriceListName,
   getActivityHistoryTargetHref,
+  formatActivityDateValue,
   getInvoiceDetailPresentation,
   isProductPriceUpdate,
   type ActivityHistoryChange,
@@ -129,6 +129,8 @@ const currencyFields = new Set([
 
 function displayValue(value: unknown, key: string) {
   if (value === null || value === undefined || value === "") return "—";
+  const formattedDate = formatActivityDateValue(value, key);
+  if (formattedDate) return formattedDate;
   if (typeof value === "boolean") return value ? "Có" : "Không";
   if (value === "pending") return "Chờ nhập kho";
   if (value === "received" || value === "completed") return "Hoàn thành";
@@ -143,10 +145,6 @@ function displayValue(value: unknown, key: string) {
   }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
-}
-
-function formatActivityTime(value: string) {
-  return dayjs(value).tz(APP_TIME_ZONE).format("DD/MM/YYYY HH:mm:ss");
 }
 
 function getActivityDetails(row: ActivityRow): ActivityDetail[] {
@@ -583,7 +581,7 @@ export function ActivityHistoryManagement() {
       headerClassName: "activity-history-column-time",
       cellClassName: "activity-history-column-time",
       value: (row) => row.occurred_at,
-      render: (row) => formatActivityTime(row.occurred_at),
+      render: (row) => formatDateTime(row.occurred_at),
     },
     {
       key: "details",
@@ -788,7 +786,7 @@ export function ActivityHistoryManagement() {
                     <div className="activity-history-card-meta">
                       <strong>{row.actor_name}</strong>
                       <time dateTime={row.occurred_at}>
-                        {formatActivityTime(row.occurred_at)}
+                        {formatDateTime(row.occurred_at)}
                       </time>
                     </div>
                     <div className="activity-history-card-feature">

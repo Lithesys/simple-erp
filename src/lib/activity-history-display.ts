@@ -1,4 +1,19 @@
+import { formatDateTime } from "./date";
+
 export type ActivityHistoryChange = { before: unknown; after: unknown };
+
+const dateTimeFieldPattern = /(?:^|_)(?:at|date|time)$/i;
+
+export function formatActivityDateValue(value: unknown, key: string) {
+  if (
+    !dateTimeFieldPattern.test(key) ||
+    (typeof value !== "string" && !(value instanceof Date)) ||
+    (typeof value === "string" && !Number.isFinite(Date.parse(value)))
+  )
+    return null;
+
+  return formatDateTime(value);
+}
 
 export type ActivityHistoryDisplayDetail = {
   entity_type: string;
