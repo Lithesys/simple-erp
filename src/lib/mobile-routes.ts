@@ -3,6 +3,7 @@ const routePairs = [
   ["/activity-history", "/mobile/activity-history"],
   ["/dashboard", "/mobile/dashboard"],
   ["/debt", "/mobile/debt"],
+  ["/analysis/products", "/mobile/analysis/products"],
   ["/management/accounts", "/mobile/management/accounts"],
   ["/management/customers", "/mobile/management/customers"],
   ["/management/orders", "/mobile/management/orders"],
@@ -92,6 +93,10 @@ export function toMobileRoute(pathname: string) {
     if (mapped) return mapped;
   }
   return pathname.startsWith("/mobile/") ? pathname : null;
+}
+
+export function getMobileHref(pathname: string) {
+  return toMobileRoute(pathname) ?? pathname;
 }
 
 export function toDesktopRoute(pathname: string) {

@@ -18,7 +18,7 @@ import { useDocumentTitle } from "@/components/app-frame/hooks/use-document-titl
 import { useNavigationFeedback } from "@/components/app-frame/hooks/use-navigation-feedback";
 import { useNavigationModel } from "@/components/app-frame/hooks/use-navigation-model";
 import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
-import { toMobileRoute } from "@/lib/mobile-routes";
+import { getMobileHref } from "@/lib/mobile-routes";
 import { mergeClassNames } from "@/lib/class-names";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
@@ -80,7 +80,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <Link
             href={
               isMobileRoute
-                ? toMobileRoute(canSell ? "/pos" : managementHref)!
+                ? getMobileHref(canSell ? "/pos" : managementHref)
                 : canSell
                   ? "/pos"
                   : managementHref
@@ -115,7 +115,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <nav className="workspace-switch" aria-label="Khu vực làm việc">
           {canSell && (
             <Link
-              href={isMobileRoute ? toMobileRoute("/pos")! : "/pos"}
+              href={isMobileRoute ? getMobileHref("/pos") : "/pos"}
               aria-current={isPos ? "page" : undefined}
             >
               Bán hàng
@@ -123,7 +123,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           )}
           <Link
             href={
-              isMobileRoute ? toMobileRoute(managementHref)! : managementHref
+              isMobileRoute ? getMobileHref(managementHref) : managementHref
             }
             aria-current={!isPos ? "page" : undefined}
           >
@@ -132,7 +132,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="topbar-right">
           <Link
-            href={isMobileRoute ? toMobileRoute("/account")! : "/account"}
+            href={isMobileRoute ? getMobileHref("/account") : "/account"}
             className="header-account"
             aria-label={`Tài khoản của ${access.name}`}
           >
@@ -200,7 +200,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                         {children.map(({ href, label: childLabel }) => (
                           <Link
                             key={href}
-                            href={isMobileRoute ? toMobileRoute(href)! : href}
+                            href={isMobileRoute ? getMobileHref(href) : href}
                             role="menuitem"
                             aria-current={
                               desktopPathname === href ||
@@ -295,7 +295,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                         ? "page"
                         : undefined
                     }
-                    href={isMobileRoute ? toMobileRoute(href)! : href}
+                    href={isMobileRoute ? getMobileHref(href) : href}
                     onClick={closeMobileMenu}
                   >
                     <span>{linkLabel}</span>
@@ -309,7 +309,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <section className="mobile-more-group mobile-more-account">
               <h2>Tài khoản</h2>
               <Link
-                href={isMobileRoute ? toMobileRoute("/account")! : "/account"}
+                href={isMobileRoute ? getMobileHref("/account") : "/account"}
                 aria-current={
                   desktopPathname === "/account" ? "page" : undefined
                 }
@@ -343,7 +343,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             return (
               <Link
                 key={href}
-                href={isMobileRoute ? toMobileRoute(href)! : href}
+                href={isMobileRoute ? getMobileHref(href) : href}
                 className={mergeClassNames(
                   "mobile-bottom-link",
                   active && "active",

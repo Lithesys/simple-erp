@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { APP_NAVIGATION } from "../components/app-frame/navigation-config";
 import {
+  getMobileHref,
   getResponsiveHref,
   getResponsiveRoute,
   toDesktopRoute,
@@ -7,8 +9,25 @@ import {
 } from "./mobile-routes";
 
 describe("responsive route mapping", () => {
+  it("maps every primary navigation destination to a mobile route", () => {
+    const navigationHrefs = APP_NAVIGATION.flatMap(({ children }) =>
+      children.map(({ href }) => href),
+    );
+
+    for (const href of navigationHrefs) {
+      expect(toMobileRoute(href), href).not.toBeNull();
+    }
+  });
+
   it("maps protected management routes to their mobile counterparts", () => {
     expect(toMobileRoute("/activity-history")).toBe("/mobile/activity-history");
+    expect(toMobileRoute("/analysis/products")).toBe(
+      "/mobile/analysis/products",
+    );
+    expect(toDesktopRoute("/mobile/analysis/products")).toBe(
+      "/analysis/products",
+    );
+    expect(getMobileHref("/not-yet-mapped")).toBe("/not-yet-mapped");
     expect(toDesktopRoute("/mobile/activity-history")).toBe(
       "/activity-history",
     );
