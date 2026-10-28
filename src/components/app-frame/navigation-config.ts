@@ -57,6 +57,16 @@ export const APP_NAVIGATION: NavGroup[] = [
     ],
   },
   {
+    label: "Phân tích",
+    children: [
+      {
+        href: "/analysis/products",
+        label: "Hàng hóa",
+        page: "productAnalysis",
+      },
+    ],
+  },
+  {
     label: "Khách hàng",
     children: [
       {

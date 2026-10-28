@@ -52,6 +52,7 @@ export type PermissionPolicy = {
 
 export const PAGE_ACCESS_RULES = {
   dashboard: { anyOf: ["orders.read_own", "orders.read_all"] },
+  productAnalysis: { anyOf: ["orders.read_own", "orders.read_all"] },
   pos: { allOf: ["sales.create"] },
   products: { allOf: ["products.read"] },
   customers: {
@@ -102,6 +103,7 @@ export type PageAccessKey = keyof typeof PAGE_ACCESS_RULES;
 
 export const PAGE_PATHS: Record<PageAccessKey, string> = {
   dashboard: "/dashboard",
+  productAnalysis: "/analysis/products",
   pos: "/pos",
   products: "/management/products",
   customers: "/management/customers",
