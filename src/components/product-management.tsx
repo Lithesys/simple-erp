@@ -28,6 +28,14 @@ import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
 import { FaTable } from "react-icons/fa6";
+import {
+  Area,
+  AreaChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  type TooltipContentProps,
+} from "recharts";
 import { formatDateTime } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -62,6 +70,12 @@ import {
   purchaseOrderDetailsHref,
 } from "@/lib/management-navigation";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
+import {
+  buildProductSalesTrend,
+  formatProductSalesDate,
+  type ProductSalesSummary,
+  type ProductSalesTrendPoint,
+} from "@/lib/product-sales-stats";
 
 type Draft = {
   id?: string;
@@ -135,6 +149,135 @@ const emptyDraft = (
 
 function inventoryCapital(product: Product): number {
   return Number(product.stock || 0) * productCost(product);
+}
+
+type ProductSalesChartMetric = "quantity" | "revenue" | "gross_profit";
+
+function ProductSalesChartTooltip({
+  active,
+  payload,
+  metric,
+  unit,
+}: TooltipContentProps & {
+  metric: ProductSalesChartMetric;
+  unit: string;
+}) {
+  const point = payload?.[0]?.payload as ProductSalesTrendPoint | undefined;
+  if (!active || !point) return null;
+
+  const value =
+    metric === "quantity"
+      ? `${formatQuantity(point.quantity)} ${unit}`
+      : metric === "revenue"
+        ? formatVnd(point.revenue)
+        : point.gross_profit === null
+          ? "Chưa đủ dữ liệu giá vốn"
+          : formatVnd(point.gross_profit);
+  const label =
+    metric === "quantity"
+      ? "Số lượng bán"
+      : metric === "revenue"
+        ? "Doanh thu"
+        : "Lợi nhuận gộp";
+
+  return (
+    <div
+      role="tooltip"
+      style={{
+        display: "grid",
+        gap: 4,
+        padding: "8px 10px",
+        border: "1px solid var(--border)",
+        borderRadius: 8,
+        background: "var(--surface)",
+        boxShadow: "0 4px 14px rgba(15, 23, 42, 0.14)",
+        fontSize: 12,
+      }}
+    >
+      <span className="muted">Ngày: {formatProductSalesDate(point.date)}</span>
+      <b>
+        {label}: {value}
+      </b>
+    </div>
+  );
+}
+
+function ProductSalesChart({
+  title,
+  metric,
+  color,
+  unit,
+  data,
+  loading,
+}: {
+  title: string;
+  metric: ProductSalesChartMetric;
+  color: string;
+  unit: string;
+  data: ProductSalesTrendPoint[] | null;
+  loading: boolean;
+}) {
+  return (
+    <article className="card" style={{ padding: 12, minWidth: 0 }}>
+      <b style={{ fontSize: 13 }}>{title}</b>
+      {loading || !data ? (
+        <div
+          className="muted"
+          style={{ height: 150, display: "grid", placeItems: "center" }}
+        >
+          {loading ? "Đang tải…" : "Chưa có dữ liệu"}
+        </div>
+      ) : (
+        <div style={{ width: "100%", height: 150, marginTop: 8 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={data}
+              margin={{ top: 6, right: 4, bottom: 0, left: 0 }}
+            >
+              <XAxis
+                dataKey="date"
+                tickFormatter={(date: string) =>
+                  `${date.slice(8, 10)}/${date.slice(5, 7)}`
+                }
+                tick={{ fontSize: 10 }}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={24}
+                height={22}
+              />
+              <Tooltip
+                content={(props) => (
+                  <ProductSalesChartTooltip
+                    {...props}
+                    metric={metric}
+                    unit={unit}
+                  />
+                )}
+                cursor={false}
+                isAnimationActive={false}
+              />
+              <Area
+                type="monotone"
+                dataKey={metric}
+                stroke={color}
+                strokeWidth={2}
+                fill={color}
+                fillOpacity={0.13}
+                connectNulls={false}
+                isAnimationActive={false}
+                activeDot={{
+                  r: 4,
+                  fill: color,
+                  stroke: "var(--surface)",
+                  strokeWidth: 2,
+                }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </article>
+  );
 }
 
 export function ProductManagement({
@@ -213,6 +356,9 @@ export function ProductManagement({
   const [salesStats, setSalesStats] = useState<{
     quantity: number;
     revenue: number;
+    gross_profit: number | null;
+    missing_cost_line_count: number;
+    days: ProductSalesSummary["days"];
   } | null>(null);
   const expandedProductRef = useRef<string | null>(null);
   const historyRequestRef = useRef(0);
@@ -252,6 +398,11 @@ export function ProductManagement({
   const [savingCells, setSavingCells] = useState<string[]>([]);
   const filteredMovements = movements;
   const displayedMovementSummary = movementSummary;
+  const salesTrend = buildProductSalesTrend(
+    salesStats?.days ?? [],
+    statsFrom,
+    statsTo,
+  );
   const movementPageCount = Math.max(
     1,
     Math.ceil(displayedMovementSummary.count / inventoryHistoryPageSize),
@@ -274,7 +425,9 @@ export function ProductManagement({
       queryClient.invalidateQueries({
         queryKey: ["product-inventory-history"],
       }),
-      queryClient.invalidateQueries({ queryKey: ["product-sales-summary"] }),
+      queryClient.invalidateQueries({
+        queryKey: ["product-sales-summary-v2"],
+      }),
     ]);
 
   const load = useCallback(async () => {
@@ -1340,7 +1493,7 @@ export function ProductManagement({
       data = await fetchCachedQuery(
         queryClient,
         supabase,
-        ["product-sales-summary", productId, from, to],
+        ["product-sales-summary-v2", productId, from, to],
         async () => {
           const result = await supabase.rpc("get_product_sales_summary", {
             p_product_id: productId,
@@ -1364,7 +1517,7 @@ export function ProductManagement({
       return;
     setStatsBusy(false);
     if (statsError) setError(statsError.message);
-    else setSalesStats(data as { quantity: number; revenue: number });
+    else setSalesStats(data as ProductSalesSummary);
   }
 
   function changeStatsRange(from: string, to: string) {
@@ -2651,7 +2804,8 @@ export function ProductManagement({
                                       style={{
                                         padding: 14,
                                         display: "grid",
-                                        gridTemplateColumns: "1fr 1fr",
+                                        gridTemplateColumns:
+                                          "repeat(auto-fit, minmax(min(100%, 175px), 1fr))",
                                         gap: 12,
                                       }}
                                     >
@@ -2660,9 +2814,7 @@ export function ProductManagement({
                                           className="muted"
                                           style={{ fontSize: 12 }}
                                         >
-                                          {statsBusy
-                                            ? "Đang tính…"
-                                            : "Số lượng bán trong kỳ"}
+                                          Số lượng bán trong kỳ
                                         </div>
                                         <b>
                                           {salesStats
@@ -2671,7 +2823,9 @@ export function ProductManagement({
                                               ) +
                                               " " +
                                               product.unit
-                                            : "—"}
+                                            : statsBusy
+                                              ? "Đang tải…"
+                                              : "—"}
                                         </b>
                                       </div>
                                       <div>
@@ -2686,9 +2840,75 @@ export function ProductManagement({
                                             ? formatVnd(
                                                 Number(salesStats.revenue),
                                               )
-                                            : "—"}
+                                            : statsBusy
+                                              ? "Đang tải…"
+                                              : "—"}
                                         </b>
                                       </div>
+                                      {canViewCost && (
+                                        <div>
+                                          <div
+                                            className="muted"
+                                            style={{ fontSize: 12 }}
+                                          >
+                                            Tổng lợi nhuận trong kỳ
+                                          </div>
+                                          <b>
+                                            {salesStats
+                                              ? salesStats.missing_cost_line_count >
+                                                0
+                                                ? "Chưa đủ dữ liệu giá vốn"
+                                                : salesStats.gross_profit ===
+                                                      null ||
+                                                    salesStats.gross_profit ===
+                                                      undefined
+                                                  ? "—"
+                                                  : formatVnd(
+                                                      Number(
+                                                        salesStats.gross_profit,
+                                                      ),
+                                                    )
+                                              : statsBusy
+                                                ? "Đang tải…"
+                                                : "—"}
+                                          </b>
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div
+                                      style={{
+                                        display: "grid",
+                                        gridTemplateColumns:
+                                          "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
+                                        gap: 12,
+                                      }}
+                                    >
+                                      <ProductSalesChart
+                                        title="Doanh thu trong kỳ"
+                                        metric="revenue"
+                                        color="#2563eb"
+                                        unit={product.unit}
+                                        data={salesStats ? salesTrend : null}
+                                        loading={statsBusy}
+                                      />
+                                      {canViewCost && (
+                                        <ProductSalesChart
+                                          title="Lợi nhuận trong kỳ"
+                                          metric="gross_profit"
+                                          color="#15803d"
+                                          unit={product.unit}
+                                          data={salesStats ? salesTrend : null}
+                                          loading={statsBusy}
+                                        />
+                                      )}
+                                      <ProductSalesChart
+                                        title="Số lượng bán trong kỳ"
+                                        metric="quantity"
+                                        color="#a16207"
+                                        unit={product.unit}
+                                        data={salesStats ? salesTrend : null}
+                                        loading={statsBusy}
+                                      />
                                     </div>
                                   </div>
                                 )}
