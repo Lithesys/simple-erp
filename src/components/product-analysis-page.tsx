@@ -8,7 +8,13 @@ import {
 } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
-import { Area, AreaChart, ResponsiveContainer } from "recharts";
+import {
+  Area,
+  AreaChart,
+  ResponsiveContainer,
+  Tooltip,
+  type TooltipContentProps,
+} from "recharts";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppPagination } from "@/components/app-pagination";
@@ -58,7 +64,17 @@ type AnalysisRange = { from: string; to: string };
 type AnalysisMetric = "quantity" | "revenue" | "gross_profit";
 type AnalysisMode = "fast" | "slow";
 type UserAccess = NonNullable<Awaited<ReturnType<typeof getUserPermissions>>>;
-type MetricSparkPoint = { label: string; value: number | null };
+type MetricSparkPoint = {
+  label: string;
+  date: string;
+  value: number | null;
+  quantity: number | null;
+  revenue: number | null;
+  grossProfit: number | null;
+  missingCostLineCount: number;
+  productCount: number | null;
+  hasData: boolean;
+};
 
 const PAGE_SIZE = 10;
 
@@ -196,25 +212,142 @@ function buildMetricTrend(
     const day = dayByDate.get(date);
     points.push({
       label: `${date.slice(8, 10)}/${date.slice(5, 7)}`,
+      date,
       value:
         metric === "gross_profit_per_unit"
           ? grossProfitPerUnitChartValue(day)
           : (day?.value ?? null),
+      quantity: day?.quantity ?? null,
+      revenue: day?.revenue ?? null,
+      grossProfit: day?.gross_profit ?? null,
+      missingCostLineCount: day?.missing_cost_line_count ?? 0,
+      productCount: day?.product_count ?? null,
+      hasData: Boolean(day),
     });
     date = addCalendarDays(date, 1);
   }
   return points;
 }
 
+function metricLabel(metric: ProductAnalysisMetric) {
+  switch (metric) {
+    case "sold_product_count":
+      return "Hàng hóa có bán";
+    case "quantity":
+      return "Số lượng bán";
+    case "revenue_per_product":
+      return "Doanh thu thuần / hàng hóa";
+    case "gross_profit_per_unit":
+      return "Lợi nhuận gộp / đơn vị bán";
+  }
+}
+
+function formatMetricValue(metric: ProductAnalysisMetric, value: number | null) {
+  if (value === null)
+    return metric === "gross_profit_per_unit"
+      ? "Chưa đủ dữ liệu giá vốn"
+      : "—";
+  return metric === "sold_product_count" || metric === "quantity"
+    ? formatQuantity(value)
+    : formatVnd(value);
+}
+
+function metricSparklineDetails(
+  metric: ProductAnalysisMetric,
+  point: MetricSparkPoint,
+) {
+  switch (metric) {
+    case "sold_product_count":
+      return [
+        {
+          label: "Số lượng bán",
+          value:
+            point.quantity === null ? "—" : formatQuantity(point.quantity),
+        },
+      ];
+    case "quantity":
+      return [
+        {
+          label: "Hàng hóa có bán",
+          value:
+            point.productCount === null
+              ? "—"
+              : formatQuantity(point.productCount),
+        },
+      ];
+    case "revenue_per_product":
+      return [
+        {
+          label: "Doanh thu thuần",
+          value: point.revenue === null ? "—" : formatVnd(point.revenue),
+        },
+        {
+          label: "Hàng hóa có bán",
+          value:
+            point.productCount === null
+              ? "—"
+              : formatQuantity(point.productCount),
+        },
+      ];
+    case "gross_profit_per_unit":
+      return [
+        {
+          label: "Tổng lợi nhuận gộp",
+          value:
+            point.grossProfit === null
+              ? point.missingCostLineCount > 0
+                ? "Chưa đủ dữ liệu giá vốn"
+                : "—"
+              : formatVnd(point.grossProfit),
+        },
+        {
+          label: "Số lượng bán",
+          value:
+            point.quantity === null ? "—" : formatQuantity(point.quantity),
+        },
+      ];
+  }
+}
+
+function SparklineTooltip({
+  active,
+  payload,
+  metric,
+}: TooltipContentProps & {
+  metric: ProductAnalysisMetric;
+}) {
+  const point = payload?.[0]?.payload as MetricSparkPoint | undefined;
+  if (!active || !point?.hasData) return null;
+
+  const dateLabel = `${point.date.slice(8, 10)}/${point.date.slice(5, 7)}/${point.date.slice(0, 4)}`;
+  const details = metricSparklineDetails(metric, point);
+
+  return (
+    <div className="product-analysis-chart-tooltip" role="tooltip">
+      <strong>{dateLabel}</strong>
+      <span className="product-analysis-chart-tooltip-primary">
+        {metricLabel(metric)}: {formatMetricValue(metric, point.value)}
+      </span>
+      {details.map((detail) => (
+        <span key={detail.label}>
+          {detail.label}: {detail.value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Sparkline({
   data,
   color,
+  metric,
 }: {
   data: MetricSparkPoint[];
   color: string;
+  metric: ProductAnalysisMetric;
 }) {
   return (
-    <div className="product-analysis-sparkline" aria-hidden="true">
+    <div className="product-analysis-sparkline">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data}>
           <Area
@@ -226,6 +359,13 @@ function Sparkline({
             fillOpacity={0.13}
             isAnimationActive={false}
             connectNulls={false}
+            activeDot={{ r: 4, fill: color, stroke: "var(--surface)", strokeWidth: 2 }}
+          />
+          <Tooltip
+            content={(props) => <SparklineTooltip {...props} metric={metric} />}
+            cursor={false}
+            filterNull={false}
+            isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -279,6 +419,7 @@ function MetricKpi({
       <Sparkline
         data={buildMetricTrend(cachedDays, range, metric)}
         color={color}
+        metric={metric}
       />
       {query.isError && (
         <div className="product-analysis-widget-message" role="alert">
