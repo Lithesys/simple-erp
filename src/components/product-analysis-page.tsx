@@ -483,13 +483,23 @@ export default function ProductAnalysisPage() {
   const isMobileRoute = pathname.startsWith("/mobile/");
   const queryClient = useQueryClient();
   const supabase = useMemo(() => createClient(), []);
+  const [authUserId, setAuthUserId] = useState<string | null | undefined>(
+    undefined,
+  );
   const accessQuery = useQuery<UserAccess | null>({
-    queryKey: ["product-analysis-access"],
+    queryKey: ["product-analysis-access", authUserId ?? "signed-out"],
     queryFn: () => getUserPermissions({ throwOnError: true }),
+    enabled: authUserId !== undefined,
     staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
     refetchOnWindowFocus: false,
   });
-  const access = accessQuery.data;
+  const access =
+    authUserId && accessQuery.data?.user.id === authUserId
+      ? accessQuery.data
+      : null;
+  const accessResolved =
+    authUserId !== undefined &&
+    (accessQuery.data === null || access?.user.id === authUserId);
   const [range, setRange] = useState<AnalysisRange>({
     from: `${today.slice(0, 7)}-01`,
     to: today,
@@ -506,9 +516,12 @@ export default function ProductAnalysisPage() {
   });
 
   useEffect(() => {
-    const currentUserId = access?.user.id;
+    let currentUserId: string | null = null;
     const { data } = supabase.auth.onAuthStateChange(
       (event: AuthChangeEvent, session: Session | null) => {
+        const nextUserId = session?.user.id ?? null;
+        setAuthUserId(nextUserId);
+
         if (event === "SIGNED_OUT" || !session) {
           if (currentUserId) clearProductAnalysisCacheForUser(currentUserId);
           if (currentUserId) {
@@ -518,19 +531,28 @@ export default function ProductAnalysisPage() {
                 cachedQuery.queryKey[2] === currentUserId,
             });
           }
-          queryClient.setQueryData(["product-analysis-access"], null);
-        } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-          queryClient.setQueryData(["product-analysis-access"], null);
+          queryClient.removeQueries({
+            predicate: (cachedQuery) =>
+              cachedQuery.queryKey[0] === "product-analysis-access",
+          });
+        } else if (
+          event === "INITIAL_SESSION" ||
+          event === "SIGNED_IN" ||
+          event === "USER_UPDATED"
+        ) {
           void queryClient.invalidateQueries({
-            queryKey: ["product-analysis-access"],
+            queryKey: ["product-analysis-access", nextUserId],
+            exact: true,
           });
         }
+
+        currentUserId = nextUserId;
       },
     );
     return () => {
       data.subscription.unsubscribe();
     };
-  }, [access?.user.id, queryClient, supabase]);
+  }, [queryClient, supabase]);
 
   const userId = access?.user.id ?? "";
   const scope = access ? permissionScope(access.permissions) : "";
@@ -729,13 +751,18 @@ export default function ProductAnalysisPage() {
     );
   }
 
-  if (accessQuery.isPending) return <LoadingSkeleton rows={6} />;
   if (accessQuery.isError)
     return (
       <div className="alert" role="alert">
         Không kiểm tra được quyền truy cập. Tải lại trang để thử lại.
       </div>
     );
+  if (
+    !accessResolved ||
+    accessQuery.isPending ||
+    (!hasPageAccess && accessQuery.isFetching)
+  )
+    return <LoadingSkeleton rows={6} />;
   if (!hasPageAccess)
     return (
       <div className="alert">
