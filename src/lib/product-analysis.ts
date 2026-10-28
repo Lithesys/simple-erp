@@ -60,6 +60,21 @@ export type ProductAnalysisMetricTotal = {
   value: number | null;
 };
 
+export function productIdFromAnalysisKey(key: string) {
+  const prefix = "product:";
+  if (!key.startsWith(prefix)) return null;
+  const productId = key.slice(prefix.length);
+  return productId || null;
+}
+
+export function grossProfitPerUnitChartValue(
+  day: ProductAnalysisMetricDay | undefined,
+) {
+  if (!day || day.missing_cost_line_count > 0) return null;
+  if (day.quantity === 0) return 0;
+  return day.value;
+}
+
 /** Use summed profit and quantity so higher-volume days carry their true weight. */
 export function calculateGrossProfitPerUnit(
   grossProfit: number | null,

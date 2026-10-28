@@ -6,6 +6,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import { AppButton } from "@/components/app-button";
@@ -23,6 +24,8 @@ import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
 import { addCalendarDays, getReportingDate } from "@/lib/dashboard-metrics";
 import { formatQuantity, formatVnd } from "@/lib/format";
+import { productDetailsHrefForRoute } from "@/lib/management-navigation";
+import { announceAppNavigationStart } from "@/lib/navigation-progress";
 import {
   clearProductAnalysisCacheForOtherScopes,
   clearProductAnalysisCacheForUser,
@@ -45,6 +48,8 @@ import {
   type ProductAnalysisMetricTotal,
   type ProductAnalysisProduct,
   type ProductComboSuggestion,
+  grossProfitPerUnitChartValue,
+  productIdFromAnalysisKey,
 } from "@/lib/product-analysis";
 import { createClient } from "@/lib/supabase/client";
 import type { Permission } from "@/lib/types";
@@ -96,6 +101,7 @@ function useProductAnalysisMetric(
     staleTime: 0,
     gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
     refetchOnMount: "always",
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -143,6 +149,7 @@ function useProductAnalysisProductPage(
     staleTime: 0,
     gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
     refetchOnMount: "always",
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -173,12 +180,14 @@ function useProductAnalysisCombos(
     staleTime: 0,
     gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
     refetchOnMount: "always",
+    refetchOnWindowFocus: false,
   });
 }
 
 function buildMetricTrend(
   days: ProductAnalysisMetricDay[],
   range: AnalysisRange,
+  metric: ProductAnalysisMetric,
 ): MetricSparkPoint[] {
   const dayByDate = new Map(days.map((day) => [day.date, day]));
   const points: MetricSparkPoint[] = [];
@@ -187,7 +196,10 @@ function buildMetricTrend(
     const day = dayByDate.get(date);
     points.push({
       label: `${date.slice(8, 10)}/${date.slice(5, 7)}`,
-      value: day?.value ?? null,
+      value:
+        metric === "gross_profit_per_unit"
+          ? grossProfitPerUnitChartValue(day)
+          : (day?.value ?? null),
     });
     date = addCalendarDays(date, 1);
   }
@@ -264,7 +276,10 @@ function MetricKpi({
         <span>{label}</span>
         <strong>{value}</strong>
       </div>
-      <Sparkline data={buildMetricTrend(cachedDays, range)} color={color} />
+      <Sparkline
+        data={buildMetricTrend(cachedDays, range, metric)}
+        color={color}
+      />
       {query.isError && (
         <div className="product-analysis-widget-message" role="alert">
           <span>Chưa làm mới được; số liệu cache vẫn được giữ.</span>
@@ -323,6 +338,9 @@ function widgetError(
 
 export default function ProductAnalysisPage() {
   const today = getReportingDate();
+  const pathname = usePathname();
+  const router = useRouter();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const queryClient = useQueryClient();
   const supabase = useMemo(() => createClient(), []);
   const accessQuery = useQuery<UserAccess | null>({
@@ -330,7 +348,7 @@ export default function ProductAnalysisPage() {
     queryFn: () => getUserPermissions({ throwOnError: true }),
     staleTime: 0,
     refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
   });
   const access = accessQuery.data;
   const [range, setRange] = useState<AnalysisRange>({
@@ -395,6 +413,9 @@ export default function ProductAnalysisPage() {
 
   const hasPageAccess = Boolean(
     access && canAccessPage("productAnalysis", access.permissions),
+  );
+  const canOpenProduct = Boolean(
+    access && canAccessPage("products", access.permissions),
   );
   const canViewProfit = Boolean(
     access?.permissions.includes("products.cost.read"),
@@ -554,6 +575,19 @@ export default function ProductAnalysisPage() {
       direction: mode === "fast" ? "desc" : "asc",
     });
     setPage(0);
+  }
+
+  function openProduct(product: ProductAnalysisProduct) {
+    const productId = productIdFromAnalysisKey(product.key);
+    if (!canOpenProduct || !productId) return;
+    announceAppNavigationStart();
+    router.push(
+      productDetailsHrefForRoute(
+        isMobileRoute,
+        product.product_name,
+        productId,
+      ),
+    );
   }
 
   if (accessQuery.isPending) return <LoadingSkeleton rows={6} />;
@@ -792,6 +826,10 @@ export default function ProductAnalysisPage() {
               rows={productRows}
               columns={productColumns}
               rowKey={(product) => product.key}
+              onRowClick={openProduct}
+              isRowClickable={(product) =>
+                canOpenProduct && Boolean(productIdFromAnalysisKey(product.key))
+              }
               empty={
                 <span>
                   Không có hàng hóa phù hợp với khoảng thời gian và bộ lọc.

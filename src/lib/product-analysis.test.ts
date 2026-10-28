@@ -4,6 +4,8 @@ import {
   allocateOrderDiscount,
   buildProductComboSuggestions,
   calculateGrossProfitPerUnit,
+  grossProfitPerUnitChartValue,
+  productIdFromAnalysisKey,
   sumProductAnalysisMetricDays,
   type ProductAnalysisLine,
   type ProductAnalysisMetricDay,
@@ -188,5 +190,38 @@ describe("product analysis metrics", () => {
 
     expect(totals.grossProfit).toBeNull();
     expect(totals.grossProfitPerUnit).toBeNull();
+  });
+
+  it("plots a zero gross-profit-per-unit value on a day without sales", () => {
+    expect(
+      grossProfitPerUnitChartValue({
+        date: "2026-10-28",
+        version: 1,
+        quantity: 0,
+        revenue: 0,
+        gross_profit: 0,
+        missing_cost_line_count: 0,
+        product_count: 0,
+        value: null,
+      }),
+    ).toBe(0);
+    expect(grossProfitPerUnitChartValue(undefined)).toBeNull();
+    expect(
+      grossProfitPerUnitChartValue({
+        date: "2026-10-27",
+        version: 1,
+        quantity: 0,
+        revenue: 0,
+        gross_profit: null,
+        missing_cost_line_count: 1,
+        product_count: 0,
+        value: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("does not make historical products without IDs navigable", () => {
+    expect(productIdFromAnalysisKey("product:product-id")).toBe("product-id");
+    expect(productIdFromAnalysisKey("name:legacy product")).toBeNull();
   });
 });
