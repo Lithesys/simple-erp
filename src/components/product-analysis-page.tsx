@@ -77,6 +77,8 @@ type MetricSparkPoint = {
 };
 
 const PAGE_SIZE = 10;
+const PRODUCT_ANALYSIS_QUERY_STALE_TIME = 60_000;
+const PRODUCT_ANALYSIS_QUERY_GC_TIME = 5 * 60_000;
 
 function permissionScope(permissions: Permission[]) {
   const orderScope = permissions.includes("orders.read_all") ? "all" : "own";
@@ -114,9 +116,8 @@ function useProductAnalysisMetric(
       fetchProductAnalysisMetric(supabase, userId, scope, metric, range),
     initialData,
     initialDataUpdatedAt: 0,
-    staleTime: 0,
-    gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
-    refetchOnMount: "always",
+    staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
+    gcTime: PRODUCT_ANALYSIS_QUERY_GC_TIME,
     refetchOnWindowFocus: false,
   });
 }
@@ -162,9 +163,8 @@ function useProductAnalysisProductPage(
       fetchProductAnalysisProductPage(supabase, userId, scope, range, input),
     initialData,
     initialDataUpdatedAt: 0,
-    staleTime: 0,
-    gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
-    refetchOnMount: "always",
+    staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
+    gcTime: PRODUCT_ANALYSIS_QUERY_GC_TIME,
     refetchOnWindowFocus: false,
   });
 }
@@ -193,9 +193,8 @@ function useProductAnalysisCombos(
     queryFn: () => fetchProductAnalysisCombos(supabase, userId, scope, range),
     initialData,
     initialDataUpdatedAt: 0,
-    staleTime: 0,
-    gcTime: range.to >= getReportingDate() ? 60_000 : 5 * 60_000,
-    refetchOnMount: "always",
+    staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
+    gcTime: PRODUCT_ANALYSIS_QUERY_GC_TIME,
     refetchOnWindowFocus: false,
   });
 }
@@ -487,8 +486,7 @@ export default function ProductAnalysisPage() {
   const accessQuery = useQuery<UserAccess | null>({
     queryKey: ["product-analysis-access"],
     queryFn: () => getUserPermissions({ throwOnError: true }),
-    staleTime: 0,
-    refetchInterval: 60_000,
+    staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
     refetchOnWindowFocus: false,
   });
   const access = accessQuery.data;
