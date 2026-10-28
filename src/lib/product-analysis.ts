@@ -38,6 +38,58 @@ export type ProductAnalysisTrendPoint = {
   product_count: number;
 };
 
+export type ProductAnalysisMetricDay = {
+  date: string;
+  version: number;
+  quantity: number;
+  revenue: number;
+  gross_profit: number | null;
+  missing_cost_line_count: number;
+  product_count: number;
+  value: number | null;
+};
+
+export type ProductAnalysisMetricTotal = {
+  quantity: number;
+  revenue: number;
+  gross_profit: number | null;
+  missing_cost_line_count: number;
+  product_count: number;
+  numerator: number | null;
+  denominator: number;
+  value: number | null;
+};
+
+/** Use summed profit and quantity so higher-volume days carry their true weight. */
+export function calculateGrossProfitPerUnit(
+  grossProfit: number | null,
+  quantity: number,
+) {
+  if (grossProfit === null || !Number.isFinite(grossProfit) || quantity === 0)
+    return null;
+  return grossProfit / quantity;
+}
+
+export function sumProductAnalysisMetricDays(days: ProductAnalysisMetricDay[]) {
+  const quantity = days.reduce((sum, day) => sum + day.quantity, 0);
+  const revenue = days.reduce((sum, day) => sum + day.revenue, 0);
+  const missingCostLineCount = days.reduce(
+    (sum, day) => sum + day.missing_cost_line_count,
+    0,
+  );
+  const grossProfit =
+    missingCostLineCount === 0
+      ? days.reduce((sum, day) => sum + (day.gross_profit ?? 0), 0)
+      : null;
+  return {
+    quantity,
+    revenue,
+    grossProfit,
+    missingCostLineCount,
+    grossProfitPerUnit: calculateGrossProfitPerUnit(grossProfit, quantity),
+  };
+}
+
 /** Allocate an order-level discount to lines using stable largest remainders. */
 export function allocateOrderDiscount(
   lineTotals: number[],

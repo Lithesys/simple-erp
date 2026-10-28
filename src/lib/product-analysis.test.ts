@@ -3,7 +3,10 @@ import {
   aggregateProductAnalysis,
   allocateOrderDiscount,
   buildProductComboSuggestions,
+  calculateGrossProfitPerUnit,
+  sumProductAnalysisMetricDays,
   type ProductAnalysisLine,
+  type ProductAnalysisMetricDay,
 } from "./product-analysis";
 
 function line(
@@ -108,5 +111,82 @@ describe("product analysis metrics", () => {
         co_order_count: 2,
       }),
     ]);
+  });
+
+  it("keeps decimal invoice quantities for bundles and individual products", () => {
+    const products = aggregateProductAnalysis([
+      line({ quantity: 1.25, line_total: 250, unit_cost: 100 }),
+      line({
+        id: "line-2",
+        product_id: "combo-1",
+        product_name: "Combo",
+        quantity: 0.5,
+        line_total: 200,
+        unit_cost: 120,
+      }),
+    ]);
+
+    expect(products.map(({ quantity }) => quantity)).toEqual([1.25, 0.5]);
+    expect(products.map(({ gross_profit }) => gross_profit)).toEqual([
+      125, 140,
+    ]);
+  });
+
+  it("divides total gross profit by total sold quantity rather than averaging daily ratios", () => {
+    const days: ProductAnalysisMetricDay[] = [
+      {
+        date: "2026-10-26",
+        version: 1,
+        quantity: 2,
+        revenue: 400,
+        gross_profit: 100,
+        missing_cost_line_count: 0,
+        product_count: 1,
+        value: 50,
+      },
+      {
+        date: "2026-10-27",
+        version: 1,
+        quantity: 10,
+        revenue: 3000,
+        gross_profit: 300,
+        missing_cost_line_count: 0,
+        product_count: 1,
+        value: 30,
+      },
+    ];
+
+    const totals = sumProductAnalysisMetricDays(days);
+    expect(totals.grossProfitPerUnit).toBe(400 / 12);
+    expect(totals.grossProfitPerUnit).not.toBe((50 + 30) / 2);
+    expect(calculateGrossProfitPerUnit(400, 0)).toBeNull();
+  });
+
+  it("keeps profit unavailable when any daily source line lacks a cost snapshot", () => {
+    const totals = sumProductAnalysisMetricDays([
+      {
+        date: "2026-10-26",
+        version: 1,
+        quantity: 2.5,
+        revenue: 1000,
+        gross_profit: 500,
+        missing_cost_line_count: 0,
+        product_count: 1,
+        value: 200,
+      },
+      {
+        date: "2026-10-27",
+        version: 1,
+        quantity: 1,
+        revenue: 400,
+        gross_profit: null,
+        missing_cost_line_count: 1,
+        product_count: 1,
+        value: null,
+      },
+    ]);
+
+    expect(totals.grossProfit).toBeNull();
+    expect(totals.grossProfitPerUnit).toBeNull();
   });
 });

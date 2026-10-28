@@ -65,6 +65,34 @@
   overflow-wrap: anywhere;
 }
 
+.product-analysis-widget-status {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.product-analysis-widget-message,
+.product-analysis-widget-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.product-analysis-widget-message .app-button,
+.product-analysis-widget-error .app-button {
+  min-height: 28px;
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.product-analysis-widget-error {
+  margin: 8px 16px 0;
+  color: var(--danger, #c43d3d);
+}
+
 .product-analysis-sparkline {
   height: 48px;
   margin-inline: -5px;
@@ -317,6 +345,12 @@
 
   .app-shell.mobile-route .product-analysis-kpi strong {
     font-size: clamp(14px, 4.2vw, 18px);
+  }
+
+  .app-shell.mobile-route .product-analysis-widget-message,
+  .app-shell.mobile-route .product-analysis-widget-error {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .app-shell.mobile-route .product-analysis-sparkline {

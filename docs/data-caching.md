@@ -31,6 +31,14 @@
 
 Các query xác thực/quyền hạn (`current_user_access`, permission guards) được đọc trực tiếp để quyền và trạng thái phiên luôn được kiểm tra mới; chúng không phải dữ liệu list/detail nghiệp vụ. Query nội bộ phục vụ một mutation (ví dụ kiểm tra username trước khi tạo tài khoản) cũng tiếp tục chạy ở server tại thời điểm thao tác. Kết quả của mutation không được cache như query.
 
+## Trang analysis
+
+- Làm theo [quy chuẩn trang phân tích](./analysis-guidelines.md). Mỗi KPI/sparkline, bảng xếp hạng và bảng mua cùng dùng query/API riêng để loading, lỗi và retry độc lập.
+- Lịch sử được tổng hợp trước ở database. Bảng xếp hạng vẫn lọc, sắp xếp, tính top và phân trang ở server; không dùng localStorage để thay quyền RLS hoặc server pagination.
+- Cache bền chỉ chứa thống kê tổng hợp của ngày trước hôm nay, khóa theo user, scope quyền, widget, ngày/khoảng ngày và bộ lọc. Sau khi quyền được xác thực, hiển thị cache trước rồi kiểm tra phiên bản để tải ngày thiếu hoặc đã đổi. Ngày hôm nay chỉ dùng API và cache bộ nhớ ngắn hạn.
+- Cache analysis có ngân sách tối đa 3 MiB cho `localStorage`; loại mục ít được dùng gần nhất khi vượt ngưỡng. Bỏ qua cache hỏng, quota error hoặc mục quá lớn mà vẫn giữ số liệu API.
+- Cache không lưu dòng hóa đơn, token hay dữ liệu ghi. Lợi nhuận chỉ được cache và đọc trong scope có `products.cost.read`; logout/đổi scope phải loại cache cũ. Nếu API phiên bản lỗi, tiếp tục hiển thị dữ liệu đang có và nêu rõ chưa làm mới được.
+
 ## Thêm query mới
 
 1. Xác định mọi tham số làm thay đổi kết quả và đưa chúng vào key.
