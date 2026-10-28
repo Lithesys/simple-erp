@@ -1,10 +1,49 @@
 import { describe, expect, it } from "vitest";
 import {
+  getActivityPriceListName,
   formatInvoiceItemQuantityAdjustment,
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
   isProductPriceUpdate,
 } from "./activity-history-display";
+
+describe("getActivityPriceListName", () => {
+  it("returns the saved price list for a selling price update", () => {
+    expect(
+      getActivityPriceListName({
+        action: "Cập nhật",
+        entity_type: "product_prices",
+        entity_label: "LDL-001",
+        changed_fields: {
+          price: { before: 10000, after: 12000 },
+          price_list_name: { before: null, after: "Giá sỉ" },
+        },
+      }),
+    ).toBe("Giá sỉ");
+  });
+
+  it("does not treat cost or unrelated product changes as a price list update", () => {
+    expect(
+      getActivityPriceListName({
+        action: "Cập nhật",
+        entity_type: "product_costs",
+        entity_label: "LDL-001",
+        changed_fields: {
+          cost: { before: 8000, after: 9000 },
+          price_list_name: { before: null, after: "Giá sỉ" },
+        },
+      }),
+    ).toBeNull();
+    expect(
+      getActivityPriceListName({
+        action: "Cập nhật",
+        entity_type: "product_prices",
+        entity_label: "LDL-001",
+        changed_fields: { name: { before: "A", after: "B" } },
+      }),
+    ).toBeNull();
+  });
+});
 
 describe("isProductPriceUpdate", () => {
   it("identifies product price and cost updates", () => {

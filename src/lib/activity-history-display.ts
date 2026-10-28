@@ -74,6 +74,20 @@ function currentValue(change: ActivityHistoryChange | undefined) {
     : change.after;
 }
 
+export function getActivityPriceListName(
+  detail: ActivityHistoryDisplayDetail & { action: string },
+) {
+  if (
+    detail.action !== "Cập nhật" ||
+    detail.entity_type !== "product_prices" ||
+    !Object.hasOwn(detail.changed_fields ?? {}, "price")
+  )
+    return null;
+
+  const value = currentValue(detail.changed_fields.price_list_name);
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
 export function getInvoiceDetailPresentation(
   detail: ActivityHistoryDisplayDetail,
 ): InvoiceDetailPresentation {

@@ -21,6 +21,7 @@ import { APP_TIME_ZONE } from "@/lib/date";
 import { todayLocal } from "@/lib/format";
 import { mergeClassNames } from "@/lib/class-names";
 import {
+  getActivityPriceListName,
   getActivityHistoryTargetHref,
   getInvoiceDetailPresentation,
   isProductPriceUpdate,
@@ -332,6 +333,9 @@ function ActivityDetailContent({
     );
   }
 
+  const priceListName = getActivityPriceListName(detail);
+  const changedFieldEntries = Object.entries(detail.changed_fields ?? {});
+
   return (
     <section
       className={mergeClassNames(
@@ -351,21 +355,29 @@ function ActivityDetailContent({
           <span className="activity-device">{detail.device}</span>
         )}
       </div>
-      {Object.keys(detail.changed_fields ?? {}).length > 0 && (
+      {(priceListName || changedFieldEntries.length > 0) && (
         <ul>
-          {Object.entries(detail.changed_fields).map(([key, change]) => (
-            <li key={key}>
-              <span>{fieldLabels[key] ?? key}</span>
-              {change.before !== null && change.before !== undefined ? (
-                <span>
-                  {displayValue(change.before, key)} →{" "}
-                  {displayValue(change.after, key)}
-                </span>
-              ) : (
-                <span>{displayValue(change.after, key)}</span>
-              )}
+          {priceListName && (
+            <li key="price_list_name">
+              <span>Bảng giá</span>
+              <strong>{priceListName}</strong>
             </li>
-          ))}
+          )}
+          {changedFieldEntries
+            .filter(([key]) => key !== "price_list_name" || !priceListName)
+            .map(([key, change]) => (
+              <li key={key}>
+                <span>{fieldLabels[key] ?? key}</span>
+                {change.before !== null && change.before !== undefined ? (
+                  <span>
+                    {displayValue(change.before, key)} →{" "}
+                    {displayValue(change.after, key)}
+                  </span>
+                ) : (
+                  <span>{displayValue(change.after, key)}</span>
+                )}
+              </li>
+            ))}
         </ul>
       )}
     </section>
