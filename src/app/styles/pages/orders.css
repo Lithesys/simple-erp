@@ -16,6 +16,23 @@
 .orders-workspace > div {
   min-width: 0;
 }
+.orders-table-time {
+  width: 10rem;
+  min-width: 10rem;
+  white-space: nowrap;
+}
+.orders-table-profit {
+  width: 14rem;
+  min-width: 14rem;
+  white-space: nowrap;
+}
+.orders-table-status .order-status-badge {
+  margin-inline: auto;
+  cursor: default;
+}
+.orders-table-status .order-status-badge:hover {
+  filter: none;
+}
 .modal.order-detail-modal {
   display: grid;
   width: min(760px, 100%);

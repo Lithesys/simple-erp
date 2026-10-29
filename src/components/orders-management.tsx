@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { AppBadge } from "@/components/app-badge";
 import { AppInput } from "@/components/app-input";
 import { SearchInputField } from "@/components/search-input-field";
 import { mergeClassNames } from "@/lib/class-names";
@@ -1303,6 +1304,8 @@ export function OrdersManagement({
     {
       key: "created_at",
       label: "Thời gian",
+      headerClassName: "orders-table-time",
+      cellClassName: "orders-table-time",
       value: (order) => order.created_at,
       render: (order) => formatDateTime(order.created_at),
     },
@@ -1315,9 +1318,20 @@ export function OrdersManagement({
     {
       key: "status",
       label: "Trạng thái",
+      align: "center",
+      cellClassName: "orders-table-status",
       value: (order) => order.status,
-      render: (order) =>
-        order.status === "cancelled" ? "Đã hủy" : "Hoàn thành",
+      render: (order) => {
+        const cancelled = order.status === "cancelled";
+        return (
+          <AppBadge
+            tone={cancelled ? "danger" : "success"}
+            className="order-status-badge"
+          >
+            {cancelled ? "Đã hủy" : "Hoàn thành"}
+          </AppBadge>
+        );
+      },
     },
     {
       key: "price_list",
@@ -1344,6 +1358,8 @@ export function OrdersManagement({
           {
             key: "profit",
             label: "Tiền lời",
+            headerClassName: "orders-table-profit",
+            cellClassName: "orders-table-profit",
             value: (order: Order) => Number(order.profit),
             summary: formatVnd(summary.profit),
             render: (order: Order) => formatVnd(Number(order.profit ?? 0)),
