@@ -18,11 +18,15 @@
   color: var(--text-primary);
   font-size: 22px;
 }
-.dashboard-metric-button {
+.dashboard-metrics > .dashboard-metric-button {
   display: grid;
   width: 100%;
   justify-items: start;
+  gap: 8px;
+  padding: 16px;
   border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
   font: inherit;
   text-align: left;
   cursor: pointer;
