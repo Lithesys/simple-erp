@@ -33,6 +33,7 @@ import {
   getReportingDate,
   getReportingRangeBounds,
   summarizeDashboardOrders,
+  type DashboardChartPoint,
   type DashboardOrder,
 } from "@/lib/dashboard-metrics";
 import {
@@ -43,6 +44,7 @@ import {
 } from "@/lib/dashboard-products";
 import {
   dashboardRevenueOrdersHref,
+  dashboardChartOrdersHref,
   productOrdersHref,
   type OrderMetricColumn,
 } from "@/lib/management-navigation";
@@ -63,6 +65,7 @@ type PendingProductOrdersNavigation = {
   from: string;
   to: string;
 };
+type PendingChartOrdersNavigation = DashboardRange;
 type RevenueMetricRow = {
   key: OrderMetricColumn;
   label: string;
@@ -109,6 +112,8 @@ export default function DashboardPage() {
     useState<DashboardProductMetric>("quantity");
   const [pendingProductOrdersNavigation, setPendingProductOrdersNavigation] =
     useState<PendingProductOrdersNavigation | null>(null);
+  const [pendingChartOrdersNavigation, setPendingChartOrdersNavigation] =
+    useState<PendingChartOrdersNavigation | null>(null);
   const [revenueDetailsOpen, setRevenueDetailsOpen] = useState(false);
   const [productLimit, setProductLimit] = usePreference(
     "dashboard.products.limit",
@@ -328,6 +333,21 @@ export default function DashboardPage() {
     );
   }
 
+  function confirmChartOrders(point: DashboardChartPoint | undefined) {
+    if (!canViewOrders || !point) return;
+    setPendingChartOrdersNavigation({ from: point.from, to: point.to });
+  }
+
+  function openChartOrders() {
+    const pending = pendingChartOrdersNavigation;
+    setPendingChartOrdersNavigation(null);
+    if (!pending) return;
+    announceAppNavigationStart();
+    router.push(
+      dashboardChartOrdersHref(pending.from, pending.to, isMobileRoute),
+    );
+  }
+
   if (!access) return <LoadingSkeleton rows={6} />;
   if (!canViewDashboard)
     return (
@@ -420,6 +440,12 @@ export default function DashboardPage() {
                     name="Doanh thu"
                     fill="var(--primary)"
                     radius={[4, 4, 0, 0]}
+                    cursor={canViewOrders ? "pointer" : "default"}
+                    onClick={(entry) =>
+                      confirmChartOrders(
+                        entry?.payload as DashboardChartPoint | undefined,
+                      )
+                    }
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -552,7 +578,17 @@ export default function DashboardPage() {
       </ModalLayer>
       <ConfirmDialog
         request={
-          pendingProductOrdersNavigation
+          pendingChartOrdersNavigation
+            ? {
+                title: "Xem những hóa đơn liên quan?",
+                message: `Danh sách sẽ được lọc từ ${formatDate(
+                  pendingChartOrdersNavigation.from,
+                )} tới ${formatDate(pendingChartOrdersNavigation.to)}`,
+                confirmLabel: "Xem hóa đơn",
+                confirmVariant: "primary",
+                showCloseButton: true,
+              }
+            : pendingProductOrdersNavigation
             ? {
                 title: `Xem những hóa đơn có ${pendingProductOrdersNavigation.productName}?`,
                 message: `Danh sách sẽ được lọc từ ${formatDate(
@@ -564,8 +600,13 @@ export default function DashboardPage() {
               }
             : null
         }
-        onCancel={() => setPendingProductOrdersNavigation(null)}
-        onConfirm={openProductOrders}
+        onCancel={() => {
+          setPendingChartOrdersNavigation(null);
+          setPendingProductOrdersNavigation(null);
+        }}
+        onConfirm={
+          pendingChartOrdersNavigation ? openChartOrders : openProductOrders
+        }
       />
     </>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dashboardChartOrdersHref,
   dashboardRevenueOrdersHref,
   mobileOrderDetailsHref,
   mobileProductDetailsHref,
@@ -12,6 +13,19 @@ import {
 } from "./management-navigation";
 
 describe("management detail navigation", () => {
+  it("filters completed orders using the clicked chart date range", () => {
+    expect(
+      dashboardChartOrdersHref("2026-10-20", "2026-10-20", false),
+    ).toBe(
+      "/management/orders?status=completed&from=2026-10-20&to=2026-10-20",
+    );
+    expect(
+      dashboardChartOrdersHref("2026-10-01", "2026-10-20", true),
+    ).toBe(
+      "/mobile/management/orders?status=completed&from=2026-10-01&to=2026-10-20",
+    );
+  });
+
   it("filters the product list and requests its detail row", () => {
     expect(productDetailsHref("SKU 10", "product-id")).toBe(
       "/management/products?q=SKU+10&id=product-id",

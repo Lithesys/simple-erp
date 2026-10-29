@@ -56,8 +56,18 @@ describe("dashboard metrics", () => {
         { from: "2026-10-20", to: "2026-10-20" },
       ),
     ).toEqual([
-      { label: "10:00", revenue: 125_000 },
-      { label: "14:00", revenue: 70_000 },
+      {
+        label: "10:00",
+        revenue: 125_000,
+        from: "2026-10-20",
+        to: "2026-10-20",
+      },
+      {
+        label: "14:00",
+        revenue: 70_000,
+        from: "2026-10-20",
+        to: "2026-10-20",
+      },
     ]);
   });
 
@@ -68,5 +78,30 @@ describe("dashboard metrics", () => {
         to: "2026-10-20",
       }),
     ).toEqual([]);
+  });
+
+  it("keeps the exact date on each multi-day chart point", () => {
+    expect(
+      buildDashboardRevenueChart(
+        [
+          { total: 100_000, created_at: "2026-10-20T03:10:00.000Z" },
+          { total: 70_000, created_at: "2026-10-21T03:10:00.000Z" },
+        ],
+        { from: "2026-10-20", to: "2026-10-21" },
+      ),
+    ).toEqual([
+      {
+        label: "20/10/2026",
+        revenue: 100_000,
+        from: "2026-10-20",
+        to: "2026-10-20",
+      },
+      {
+        label: "21/10/2026",
+        revenue: 70_000,
+        from: "2026-10-21",
+        to: "2026-10-21",
+      },
+    ]);
   });
 });

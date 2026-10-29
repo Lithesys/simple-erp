@@ -34,7 +34,12 @@ export type DashboardChartOrder = Pick<DashboardOrder, "total"> & {
   created_at: string;
 };
 
-export type DashboardChartPoint = { label: string; revenue: number };
+export type DashboardChartPoint = {
+  label: string;
+  revenue: number;
+  from: string;
+  to: string;
+};
 
 export function buildDashboardRevenueChart(
   orders: DashboardChartOrder[],
@@ -71,6 +76,8 @@ export function buildDashboardRevenueChart(
       .map(([hour, revenue]) => ({
         label: `${String(hour).padStart(2, "0")}:00`,
         revenue,
+        from: range.from,
+        to: range.to,
       }));
   }
 
@@ -90,6 +97,8 @@ export function buildDashboardRevenueChart(
     return {
       label: `${day}/${month}/${year}`,
       revenue: revenueByDate.get(date) || 0,
+      from: date,
+      to: date,
     };
   });
 }

@@ -83,6 +83,18 @@ export function productOrdersHref(
 
 export type OrderMetricColumn = "subtotal" | "discount" | "profit";
 
+export function dashboardChartOrdersHref(
+  from: string,
+  to: string,
+  isMobileRoute: boolean,
+) {
+  const params = new URLSearchParams({ status: "completed", from, to });
+  const pathname = isMobileRoute
+    ? "/mobile/management/orders"
+    : "/management/orders";
+  return `${pathname}?${params.toString()}`;
+}
+
 export function dashboardRevenueOrdersHref(
   metricColumn: OrderMetricColumn,
   from: string,
