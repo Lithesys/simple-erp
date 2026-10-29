@@ -4,6 +4,7 @@ import { AppInput } from "@/components/app-input";
 
 import { useEffect, useRef, useState } from "react";
 import { todayLocal } from "@/lib/format";
+import { getDateRangePresets } from "@/lib/date-range-presets";
 
 type DateRangeInputProps = {
   start: string;
@@ -90,6 +91,12 @@ export function DateRangeInput({
       if (!active || !inputRef.current || !createWrapper) return;
 
       wrapped = createWrapper(inputRef.current);
+      const ranges = Object.fromEntries(
+        getDateRangePresets().map(({ label, start, end }) => [
+          label,
+          [moment(start, "YYYY-MM-DD"), moment(end, "YYYY-MM-DD")],
+        ]),
+      );
       const initialStart = rangeRef.current.start || todayLocal();
       const initialEnd = rangeRef.current.end || initialStart;
       wrapped.daterangepicker({
@@ -99,6 +106,8 @@ export function DateRangeInput({
         showDropdowns: true,
         alwaysShowCalendars: true,
         linkedCalendars: false,
+        ranges,
+        showCustomRangeLabel: true,
         opens: "left",
         drops: "down",
         locale: {
