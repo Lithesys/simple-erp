@@ -266,6 +266,23 @@
   font-size: var(--font-size-sm);
   font-weight: var(--weight-medium);
 }
+.orders-filter-time {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.orders-filter-time label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+.orders-filter-time .field {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px;
+}
 .orders-filter-trigger {
   display: flex;
   width: 100%;

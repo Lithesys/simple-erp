@@ -139,6 +139,8 @@ type OrderFilters = {
   statuses: OrderStatus[];
   from: string;
   to: string;
+  fromTime: string;
+  toTime: string;
 };
 type OrderSummary = {
   count: number;
@@ -181,7 +183,18 @@ const defaultOrderFilters = (): OrderFilters => ({
   statuses: ["completed", "cancelled"],
   from: todayBangkok(),
   to: todayBangkok(),
+  fromTime: "",
+  toTime: "",
 });
+const readTimeParam = (params: URLSearchParams, key: string) => {
+  const value = params.get(key) || "";
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : "";
+};
+const isValidOrderTimeRange = (filters: OrderFilters) =>
+  !filters.fromTime ||
+  !filters.toTime ||
+  filters.from !== filters.to ||
+  filters.fromTime <= filters.toTime;
 const PRODUCT_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const defaultOrdersSort: DataTableSort = {
   key: "created_at",
@@ -423,6 +436,8 @@ export function OrdersManagement({
         urlFilters.statuses,
         urlFilters.from,
         urlFilters.to,
+        urlFilters.fromTime,
+        urlFilters.toTime,
         activeSort.key,
         activeSort.direction,
       ];
@@ -439,6 +454,8 @@ export function OrdersManagement({
               p_statuses: urlFilters.statuses,
               p_from: urlFilters.from || null,
               p_to: urlFilters.to || null,
+              p_from_time: urlFilters.fromTime || null,
+              p_to_time: urlFilters.toTime || null,
               p_sort: activeSort.key,
               p_direction: activeSort.direction,
               p_offset: lower,
@@ -488,6 +505,8 @@ export function OrdersManagement({
             urlFilters.statuses,
             urlFilters.from,
             urlFilters.to,
+            urlFilters.fromTime,
+            urlFilters.toTime,
           ],
           staleTime: 30_000,
           queryFn: async () => {
@@ -499,6 +518,8 @@ export function OrdersManagement({
               p_statuses: urlFilters.statuses,
               p_from: urlFilters.from || null,
               p_to: urlFilters.to || null,
+              p_from_time: urlFilters.fromTime || null,
+              p_to_time: urlFilters.toTime || null,
             });
             if (response.error) throw response.error;
             return response.data as {
@@ -543,6 +564,8 @@ export function OrdersManagement({
       else next.set("status", "all");
       if (urlFilters.from) next.set("from", urlFilters.from);
       if (urlFilters.to) next.set("to", urlFilters.to);
+      if (urlFilters.fromTime) next.set("fromTime", urlFilters.fromTime);
+      if (urlFilters.toTime) next.set("toTime", urlFilters.toTime);
       const requestedMetricColumn = currentParams.get("metricColumn");
       if (
         !isMobileRoute &&
@@ -600,6 +623,8 @@ export function OrdersManagement({
         statuses: requestedStatuses.length ? statuses : defaults.statuses,
         from: params.get("from") || defaults.from,
         to: params.get("to") || defaults.to,
+        fromTime: readTimeParam(params, "fromTime"),
+        toTime: readTimeParam(params, "toTime"),
       };
       const requestedMetricColumn = params.get("metricColumn");
       setFocusedMetricColumn(
@@ -1299,6 +1324,19 @@ export function OrdersManagement({
   }
   function changeDraftDates(from: string, to: string) {
     const nextFilters = { ...draftFilters, from, to };
+    if (!isValidOrderTimeRange(nextFilters)) {
+      toast.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.");
+      return;
+    }
+    setDraftFilters(nextFilters);
+    void load(1, size, nextFilters);
+  }
+  function changeDraftTime(key: "fromTime" | "toTime", value: string) {
+    const nextFilters = { ...draftFilters, [key]: value };
+    if (!isValidOrderTimeRange(nextFilters)) {
+      toast.error("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.");
+      return;
+    }
     setDraftFilters(nextFilters);
     void load(1, size, nextFilters);
   }
@@ -1533,6 +1571,8 @@ export function OrdersManagement({
         p_statuses: filters.statuses,
         p_from: filters.from || null,
         p_to: filters.to || null,
+        p_from_time: filters.fromTime || null,
+        p_to_time: filters.toTime || null,
         p_sort: effectiveSort.key,
         p_direction: effectiveSort.direction,
         p_offset: ids.length,
@@ -1740,6 +1780,32 @@ export function OrdersManagement({
               ariaLabel="Lọc đơn hàng theo ngày"
               onChange={changeDraftDates}
             />
+            <div className="orders-filter-time">
+              <label>
+                <span>Từ giờ</span>
+                <AppInput
+                  type="time"
+                  step={60}
+                  aria-label="Lọc từ giờ"
+                  value={draftFilters.fromTime}
+                  onChange={(event) =>
+                    changeDraftTime("fromTime", event.target.value)
+                  }
+                />
+              </label>
+              <label>
+                <span>Đến giờ</span>
+                <AppInput
+                  type="time"
+                  step={60}
+                  aria-label="Lọc đến giờ"
+                  value={draftFilters.toTime}
+                  onChange={(event) =>
+                    changeDraftTime("toTime", event.target.value)
+                  }
+                />
+              </label>
+            </div>
           </div>
           <AppButton
             variant="default"

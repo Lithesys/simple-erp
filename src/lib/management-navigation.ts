@@ -87,8 +87,12 @@ export function dashboardChartOrdersHref(
   from: string,
   to: string,
   isMobileRoute: boolean,
+  fromTime?: string,
+  toTime?: string,
 ) {
   const params = new URLSearchParams({ status: "completed", from, to });
+  if (fromTime) params.set("fromTime", fromTime);
+  if (toTime) params.set("toTime", toTime);
   const pathname = isMobileRoute
     ? "/mobile/management/orders"
     : "/management/orders";

@@ -39,6 +39,8 @@ export type DashboardChartPoint = {
   revenue: number;
   from: string;
   to: string;
+  fromTime?: string;
+  toTime?: string;
 };
 
 export function buildDashboardRevenueChart(
@@ -78,6 +80,8 @@ export function buildDashboardRevenueChart(
         revenue,
         from: range.from,
         to: range.to,
+        fromTime: `${String(hour).padStart(2, "0")}:00`,
+        toTime: `${String(hour).padStart(2, "0")}:59`,
       }));
   }
 

@@ -26,6 +26,20 @@ describe("management detail navigation", () => {
     );
   });
 
+  it("includes the selected chart hour and minute range", () => {
+    expect(
+      dashboardChartOrdersHref(
+        "2026-10-20",
+        "2026-10-20",
+        false,
+        "09:00",
+        "09:59",
+      ),
+    ).toBe(
+      "/management/orders?status=completed&from=2026-10-20&to=2026-10-20&fromTime=09%3A00&toTime=09%3A59",
+    );
+  });
+
   it("filters the product list and requests its detail row", () => {
     expect(productDetailsHref("SKU 10", "product-id")).toBe(
       "/management/products?q=SKU+10&id=product-id",

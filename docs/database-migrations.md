@@ -56,6 +56,10 @@ System settings are browser-local preferences under `erp-preference:system:v1:*`
 
 The migration [20261029014015_orders_filter_product_id.sql](../supabase/migrations/20261029014015_orders_filter_product_id.sql) adds an optional product ID to the filtered order page and summary RPCs. Product ID matches are ORed with the existing selected SKU matches; date, customer, invoice, and status filters continue to combine with AND. The rollback [20261029014015_orders_filter_product_id.sql](../supabase/rollbacks/20261029014015_orders_filter_product_id.sql) restores the previous function signatures and definitions.
 
+## Order filtering by time
+
+The migration [20261029041055_orders_filter_time_range.sql](../supabase/migrations/20261029041055_orders_filter_time_range.sql) adds backward-compatible page and summary RPC overloads with `from` and `to` time parameters. The lower bound is inclusive; the selected end minute is inclusive by converting it to an exclusive boundary one minute later. Both filters use `Asia/Ho_Chi_Minh` and apply before pagination. The rollback removes only the overloads with time parameters.
+
 ## Product analysis daily aggregates
 
 The migration [20261028041339_product_analysis_daily_aggregates.sql](../supabase/migrations/20261028041339_product_analysis_daily_aggregates.sql) stores reversible per-order contributions and daily sales, cost, bought-together, and version rows. Order/item/cost triggers update the old and new day in the same transaction. The one-time backfill can be rerun; it replaces each order contribution rather than adding a second copy. The rollback [20261028041339_product_analysis_daily_aggregates.sql](../supabase/rollbacks/20261028041339_product_analysis_daily_aggregates.sql) drops only derived tables, triggers, and RPCs. Reapplying the feature reconstructs the aggregates from completed orders; no order source rows are deleted.

@@ -65,7 +65,10 @@ type PendingProductOrdersNavigation = {
   from: string;
   to: string;
 };
-type PendingChartOrdersNavigation = DashboardRange;
+type PendingChartOrdersNavigation = DashboardRange & {
+  fromTime?: string;
+  toTime?: string;
+};
 type RevenueMetricRow = {
   key: OrderMetricColumn;
   label: string;
@@ -76,6 +79,10 @@ function dashboardProductId(product: DashboardProductSalesRow) {
   return product.key.startsWith("product:")
     ? product.key.slice("product:".length)
     : "";
+}
+
+function formatDashboardPointDateTime(date: string, time?: string) {
+  return time ? `${formatDate(date)} ${time}` : formatDate(date);
 }
 
 async function readAllPages<T>(
@@ -335,7 +342,12 @@ export default function DashboardPage() {
 
   function confirmChartOrders(point: DashboardChartPoint | undefined) {
     if (!canViewOrders || !point) return;
-    setPendingChartOrdersNavigation({ from: point.from, to: point.to });
+    setPendingChartOrdersNavigation({
+      from: point.from,
+      to: point.to,
+      fromTime: point.fromTime,
+      toTime: point.toTime,
+    });
   }
 
   function openChartOrders() {
@@ -344,7 +356,13 @@ export default function DashboardPage() {
     if (!pending) return;
     announceAppNavigationStart();
     router.push(
-      dashboardChartOrdersHref(pending.from, pending.to, isMobileRoute),
+      dashboardChartOrdersHref(
+        pending.from,
+        pending.to,
+        isMobileRoute,
+        pending.fromTime,
+        pending.toTime,
+      ),
     );
   }
 
@@ -581,9 +599,13 @@ export default function DashboardPage() {
           pendingChartOrdersNavigation
             ? {
                 title: "Xem những hóa đơn liên quan?",
-                message: `Danh sách sẽ được lọc từ ${formatDate(
+                message: `Danh sách sẽ được lọc từ ${formatDashboardPointDateTime(
                   pendingChartOrdersNavigation.from,
-                )} tới ${formatDate(pendingChartOrdersNavigation.to)}`,
+                  pendingChartOrdersNavigation.fromTime,
+                )} tới ${formatDashboardPointDateTime(
+                  pendingChartOrdersNavigation.to,
+                  pendingChartOrdersNavigation.toTime,
+                )}`,
                 confirmLabel: "Xem hóa đơn",
                 confirmVariant: "primary",
                 showCloseButton: true,

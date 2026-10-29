@@ -61,12 +61,16 @@ describe("dashboard metrics", () => {
         revenue: 125_000,
         from: "2026-10-20",
         to: "2026-10-20",
+        fromTime: "10:00",
+        toTime: "10:59",
       },
       {
         label: "14:00",
         revenue: 70_000,
         from: "2026-10-20",
         to: "2026-10-20",
+        fromTime: "14:00",
+        toTime: "14:59",
       },
     ]);
   });
