@@ -21,6 +21,7 @@
 .dashboard-metrics > .dashboard-metric-button {
   display: grid;
   width: 100%;
+  justify-content: start;
   justify-items: start;
   gap: 8px;
   padding: 16px;
