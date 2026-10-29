@@ -21,6 +21,10 @@ describe("responsive route mapping", () => {
 
   it("maps protected management routes to their mobile counterparts", () => {
     expect(toMobileRoute("/activity-history")).toBe("/mobile/activity-history");
+    expect(toMobileRoute("/system/settings")).toBe(
+      "/mobile/system/settings",
+    );
+    expect(toDesktopRoute("/mobile/system/settings")).toBe("/system/settings");
     expect(toMobileRoute("/analysis/products")).toBe(
       "/mobile/analysis/products",
     );

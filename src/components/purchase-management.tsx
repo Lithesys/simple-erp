@@ -37,6 +37,7 @@ import {
 } from "@/lib/date";
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
+import { hasInvalidPurchaseQuantity } from "@/lib/purchase-validation";
 import { searchProductsLocally } from "@/lib/pos-search-cache";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
@@ -788,8 +789,7 @@ export function PurchaseManagement({
       values.lines.some(
         (line) =>
           !line.product_id ||
-          !Number.isFinite(Number(line.quantity)) ||
-          Number(line.quantity) <= 0 ||
+          hasInvalidPurchaseQuantity(line.quantity) ||
           (canViewCost &&
             (!Number.isFinite(Number(line.unit_cost)) ||
               Number(line.unit_cost) < 0)),
@@ -1042,7 +1042,7 @@ export function PurchaseManagement({
       values.lines.some(
         (line) =>
           !line.product_id ||
-          Number(line.quantity) <= 0 ||
+          hasInvalidPurchaseQuantity(line.quantity) ||
           Number(line.unit_cost) < 0 ||
           !Number.isFinite(Number(line.quantity)) ||
           !Number.isFinite(Number(line.unit_cost)),
@@ -1795,7 +1795,7 @@ export function PurchaseManagement({
                     <div className="purchase-quantity">
                       <NumberInputField
                         ariaLabel={`Số lượng ${name}`}
-                        min={DECIMAL_INPUT_STEP}
+                        min={0}
                         step={DECIMAL_INPUT_STEP}
                         value={line.quantity}
                         onChange={(quantity) =>

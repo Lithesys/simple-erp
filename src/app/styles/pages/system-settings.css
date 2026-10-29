@@ -1,0 +1,50 @@
+.system-settings-page {
+  max-width: 880px;
+}
+
+.system-settings-card {
+  padding: 18px;
+}
+
+.system-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  cursor: pointer;
+}
+
+.system-setting-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.system-setting-copy strong {
+  color: var(--text-primary);
+}
+
+.system-setting-copy > span,
+.system-settings-note {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.system-setting-checkbox {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.system-settings-note {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .system-settings-card {
+    padding: 14px;
+  }
+}

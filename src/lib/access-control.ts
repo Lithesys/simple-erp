@@ -96,6 +96,7 @@ export const PAGE_ACCESS_RULES = {
   accounts: { allOf: ["accounts.manage"] },
   roles: { allOf: ["roles.manage"] },
   activityHistory: { allOf: ["activity_history.read"] },
+  systemSettings: { allOf: [] },
   account: { allOf: [] },
 } as const satisfies Record<string, PermissionPolicy>;
 
@@ -115,6 +116,7 @@ export const PAGE_PATHS: Record<PageAccessKey, string> = {
   accounts: "/management/accounts",
   roles: "/management/roles",
   activityHistory: "/activity-history",
+  systemSettings: "/system/settings",
   account: "/account",
 };
 

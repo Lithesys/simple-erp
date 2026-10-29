@@ -49,6 +49,9 @@
 .order-edit-product-picker {
   margin: 8px 0 2px;
 }
+.order-edit-price-list {
+  margin: 8px 0 2px;
+}
 .order-edit-product-options {
   max-height: 240px;
 }

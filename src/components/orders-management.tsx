@@ -49,6 +49,7 @@ import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
+import { useAutoPrintSetting } from "@/lib/system-settings";
 import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
 import {
   attachProductBundleItems,
@@ -121,8 +122,10 @@ type OrderEditValues = {
   customerPhone: string;
   customerAddress: string;
   discount: string;
+  priceListId: string;
   items: Line[];
 };
+type OrderEditPriceList = { id: string; name: string };
 type OrderFilters = {
   invoice: string;
   customer: string;
@@ -299,10 +302,32 @@ export function OrdersManagement({
       customerPhone: "",
       customerAddress: "",
       discount: "0",
+      priceListId: "",
       items: [],
     },
   });
   const items = orderEditForm.watch("items");
+  const editPriceListId = orderEditForm.watch("priceListId");
+  const [orderEditPriceLists, setOrderEditPriceLists] = useState<
+    OrderEditPriceList[]
+  >([]);
+  const [priceListsLoading, setPriceListsLoading] = useState(false);
+  const [autoPrint, , autoPrintSettingReady] = useAutoPrintSetting(userId);
+  const orderEditPriceListOptions = orderEditPriceLists.map((priceList) => ({
+    value: priceList.id,
+    label: priceList.name,
+  }));
+  if (
+    selected?.price_list_id &&
+    !orderEditPriceLists.some(
+      (priceList) => priceList.id === selected.price_list_id,
+    )
+  ) {
+    orderEditPriceListOptions.unshift({
+      value: selected.price_list_id,
+      label: `${selected.price_list_name} (hiện tại)`,
+    });
+  }
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
   );
@@ -320,6 +345,32 @@ export function OrdersManagement({
   const { loading, finishInitialLoad } = useInitialTableLoading();
   const [editing, setEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  useEffect(() => {
+    if (!editing) return;
+    let current = true;
+    setPriceListsLoading(true);
+    void supabase
+      .from("price_lists")
+      .select("id,name")
+      .eq("is_active", true)
+      .order("name", { ascending: true })
+      .then((result: { data: unknown; error: unknown }) => {
+        if (!current) return;
+        if (result.error) {
+          setError("Không tải được danh sách bảng giá.");
+          return;
+        }
+        setOrderEditPriceLists(
+          (result.data ?? []) as OrderEditPriceList[],
+        );
+      })
+      .finally(() => {
+        if (current) setPriceListsLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [editing, supabase]);
   const load = useCallback(
     async (
       nextPage = page,
@@ -766,6 +817,7 @@ export function OrdersManagement({
           customerPhone: order.customer_phone || "",
           customerAddress: order.customer_address || "",
           discount: String(order.discount),
+          priceListId: order.price_list_id || "",
           items: lines,
         });
         setSelected(order);
@@ -915,9 +967,18 @@ export function OrdersManagement({
       setError(`Combo "${product.name}" chưa có hàng hóa thành phần khả dụng.`);
       return;
     }
+    const priceListId = orderEditForm.getValues("priceListId");
     const price = product.product_prices?.find(
-      (item) => item.price_list_id === selected.price_list_id,
+      (item) => item.price_list_id === priceListId,
     )?.price;
+    if (
+      priceListId &&
+      priceListId !== selected.price_list_id &&
+      price === undefined
+    ) {
+      setError(`Bảng giá chưa có giá cho hàng hóa "${product.name}".`);
+      return;
+    }
     const unitPrice = price ?? 0;
 
     const currentItems = orderEditForm.getValues("items");
@@ -988,6 +1049,69 @@ export function OrdersManagement({
     setError("");
   }
 
+  async function changeOrderEditPriceList(priceListId: string) {
+    if (!selected || !priceListId || priceListId === editPriceListId) return;
+    const currentItems = orderEditForm.getValues("items");
+    const productIds = [
+      ...new Set(
+        currentItems
+          .map((item) => item.product_id)
+          .filter((productId): productId is string => Boolean(productId)),
+      ),
+    ];
+    const priceResult = productIds.length
+      ? await supabase
+          .from("product_prices")
+          .select("product_id,price")
+          .eq("price_list_id", priceListId)
+          .in("product_id", productIds)
+      : { data: [], error: null };
+    if (priceResult.error) {
+      setError("Không tải được giá của bảng giá đã chọn. Vui lòng thử lại.");
+      return;
+    }
+    const priceRows = (priceResult.data ?? []) as {
+      product_id: string;
+      price: number | string;
+    }[];
+    const prices = new Map<string, number>(
+      priceRows.map((price) => [
+        price.product_id,
+        Number(price.price),
+      ]),
+    );
+    orderEditForm.setValue("priceListId", priceListId, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    orderEditForm.setValue(
+      "items",
+      currentItems.map((item) => {
+        const price = item.product_id
+          ? prices.get(item.product_id)
+          : undefined;
+        return price === undefined
+          ? item
+          : {
+              ...item,
+              unit_price: price,
+              line_total: Math.round(price * Number(item.quantity)),
+            };
+      }),
+      { shouldDirty: true, shouldValidate: true },
+    );
+    const missingProducts = currentItems.filter(
+      (item) => !item.product_id || !prices.has(item.product_id),
+    );
+    setError(
+      missingProducts.length
+        ? `Bảng giá chưa có giá cho: ${missingProducts
+            .map((item) => item.product_name)
+            .join(", ")}.`
+        : "",
+    );
+  }
+
   async function saveOrderEdit(values: OrderEditValues) {
     if (!selected || savingEdit || !editing) return;
     const savedItems = values.items.filter((item) => Number(item.quantity) > 0);
@@ -1008,6 +1132,7 @@ export function OrdersManagement({
       p_customer_name: values.customerName,
       p_customer_phone: values.customerPhone,
       p_customer_address: values.customerAddress,
+      p_price_list_id: values.priceListId || null,
     });
     if (editError) {
       setSavingEdit(false);
@@ -1018,6 +1143,8 @@ export function OrdersManagement({
       subtotal: number;
       discount: number;
       total: number;
+      price_list_id: string | null;
+      price_list_name: string;
     };
     const profitResult = canViewProfit
       ? await supabase
@@ -1034,6 +1161,8 @@ export function OrdersManagement({
       customer_name: values.customerName.trim(),
       customer_phone: values.customerPhone,
       customer_address: values.customerAddress,
+      price_list_id: result.price_list_id,
+      price_list_name: result.price_list_name,
       subtotal: Number(result.subtotal),
       discount: Number(result.discount),
       total: Number(result.total),
@@ -1055,6 +1184,9 @@ export function OrdersManagement({
       queryKey: ["order-product-filter-options"],
     });
     void load(page, size, filters);
+    if (autoPrintSettingReady && autoPrint) {
+      window.setTimeout(() => window.print(), 300);
+    }
   }
   async function cancelOrder() {
     if (
@@ -2143,6 +2275,23 @@ export function OrdersManagement({
             {!editing && selected.note?.trim() && (
               <p className="order-detail-note">Ghi chú: {selected.note}</p>
             )}
+            {editing && (
+              <label className="form-label order-edit-price-list">
+                Bảng giá
+                <AppSelect
+                  ariaLabel="Bảng giá cho hóa đơn"
+                  value={editPriceListId}
+                  options={orderEditPriceListOptions}
+                  isDisabled={priceListsLoading}
+                  onChange={(priceListId) =>
+                    void changeOrderEditPriceList(priceListId)
+                  }
+                  placeholder={
+                    priceListsLoading ? "Đang tải bảng giá…" : "Chọn bảng giá"
+                  }
+                />
+              </label>
+            )}
             {editing && canReadProducts && (
               <div className="purchase-search-row order-edit-product-picker">
                 <div className="form-label">
@@ -2211,7 +2360,7 @@ export function OrdersManagement({
                 ) : editProductOptions.length ? (
                   editProductOptions.map((product, index) => {
                     const price = product.product_prices?.find(
-                      (item) => item.price_list_id === selected.price_list_id,
+                      (item) => item.price_list_id === editPriceListId,
                     )?.price;
                     return (
                       <AppButton
@@ -2511,6 +2660,10 @@ export function OrdersManagement({
                                 ariaLabel={`Đơn giá ${item.product_name}`}
                                 min={0}
                                 value={field.value}
+                                disabled={
+                                  editPriceListId !==
+                                  (selected.price_list_id || "")
+                                }
                                 onChange={(value) =>
                                   field.onChange(Number(value))
                                 }
@@ -2786,6 +2939,7 @@ export function OrdersManagement({
                         customerPhone: selected.customer_phone || "",
                         customerAddress: selected.customer_address || "",
                         discount: String(selected.discount),
+                        priceListId: selected.price_list_id || "",
                         items: originalItems,
                       });
                     }}

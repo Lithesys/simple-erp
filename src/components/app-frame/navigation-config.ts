@@ -101,6 +101,11 @@ export const APP_NAVIGATION: NavGroup[] = [
     label: "Hệ thống",
     children: [
       {
+        href: "/system/settings",
+        label: "Cài đặt",
+        page: "systemSettings",
+      },
+      {
         href: "/activity-history",
         label: "Lịch sử thao tác",
         page: "activityHistory",

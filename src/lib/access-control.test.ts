@@ -59,6 +59,7 @@ const expectedPageRules: Record<PageAccessKey, PermissionPolicy> = {
   accounts: { allOf: ["accounts.manage"] },
   roles: { allOf: ["roles.manage"] },
   activityHistory: { allOf: ["activity_history.read"] },
+  systemSettings: { allOf: [] },
   account: { allOf: [] },
 };
 
