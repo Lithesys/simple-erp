@@ -46,6 +46,10 @@ The migration [20261022100312_soft_cancel_orders_restore_products.sql](../migrat
 
 The migration [20261023073328_edit_order_line_management.sql](../migrations/20261023073328_edit_order_line_management.sql) lets `edit_order` receive the final set of order lines, so an authorized editor can add products, update quantities and prices, or remove lines. New products are checked against current catalog and combo data; additions require `products.read`. Inventory deltas, order-item snapshots, totals, and audit records are committed atomically while stock rows are locked in stable order. The rollback [20261023073328_edit_order_line_management.sql](../rollbacks/20261023073328_edit_order_line_management.sql) restores the previous RPC, which only updates and removes existing lines.
 
+## Order filtering by product ID
+
+The migration [20261029014015_orders_filter_product_id.sql](../supabase/migrations/20261029014015_orders_filter_product_id.sql) adds an optional product ID to the filtered order page and summary RPCs. Product ID matches are ORed with the existing selected SKU matches; date, customer, invoice, and status filters continue to combine with AND. The rollback [20261029014015_orders_filter_product_id.sql](../supabase/rollbacks/20261029014015_orders_filter_product_id.sql) restores the previous function signatures and definitions.
+
 ## Product analysis daily aggregates
 
 The migration [20261028041339_product_analysis_daily_aggregates.sql](../supabase/migrations/20261028041339_product_analysis_daily_aggregates.sql) stores reversible per-order contributions and daily sales, cost, bought-together, and version rows. Order/item/cost triggers update the old and new day in the same transaction. The one-time backfill can be rerun; it replaces each order contribution rather than adding a second copy. The rollback [20261028041339_product_analysis_daily_aggregates.sql](../supabase/rollbacks/20261028041339_product_analysis_daily_aggregates.sql) drops only derived tables, triggers, and RPCs. Reapplying the feature reconstructs the aggregates from completed orders; no order source rows are deleted.

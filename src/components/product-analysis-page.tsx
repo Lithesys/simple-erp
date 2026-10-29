@@ -18,6 +18,7 @@ import {
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppPagination } from "@/components/app-pagination";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   DataTable,
   type DataColumn,
@@ -30,7 +31,7 @@ import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
 import { addCalendarDays, getReportingDate } from "@/lib/dashboard-metrics";
 import { formatQuantity, formatVnd } from "@/lib/format";
-import { productDetailsHrefForRoute } from "@/lib/management-navigation";
+import { productOrdersHref } from "@/lib/management-navigation";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
 import {
   clearProductAnalysisCacheForOtherScopes,
@@ -64,6 +65,12 @@ type AnalysisRange = { from: string; to: string };
 type AnalysisMetric = "quantity" | "revenue" | "gross_profit";
 type AnalysisMode = "fast" | "slow";
 type UserAccess = NonNullable<Awaited<ReturnType<typeof getUserPermissions>>>;
+type PendingProductOrdersNavigation = {
+  productId: string;
+  productName: string;
+  from: string;
+  to: string;
+};
 type MetricSparkPoint = {
   label: string;
   date: string;
@@ -514,6 +521,8 @@ export default function ProductAnalysisPage() {
     key: "quantity",
     direction: "desc",
   });
+  const [pendingProductOrdersNavigation, setPendingProductOrdersNavigation] =
+    useState<PendingProductOrdersNavigation | null>(null);
 
   useEffect(() => {
     let currentUserId: string | null = null;
@@ -575,8 +584,8 @@ export default function ProductAnalysisPage() {
   const hasPageAccess = Boolean(
     access && canAccessPage("productAnalysis", access.permissions),
   );
-  const canOpenProduct = Boolean(
-    access && canAccessPage("products", access.permissions),
+  const canViewOrders = Boolean(
+    access && canAccessPage("orders", access.permissions),
   );
   const canViewProfit = Boolean(
     access?.permissions.includes("products.cost.read"),
@@ -738,15 +747,29 @@ export default function ProductAnalysisPage() {
     setPage(0);
   }
 
-  function openProduct(product: ProductAnalysisProduct) {
+  function confirmProductOrders(product: ProductAnalysisProduct) {
     const productId = productIdFromAnalysisKey(product.key);
-    if (!canOpenProduct || !productId) return;
+    if (!canViewOrders || !productId) return;
+    setPendingProductOrdersNavigation({
+      productId,
+      productName: product.product_name,
+      from: range.from,
+      to: range.to,
+    });
+  }
+
+  function openProductOrders() {
+    const pending = pendingProductOrdersNavigation;
+    setPendingProductOrdersNavigation(null);
+    if (!pending) return;
     announceAppNavigationStart();
     router.push(
-      productDetailsHrefForRoute(
+      productOrdersHref(
+        pending.productId,
+        pending.productName,
+        pending.from,
+        pending.to,
         isMobileRoute,
-        product.product_name,
-        productId,
       ),
     );
   }
@@ -992,9 +1015,9 @@ export default function ProductAnalysisPage() {
               rows={productRows}
               columns={productColumns}
               rowKey={(product) => product.key}
-              onRowClick={openProduct}
+              onRowClick={confirmProductOrders}
               isRowClickable={(product) =>
-                canOpenProduct && Boolean(productIdFromAnalysisKey(product.key))
+                canViewOrders && Boolean(productIdFromAnalysisKey(product.key))
               }
               empty={
                 <span>
@@ -1097,6 +1120,19 @@ export default function ProductAnalysisPage() {
           </span>
         </div>
       </section>
+      <ConfirmDialog
+        request={
+          pendingProductOrdersNavigation
+            ? {
+                title: `Xem những hóa đơn có ${pendingProductOrdersNavigation.productName}?`,
+                message: "Danh sách sẽ được lọc theo khoảng thời gian đã chọn.",
+                confirmLabel: "Xem hóa đơn",
+              }
+            : null
+        }
+        onCancel={() => setPendingProductOrdersNavigation(null)}
+        onConfirm={openProductOrders}
+      />
     </div>
   );
 }

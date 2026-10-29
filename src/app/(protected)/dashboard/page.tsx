@@ -1,10 +1,12 @@
 "use client";
 
-import { AppTable } from "@/components/app-table";
+import { AppTable, type AppTableColumn } from "@/components/app-table";
 import { AppInput } from "@/components/app-input";
 import { AppSelect } from "@/components/app-select";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Bar,
@@ -33,7 +35,10 @@ import {
   aggregateDashboardProducts,
   sortDashboardProducts,
   type DashboardProductMetric,
+  type DashboardProductSalesRow,
 } from "@/lib/dashboard-products";
+import { productOrdersHref } from "@/lib/management-navigation";
+import { announceAppNavigationStart } from "@/lib/navigation-progress";
 
 type Order = DashboardOrder & { id: string; created_at: string };
 type SoldLine = {
@@ -44,6 +49,18 @@ type SoldLine = {
   products: { name: string; stock: number } | null;
 };
 type DashboardRange = { from: string; to: string };
+type PendingProductOrdersNavigation = {
+  productId: string;
+  productName: string;
+  from: string;
+  to: string;
+};
+
+function dashboardProductId(product: DashboardProductSalesRow) {
+  return product.key.startsWith("product:")
+    ? product.key.slice("product:".length)
+    : "";
+}
 
 async function readAllPages<T>(
   loadPage: (
@@ -66,6 +83,9 @@ async function readAllPages<T>(
 }
 
 export default function DashboardPage() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isMobileRoute = pathname.startsWith("/mobile/");
   const [access, setAccess] =
     useState<Awaited<ReturnType<typeof getUserPermissions>>>(null);
   const [range, setRange] = useState<DashboardRange>(() => {
@@ -74,6 +94,8 @@ export default function DashboardPage() {
   });
   const [productMetric, setProductMetric] =
     useState<DashboardProductMetric>("quantity");
+  const [pendingProductOrdersNavigation, setPendingProductOrdersNavigation] =
+    useState<PendingProductOrdersNavigation | null>(null);
   const [productLimit, setProductLimit] = usePreference(
     "dashboard.products.limit",
     8,
@@ -92,6 +114,9 @@ export default function DashboardPage() {
   );
   const canViewProfit = Boolean(
     access?.permissions.includes("products.cost.read"),
+  );
+  const canViewOrders = Boolean(
+    access && canAccessPage("orders", access.permissions),
   );
   const { start, endExclusive } = getReportingRangeBounds(range.from, range.to);
   const {
@@ -164,12 +189,68 @@ export default function DashboardPage() {
     0,
     visibleProductLimit,
   );
+  const productColumns = useMemo<AppTableColumn<DashboardProductSalesRow>[]>(
+    () => [
+      {
+        key: "product_name",
+        title: "Hàng hóa",
+        sortable: false,
+        render: (item) => (
+          <div className="dashboard-product-name">
+            <strong>{item.product_name}</strong>
+            <span>
+              Hàng tồn: {item.stock === null ? "—" : formatQuantity(item.stock)}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: "metric",
+        title: productMetric === "quantity" ? "Số lượng bán" : "Doanh thu",
+        sortable: false,
+        align: "right",
+        cellClassName: "dashboard-products-metric-cell",
+        render: (item) =>
+          productMetric === "quantity"
+            ? formatQuantity(item.quantity)
+            : formatVnd(item.revenue),
+      },
+    ],
+    [productMetric],
+  );
   const soldTotal = sold.reduce((sum, item) => sum + item[productMetric], 0);
   const chart = useMemo(
     () => buildDashboardRevenueChart(orders, range),
     [orders, range],
   );
   const error = queryError instanceof Error ? queryError.message : "";
+
+  function confirmProductOrders(product: DashboardProductSalesRow) {
+    const productId = dashboardProductId(product);
+    if (!canViewOrders || !productId) return;
+    setPendingProductOrdersNavigation({
+      productId,
+      productName: product.product_name,
+      from: range.from,
+      to: range.to,
+    });
+  }
+
+  function openProductOrders() {
+    const pending = pendingProductOrdersNavigation;
+    setPendingProductOrdersNavigation(null);
+    if (!pending) return;
+    announceAppNavigationStart();
+    router.push(
+      productOrdersHref(
+        pending.productId,
+        pending.productName,
+        pending.from,
+        pending.to,
+        isMobileRoute,
+      ),
+    );
+  }
 
   if (!access) return <LoadingSkeleton rows={6} />;
   if (!canViewDashboard)
@@ -315,39 +396,33 @@ export default function DashboardPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
-                {sold.map((item) => (
-                  <tr key={item.key}>
-                    <td>
-                      <div className="dashboard-product-name">
-                        <strong>{item.product_name}</strong>
-                        <span>
-                          Hàng tồn:{" "}
-                          {item.stock === null
-                            ? "—"
-                            : formatQuantity(item.stock)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="dashboard-products-metric-cell">
-                      {productMetric === "quantity"
-                        ? formatQuantity(item.quantity)
-                        : formatVnd(item.revenue)}
-                    </td>
-                  </tr>
-                ))}
-                {sold.length === 0 && (
-                  <tr>
-                    <td colSpan={2} className="muted dashboard-products-empty">
-                      Chưa có hàng bán trong khoảng thời gian này.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
+              <AppTable.Body
+                rows={sold}
+                columns={productColumns}
+                rowKey={(item) => item.key}
+                empty="Chưa có hàng bán trong khoảng thời gian này."
+                onRowClick={confirmProductOrders}
+                isRowClickable={(item) =>
+                  canViewOrders && Boolean(dashboardProductId(item))
+                }
+              />
             </AppTable>
           </section>
         </>
       )}
+      <ConfirmDialog
+        request={
+          pendingProductOrdersNavigation
+            ? {
+                title: `Xem những hóa đơn có ${pendingProductOrdersNavigation.productName}?`,
+                message: "Danh sách sẽ được lọc theo khoảng thời gian đã chọn.",
+                confirmLabel: "Xem hóa đơn",
+              }
+            : null
+        }
+        onCancel={() => setPendingProductOrdersNavigation(null)}
+        onConfirm={openProductOrders}
+      />
     </>
   );
 }

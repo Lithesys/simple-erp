@@ -61,6 +61,26 @@ export function orderDetailsHref(
   return `/management/orders?${params.toString()}`;
 }
 
+export function productOrdersHref(
+  productId: string,
+  productName: string,
+  from: string,
+  to: string,
+  isMobileRoute: boolean,
+) {
+  const params = new URLSearchParams({
+    productId,
+    productName,
+    status: "completed",
+    from,
+    to,
+  });
+  const pathname = isMobileRoute
+    ? "/mobile/management/orders"
+    : "/management/orders";
+  return `${pathname}?${params.toString()}`;
+}
+
 export function purchaseOrderDetailsHref(
   purchaseOrderId: string,
   purchaseNo: string | null,

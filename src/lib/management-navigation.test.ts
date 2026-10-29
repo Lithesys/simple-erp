@@ -3,6 +3,7 @@ import {
   mobileOrderDetailsHref,
   mobileProductDetailsHref,
   orderDetailsHref,
+  productOrdersHref,
   productManagementListHref,
   productDetailsHref,
   productDetailsHrefForRoute,
@@ -28,6 +29,28 @@ describe("management detail navigation", () => {
   it("targets the source order, status, and local document date", () => {
     expect(orderDetailsHref("order-id", "HD/10", "2026-10-12")).toBe(
       "/management/orders?id=order-id&status=all&invoice=HD%2F10&from=2026-10-12&to=2026-10-12",
+    );
+  });
+
+  it("filters completed orders for a product and the selected local date range", () => {
+    expect(
+      productOrdersHref(
+        "product-id",
+        "Trà sữa trân châu",
+        "2026-10-01",
+        "2026-10-28",
+        false,
+      ),
+    ).toBe(
+      "/management/orders?productId=product-id&productName=Tr%C3%A0+s%E1%BB%AFa+tr%C3%A2n+ch%C3%A2u&status=completed&from=2026-10-01&to=2026-10-28",
+    );
+  });
+
+  it("keeps product order filters on the mobile orders route", () => {
+    expect(
+      productOrdersHref("product-id", "Tea", "2026-10-01", "2026-10-28", true),
+    ).toBe(
+      "/mobile/management/orders?productId=product-id&productName=Tea&status=completed&from=2026-10-01&to=2026-10-28",
     );
   });
 

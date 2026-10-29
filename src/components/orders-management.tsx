@@ -127,6 +127,8 @@ type OrderFilters = {
   invoice: string;
   customer: string;
   productSkus: string[];
+  productId: string;
+  productName: string;
   statuses: OrderStatus[];
   from: string;
   to: string;
@@ -167,10 +169,13 @@ const defaultOrderFilters = (): OrderFilters => ({
   invoice: "",
   customer: "",
   productSkus: [],
+  productId: "",
+  productName: "",
   statuses: ["completed", "cancelled"],
   from: todayBangkok(),
   to: todayBangkok(),
 });
+const PRODUCT_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const defaultOrdersSort: DataTableSort = {
   key: "created_at",
   direction: "desc",
@@ -324,9 +329,14 @@ export function OrdersManagement({
     ) => {
       const urlPage = Math.max(1, nextPage);
       const urlSize = nextSize;
+      const productId = PRODUCT_ID_PATTERN.test(nextFilters.productId)
+        ? nextFilters.productId
+        : "";
       const urlFilters: OrderFilters = {
         ...nextFilters,
         productSkus: [...nextFilters.productSkus].sort(),
+        productId,
+        productName: productId ? nextFilters.productName : "",
       };
       const activeSort =
         !canViewProfit && nextSort.key === "profit"
@@ -352,6 +362,7 @@ export function OrdersManagement({
         invoice,
         customer,
         urlFilters.productSkus,
+        urlFilters.productId,
         urlFilters.statuses,
         urlFilters.from,
         urlFilters.to,
@@ -367,6 +378,7 @@ export function OrdersManagement({
               p_invoice_query: invoice,
               p_customer_query: customer,
               p_product_skus: urlFilters.productSkus,
+              p_product_id: urlFilters.productId || null,
               p_statuses: urlFilters.statuses,
               p_from: urlFilters.from || null,
               p_to: urlFilters.to || null,
@@ -415,6 +427,7 @@ export function OrdersManagement({
             invoice,
             customer,
             urlFilters.productSkus,
+            urlFilters.productId,
             urlFilters.statuses,
             urlFilters.from,
             urlFilters.to,
@@ -425,6 +438,7 @@ export function OrdersManagement({
               p_invoice_query: invoice,
               p_customer_query: customer,
               p_product_skus: urlFilters.productSkus,
+              p_product_id: urlFilters.productId || null,
               p_statuses: urlFilters.statuses,
               p_from: urlFilters.from || null,
               p_to: urlFilters.to || null,
@@ -460,6 +474,9 @@ export function OrdersManagement({
       if (urlFilters.invoice) next.set("invoice", urlFilters.invoice);
       if (urlFilters.customer) next.set("customer", urlFilters.customer);
       for (const sku of urlFilters.productSkus) next.append("sku", sku);
+      if (urlFilters.productId) next.set("productId", urlFilters.productId);
+      if (urlFilters.productName)
+        next.set("productName", urlFilters.productName);
       const currentParams = new URLSearchParams(window.location.search);
       const requestedOrderId =
         currentParams.get("id") || currentParams.get("orderId");
@@ -509,6 +526,10 @@ export function OrdersManagement({
         invoice: params.get("invoice") || "",
         customer: params.get("customer") || "",
         productSkus: [...new Set(params.getAll("sku"))].sort(),
+        productId: PRODUCT_ID_PATTERN.test(params.get("productId") || "")
+          ? params.get("productId") || ""
+          : "",
+        productName: params.get("productName") || "",
         statuses: requestedStatuses.length ? statuses : defaults.statuses,
         from: params.get("from") || defaults.from,
         to: params.get("to") || defaults.to,
@@ -1315,6 +1336,7 @@ export function OrdersManagement({
         p_invoice_query: invoice,
         p_customer_query: customer,
         p_product_skus: [...filters.productSkus].sort(),
+        p_product_id: filters.productId || null,
         p_statuses: filters.statuses,
         p_from: filters.from || null,
         p_to: filters.to || null,
@@ -1538,11 +1560,14 @@ export function OrdersManagement({
               {filters.invoice ||
               filters.customer ||
               filters.productSkus.length ||
+              filters.productId ||
               filters.statuses.length !== 1 ||
               filters.statuses[0] !== "completed" ? (
                 <span>
                   {[
                     filters.invoice && `Mã hóa đơn: ${filters.invoice}`,
+                    filters.productId &&
+                      `Hàng hóa: ${filters.productName || filters.productId}`,
                     filters.productSkus.length > 0 &&
                       `${filters.productSkus.length} sản phẩm`,
                     filters.customer && `Khách hàng: ${filters.customer}`,
@@ -1688,8 +1713,29 @@ export function OrdersManagement({
                         )}
                       </div>
                     )}
-                    {draftFilters.productSkus.length > 0 && (
+                    {(draftFilters.productId ||
+                      draftFilters.productSkus.length > 0) && (
                       <div className="orders-product-chips">
+                        {draftFilters.productId && (
+                          <AppButton
+                            variant="default"
+                            type="button"
+                            className="orders-product-chip"
+                            title={`Bỏ ${draftFilters.productName || "hàng hóa"}`}
+                            onClick={() =>
+                              setDraftFilters((current) => ({
+                                ...current,
+                                productId: "",
+                                productName: "",
+                              }))
+                            }
+                          >
+                            <span className="orders-product-chip-label">
+                              {draftFilters.productName || "Hàng hóa đã chọn"}
+                            </span>
+                            <X size={13} aria-hidden="true" />
+                          </AppButton>
+                        )}
                         {draftFilters.productSkus.map((sku) => (
                           <AppButton
                             variant="default"
