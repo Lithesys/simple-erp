@@ -30,6 +30,7 @@ Tài liệu này là nguồn hướng dẫn bắt buộc cho mọi thay đổi t
 - Dùng toolbar slot của `AppTable`/`DataTable`: `heading` hoặc `title`, `toolbarSummary`, `tools`, và `summary`. Không dựng lại `.app-table-toolbar` trong màn hình nghiệp vụ.
 - Dùng `MobileTableToolbarMetrics` cho số liệu dạng thẻ trên mobile khi bảng có các chỉ số tóm tắt. Dùng cùng dữ liệu có thẩm quyền với summary desktop.
 - Dùng menu cột/action, sort, trạng thái rỗng và kiểu row tích hợp của `DataTable`/`AppTable`; không tạo toolbar/table primitive riêng chỉ để đổi nhãn hay thứ tự control.
+- Khi một URL hoặc chế độ xem cần ép tập cột hiển thị, truyền `initialVisible` và đặt `persistVisibleColumns={false}` để không ghi đè tùy chọn cột thông thường của người dùng. Giữ phạm vi cột trong `columns` nếu các cột khác phải luôn bị ẩn ở chế độ đó.
 - Chỉ đặt control đặc thù nghiệp vụ vào slot dùng chung. Logic quyền, export và hành vi nghiệp vụ vẫn thuộc màn hình hoặc module nghiệp vụ.
 
 ## Khi component chung còn thiếu

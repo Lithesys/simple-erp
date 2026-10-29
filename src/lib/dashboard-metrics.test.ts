@@ -22,10 +22,26 @@ describe("dashboard metrics", () => {
   it("totals revenue, order count, and available profit snapshots", () => {
     expect(
       summarizeDashboardOrders([
-        { total: 125_000, order_profit_snapshots: { profit: 28_000 } },
-        { total: 75_000, order_profit_snapshots: null },
+        {
+          total: 125_000,
+          subtotal: 125_000,
+          discount: 0,
+          order_profit_snapshots: { profit: 28_000 },
+        },
+        {
+          total: 75_000,
+          subtotal: 100_000,
+          discount: 25_000,
+          order_profit_snapshots: null,
+        },
       ]),
-    ).toEqual({ revenue: 200_000, orderCount: 2, profit: 28_000 });
+    ).toEqual({
+      revenue: 200_000,
+      subtotal: 225_000,
+      discount: 25_000,
+      orderCount: 2,
+      profit: 28_000,
+    });
   });
 
   it("shows only hours containing invoices for a single-day chart", () => {

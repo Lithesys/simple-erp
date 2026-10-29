@@ -136,6 +136,7 @@ export function DataTable<T>({
   empty,
   storageKey,
   initialVisible = columns.map((column) => column.key),
+  persistVisibleColumns = true,
   title,
   toolbarSummary,
   tools,
@@ -155,6 +156,7 @@ export function DataTable<T>({
   empty: React.ReactNode;
   storageKey: string;
   initialVisible?: string[];
+  persistVisibleColumns?: boolean;
   title?: React.ReactNode;
   toolbarSummary: React.ReactNode;
   tools?: React.ReactNode;
@@ -183,14 +185,16 @@ export function DataTable<T>({
   const availableColumns = columns.map((column) => column.key).join("|");
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(`erp-table-columns:${storageKey}`);
-      if (saved) {
-        const keys = JSON.parse(saved) as string[];
-        // localStorage is the persisted source of this client-side preference.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setVisible(
-          keys.filter((key) => columns.some((column) => column.key === key)),
-        );
+      if (persistVisibleColumns) {
+        const saved = localStorage.getItem(`erp-table-columns:${storageKey}`);
+        if (saved) {
+          const keys = JSON.parse(saved) as string[];
+          // localStorage is the persisted source of this client-side preference.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setVisible(
+            keys.filter((key) => columns.some((column) => column.key === key)),
+          );
+        }
       }
       const savedOrder = localStorage.getItem(`erp-table-order:${storageKey}`);
       if (savedOrder) {
@@ -212,14 +216,14 @@ export function DataTable<T>({
     setPreferencesLoaded(true);
     // The table's data key and column definitions identify its preference namespace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availableColumns, storageKey]);
+  }, [availableColumns, persistVisibleColumns, storageKey]);
   useEffect(() => {
-    if (preferencesLoaded)
+    if (preferencesLoaded && persistVisibleColumns)
       localStorage.setItem(
         `erp-table-columns:${storageKey}`,
         JSON.stringify(visible),
       );
-  }, [preferencesLoaded, storageKey, visible]);
+  }, [persistVisibleColumns, preferencesLoaded, storageKey, visible]);
   useEffect(() => {
     if (preferencesLoaded)
       localStorage.setItem(

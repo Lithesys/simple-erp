@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dashboardRevenueOrdersHref,
   mobileOrderDetailsHref,
   mobileProductDetailsHref,
   orderDetailsHref,
@@ -51,6 +52,32 @@ describe("management detail navigation", () => {
       productOrdersHref("product-id", "Tea", "2026-10-01", "2026-10-28", true),
     ).toBe(
       "/mobile/management/orders?productId=product-id&productName=Tea&status=completed&from=2026-10-01&to=2026-10-28",
+    );
+  });
+
+  it("opens completed orders with the selected metric and date range", () => {
+    expect(
+      dashboardRevenueOrdersHref(
+        "subtotal",
+        "2026-10-01",
+        "2026-10-28",
+        false,
+      ),
+    ).toBe(
+      "/management/orders?status=completed&from=2026-10-01&to=2026-10-28&metricColumn=subtotal",
+    );
+  });
+
+  it("sends mobile revenue navigation to orders without a focused metric", () => {
+    expect(
+      dashboardRevenueOrdersHref(
+        "profit",
+        "2026-10-01",
+        "2026-10-28",
+        true,
+      ),
+    ).toBe(
+      "/mobile/management/orders?status=completed&from=2026-10-01&to=2026-10-28",
     );
   });
 

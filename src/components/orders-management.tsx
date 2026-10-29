@@ -39,7 +39,10 @@ import { formatDateTime } from "@/lib/date";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { productDetailsHrefForRoute } from "@/lib/management-navigation";
+import {
+  productDetailsHrefForRoute,
+  type OrderMetricColumn,
+} from "@/lib/management-navigation";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import {
@@ -236,6 +239,8 @@ export function OrdersManagement({
   const [visibleTableColumnKeys, setVisibleTableColumnKeys] = useState<
     string[]
   >([]);
+  const [focusedMetricColumn, setFocusedMetricColumn] =
+    useState<OrderMetricColumn | null>(null);
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [productSearch, setProductSearch] = useState("");
   const [productOptions, setProductOptions] = useState<ProductFilterOption[]>(
@@ -538,6 +543,15 @@ export function OrdersManagement({
       else next.set("status", "all");
       if (urlFilters.from) next.set("from", urlFilters.from);
       if (urlFilters.to) next.set("to", urlFilters.to);
+      const requestedMetricColumn = currentParams.get("metricColumn");
+      if (
+        !isMobileRoute &&
+        (requestedMetricColumn === "subtotal" ||
+          requestedMetricColumn === "discount" ||
+          (requestedMetricColumn === "profit" && canViewProfit))
+      ) {
+        next.set("metricColumn", requestedMetricColumn);
+      }
       next.set("sort", activeSort.key);
       next.set("dir", activeSort.direction);
       window.history.replaceState(
@@ -559,6 +573,7 @@ export function OrdersManagement({
       size,
       supabase,
       userId,
+      isMobileRoute,
     ],
   );
   const initialLoad = useRef(false);
@@ -586,6 +601,15 @@ export function OrdersManagement({
         from: params.get("from") || defaults.from,
         to: params.get("to") || defaults.to,
       };
+      const requestedMetricColumn = params.get("metricColumn");
+      setFocusedMetricColumn(
+        !isMobileRoute &&
+          (requestedMetricColumn === "subtotal" ||
+            requestedMetricColumn === "discount" ||
+            (requestedMetricColumn === "profit" && canViewProfit))
+          ? requestedMetricColumn
+          : null,
+      );
       const sortableFields = [
         "order_no",
         "created_at",
@@ -629,7 +653,7 @@ export function OrdersManagement({
     }
     window.addEventListener("popstate", readUrlState);
     return () => window.removeEventListener("popstate", readUrlState);
-  }, [canViewProfit, load, setSort, sort]);
+  }, [canViewProfit, isMobileRoute, load, setSort, sort]);
   useEffect(() => {
     if (!filtersOpen) return;
     let active = true;
@@ -1340,6 +1364,15 @@ export function OrdersManagement({
       render: (order) => order.price_list_name,
     },
     {
+      key: "subtotal",
+      label: "Tổng tiền hàng",
+      sortable: false,
+      align: "right",
+      value: (order) => Number(order.subtotal),
+      summary: formatVnd(summary.subtotal),
+      render: (order) => formatVnd(order.subtotal),
+    },
+    {
       key: "discount",
       label: "Giảm giá",
       value: (order) => Number(order.discount),
@@ -1367,6 +1400,18 @@ export function OrdersManagement({
         ]
       : []),
   ];
+  const metricColumnKeys: OrderMetricColumn[] = [
+    "subtotal",
+    "discount",
+    "profit",
+  ];
+  const displayTableColumns = focusedMetricColumn
+    ? tableColumns.filter(
+        (column) =>
+          !metricColumnKeys.includes(column.key as OrderMetricColumn) ||
+          column.key === focusedMetricColumn,
+      )
+    : tableColumns;
 
   const detailExportGroups: {
     key: string;
@@ -1991,11 +2036,13 @@ export function OrdersManagement({
                     ]}
                   />
                   <MobileSortControl
-                    columns={tableColumns.map(({ key, label, sortable }) => ({
-                      key,
-                      label,
-                      sortable,
-                    }))}
+                    columns={tableColumns
+                      .filter((column) => column.key !== "subtotal")
+                      .map(({ key, label, sortable }) => ({
+                        key,
+                        label,
+                        sortable,
+                      }))}
                     sort={
                       !canViewProfit && sort.key === "profit"
                         ? { key: "created_at", direction: "desc" }
@@ -2054,7 +2101,20 @@ export function OrdersManagement({
               )}
               <div className="desktop-record-table">
                 <DataTable
-                  storageKey="orders"
+                  key={focusedMetricColumn ?? "all"}
+                  storageKey={
+                    focusedMetricColumn
+                      ? `orders-focus-${focusedMetricColumn}`
+                      : "orders"
+                  }
+                  initialVisible={
+                    focusedMetricColumn
+                      ? displayTableColumns.map((column) => column.key)
+                      : displayTableColumns
+                          .filter((column) => column.key !== "subtotal")
+                          .map((column) => column.key)
+                  }
+                  persistVisibleColumns={!focusedMetricColumn}
                   onRowClick={(order) => void open(order)}
                   activeRowId={detailModal.activeId}
                   onVisibleColumnsChange={setVisibleTableColumnKeys}
@@ -2087,7 +2147,7 @@ export function OrdersManagement({
                       </span>
                     </>
                   }
-                  columns={tableColumns}
+                  columns={displayTableColumns}
                 />
               </div>
               <div className="pagination">

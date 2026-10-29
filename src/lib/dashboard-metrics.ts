@@ -25,6 +25,8 @@ export function getReportingRangeBounds(from: string, to: string) {
 
 export type DashboardOrder = {
   total: number;
+  subtotal?: number;
+  discount?: number;
   order_profit_snapshots?: { profit: number } | null;
 };
 
@@ -96,10 +98,12 @@ export function summarizeDashboardOrders(orders: DashboardOrder[]) {
   return orders.reduce(
     (summary, order) => ({
       revenue: summary.revenue + Number(order.total || 0),
+      subtotal: summary.subtotal + Number(order.subtotal || 0),
+      discount: summary.discount + Number(order.discount || 0),
       orderCount: summary.orderCount + 1,
       profit:
         summary.profit + Number(order.order_profit_snapshots?.profit || 0),
     }),
-    { revenue: 0, orderCount: 0, profit: 0 },
+    { revenue: 0, subtotal: 0, discount: 0, orderCount: 0, profit: 0 },
   );
 }

@@ -1,11 +1,14 @@
 "use client";
 
 import { AppTable, type AppTableColumn } from "@/components/app-table";
+import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { AppSelect } from "@/components/app-select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ModalLayer } from "@/components/modal-layer";
 
 import { useEffect, useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -38,7 +41,11 @@ import {
   type DashboardProductMetric,
   type DashboardProductSalesRow,
 } from "@/lib/dashboard-products";
-import { productOrdersHref } from "@/lib/management-navigation";
+import {
+  dashboardRevenueOrdersHref,
+  productOrdersHref,
+  type OrderMetricColumn,
+} from "@/lib/management-navigation";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
 
 type Order = DashboardOrder & { id: string; created_at: string };
@@ -55,6 +62,11 @@ type PendingProductOrdersNavigation = {
   productName: string;
   from: string;
   to: string;
+};
+type RevenueMetricRow = {
+  key: OrderMetricColumn;
+  label: string;
+  amount: number;
 };
 
 function dashboardProductId(product: DashboardProductSalesRow) {
@@ -97,6 +109,7 @@ export default function DashboardPage() {
     useState<DashboardProductMetric>("quantity");
   const [pendingProductOrdersNavigation, setPendingProductOrdersNavigation] =
     useState<PendingProductOrdersNavigation | null>(null);
+  const [revenueDetailsOpen, setRevenueDetailsOpen] = useState(false);
   const [productLimit, setProductLimit] = usePreference(
     "dashboard.products.limit",
     8,
@@ -129,7 +142,7 @@ export default function DashboardPage() {
     enabled: canViewDashboard,
     queryFn: async () => {
       const orderColumns =
-        "id,total,created_at" +
+        "id,total,subtotal,discount,created_at" +
         (canViewProfit ? ",order_profit_snapshots(profit)" : "");
       const [orders, soldLines] = await Promise.all([
         readAllPages<Order>(async (from, to) => {
@@ -225,6 +238,43 @@ export default function DashboardPage() {
     [orders, range],
   );
   const error = queryError instanceof Error ? queryError.message : "";
+  const revenueMetricRows: RevenueMetricRow[] = [
+    {
+      key: "subtotal",
+      label: "Tổng tiền hàng",
+      amount: data?.metrics.subtotal ?? 0,
+    },
+    {
+      key: "discount",
+      label: "Giảm giá hóa đơn",
+      amount: data?.metrics.discount ?? 0,
+    },
+    ...(canViewProfit
+      ? [
+          {
+            key: "profit" as const,
+            label: "Tiền lời",
+            amount: data?.metrics.profit ?? 0,
+          },
+        ]
+      : []),
+  ];
+  const revenueMetricColumns: AppTableColumn<RevenueMetricRow>[] = [
+    {
+      key: "label",
+      title: "Thông tin",
+      sortable: false,
+      render: (row) => row.label,
+    },
+    {
+      key: "amount",
+      title: "Giá trị",
+      sortable: false,
+      align: "right",
+      cellClassName: "dashboard-revenue-breakdown-value",
+      render: (row) => formatVnd(row.amount),
+    },
+  ];
 
   function confirmProductOrders(product: DashboardProductSalesRow) {
     const productId = dashboardProductId(product);
@@ -248,6 +298,31 @@ export default function DashboardPage() {
         pending.productName,
         pending.from,
         pending.to,
+        isMobileRoute,
+      ),
+    );
+  }
+
+  function openRevenueDetails() {
+    if (!canViewOrders) return;
+    if (isMobileRoute) {
+      announceAppNavigationStart();
+      router.push(
+        dashboardRevenueOrdersHref("subtotal", range.from, range.to, true),
+      );
+      return;
+    }
+    setRevenueDetailsOpen(true);
+  }
+
+  function openRevenueMetricOrders(metricColumn: OrderMetricColumn) {
+    setRevenueDetailsOpen(false);
+    announceAppNavigationStart();
+    router.push(
+      dashboardRevenueOrdersHref(
+        metricColumn,
+        range.from,
+        range.to,
         isMobileRoute,
       ),
     );
@@ -286,10 +361,23 @@ export default function DashboardPage() {
       ) : (
         <>
           <section className="dashboard-metrics">
-            <article className="card dashboard-metric">
-              <span>Doanh thu</span>
-              <strong>{formatVnd(data?.metrics.revenue ?? 0)}</strong>
-            </article>
+            {canViewOrders ? (
+              <AppButton
+                variant="ghost"
+                type="button"
+                className="card dashboard-metric dashboard-metric-button"
+                aria-haspopup={isMobileRoute ? undefined : "dialog"}
+                onClick={openRevenueDetails}
+              >
+                <span>Doanh thu</span>
+                <strong>{formatVnd(data?.metrics.revenue ?? 0)}</strong>
+              </AppButton>
+            ) : (
+              <article className="card dashboard-metric">
+                <span>Doanh thu</span>
+                <strong>{formatVnd(data?.metrics.revenue ?? 0)}</strong>
+              </article>
+            )}
             <article className="card dashboard-metric">
               <span>Số đơn</span>
               <strong>{formatQuantity(data?.metrics.orderCount ?? 0)}</strong>
@@ -411,6 +499,57 @@ export default function DashboardPage() {
           </section>
         </>
       )}
+      <ModalLayer
+        open={revenueDetailsOpen}
+        className="modal-backdrop dashboard-revenue-modal-backdrop"
+        onEscape={() => setRevenueDetailsOpen(false)}
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget)
+            setRevenueDetailsOpen(false);
+        }}
+      >
+        <section
+          className="card modal dashboard-revenue-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dashboard-revenue-modal-title"
+        >
+          <div className="modal-title">
+            <div>
+              <h2 id="dashboard-revenue-modal-title">Doanh thu</h2>
+              <strong>{formatVnd(data?.metrics.revenue ?? 0)}</strong>
+            </div>
+            <AppButton
+              variant="ghost"
+              type="button"
+              iconOnly
+              aria-label="Đóng chi tiết doanh thu"
+              onClick={() => setRevenueDetailsOpen(false)}
+            >
+              <X size={18} aria-hidden="true" />
+            </AppButton>
+          </div>
+          <p className="dashboard-revenue-modal-range">
+            {formatDate(range.from)} – {formatDate(range.to)}
+          </p>
+          <AppTable className="dashboard-revenue-breakdown" striped={false}>
+            <AppTable.Header
+              columns={revenueMetricColumns}
+              showTotalsRow={false}
+            />
+            <AppTable.Body
+              rows={revenueMetricRows}
+              columns={revenueMetricColumns}
+              rowKey={(row) => row.key}
+              empty="Chưa có số liệu doanh thu."
+              onRowClick={(row) => openRevenueMetricOrders(row.key)}
+              isRowClickable={(row) =>
+                canViewOrders && (row.key !== "profit" || canViewProfit)
+              }
+            />
+          </AppTable>
+        </section>
+      </ModalLayer>
       <ConfirmDialog
         request={
           pendingProductOrdersNavigation
