@@ -2,11 +2,14 @@
 
 import { AppButton } from "@/components/app-button";
 import { ModalLayer } from "@/components/modal-layer";
+import { X } from "lucide-react";
 
 export type ConfirmRequest = {
   title: string;
   message: string;
   confirmLabel?: string;
+  confirmVariant?: "primary" | "danger";
+  showCloseButton?: boolean;
 };
 
 export function ConfirmDialog({
@@ -36,15 +39,31 @@ export function ConfirmDialog({
       >
         <div className="modal-title">
           <h2 id="confirm-title">{request.title}</h2>
+          {request.showCloseButton && (
+            <AppButton
+              type="button"
+              variant="ghost"
+              iconOnly
+              aria-label="Đóng hộp thoại"
+              title="Đóng"
+              onClick={onCancel}
+            >
+              <X size={18} aria-hidden="true" />
+            </AppButton>
+          )}
         </div>
         <p id="confirm-message" className="muted">
           {request.message}
         </p>
         <div className="form-actions">
-          <AppButton variant="secondary"  onClick={onCancel}>
+          <AppButton type="button" variant="secondary" onClick={onCancel}>
             Hủy
           </AppButton>
-          <AppButton variant="danger"  onClick={onConfirm}>
+          <AppButton
+            type="button"
+            variant={request.confirmVariant ?? "danger"}
+            onClick={onConfirm}
+          >
             {request.confirmLabel || "Xác nhận"}
           </AppButton>
         </div>

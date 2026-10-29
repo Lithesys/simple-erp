@@ -30,6 +30,7 @@ import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-met
 import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
 import { addCalendarDays, getReportingDate } from "@/lib/dashboard-metrics";
+import { formatDate } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { productOrdersHref } from "@/lib/management-navigation";
 import { announceAppNavigationStart } from "@/lib/navigation-progress";
@@ -1125,8 +1126,12 @@ export default function ProductAnalysisPage() {
           pendingProductOrdersNavigation
             ? {
                 title: `Xem những hóa đơn có ${pendingProductOrdersNavigation.productName}?`,
-                message: "Danh sách sẽ được lọc theo khoảng thời gian đã chọn.",
+                message: `Danh sách sẽ được lọc từ ${formatDate(
+                  pendingProductOrdersNavigation.from,
+                )} tới ${formatDate(pendingProductOrdersNavigation.to)}`,
                 confirmLabel: "Xem hóa đơn",
+                confirmVariant: "primary",
+                showCloseButton: true,
               }
             : null
         }

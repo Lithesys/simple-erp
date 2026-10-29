@@ -18,6 +18,7 @@ import {
   YAxis,
 } from "recharts";
 import { createClient } from "@/lib/supabase/client";
+import { formatDate } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
@@ -415,8 +416,12 @@ export default function DashboardPage() {
           pendingProductOrdersNavigation
             ? {
                 title: `Xem những hóa đơn có ${pendingProductOrdersNavigation.productName}?`,
-                message: "Danh sách sẽ được lọc theo khoảng thời gian đã chọn.",
+                message: `Danh sách sẽ được lọc từ ${formatDate(
+                  pendingProductOrdersNavigation.from,
+                )} tới ${formatDate(pendingProductOrdersNavigation.to)}`,
                 confirmLabel: "Xem hóa đơn",
+                confirmVariant: "primary",
+                showCloseButton: true,
               }
             : null
         }
