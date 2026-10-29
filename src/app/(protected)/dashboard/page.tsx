@@ -390,7 +390,7 @@ export default function DashboardPage() {
                 </tr>
                 <tr className="table-summary-row">
                   <th>Tổng (top {sold.length})</th>
-                  <th>
+                  <th className="dashboard-products-metric-heading">
                     {productMetric === "quantity"
                       ? formatQuantity(soldTotal)
                       : formatVnd(soldTotal)}

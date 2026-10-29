@@ -102,6 +102,7 @@
 .dashboard-products .app-table td {
   height: 36px;
   padding-block: 8px;
+  padding-inline: 16px;
 }
 
 .dashboard-product-name {
@@ -123,8 +124,8 @@
   font-size: 12px;
 }
 
-.dashboard-products-metric-heading,
-.dashboard-products-metric-cell {
+.dashboard-products .app-table th.dashboard-products-metric-heading,
+.dashboard-products .app-table td.dashboard-products-metric-cell {
   text-align: right;
 }
 
@@ -234,7 +235,7 @@
 
   .app-shell.mobile-route .dashboard-products .app-table th,
   .app-shell.mobile-route .dashboard-products .app-table td {
-    padding-inline: 6px;
+    padding-inline: 12px;
     font-size: 11px;
   }
 
