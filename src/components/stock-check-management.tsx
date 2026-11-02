@@ -900,15 +900,19 @@ export function StockCheckManagement({
                 />
               </label>
               <div className="stock-check-filter-field">
-                <span>Mã phiếu hoặc ghi chú</span>
+                <span>Mã phiếu, ghi chú, người tạo hoặc hàng hóa</span>
                 <SearchInputField
                   value={query}
                   onChange={updateQuery}
                   onClear={() => updateQuery("")}
-                  placeholder="Tìm phiếu kiểm kho"
-                  aria-label="Tìm phiếu kiểm kho"
+                  placeholder="Nhập từ khóa tìm kiếm"
+                  aria-label="Tìm theo mã phiếu, ghi chú, người tạo hoặc hàng hóa"
                   showSearchIcon={false}
                 />
+                <small className="stock-check-filter-hint">
+                  Ngăn cách nhiều hàng hóa bằng dấu phẩy; phiếu phải có đủ tất
+                  cả mặt hàng.
+                </small>
               </div>
               <label>
                 <span>Trạng thái</span>
