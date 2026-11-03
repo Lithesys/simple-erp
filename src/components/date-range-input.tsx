@@ -56,7 +56,19 @@ export function DateRangeInput({
   const momentRef = useRef<MomentFactory | null>(null);
   const rangeRef = useRef({ start, end });
   const onChangeRef = useRef(onChange);
+  const openPickerRequestedRef = useRef(false);
   const [ready, setReady] = useState(false);
+
+  function openDatePicker() {
+    const input = inputRef.current;
+    if (!input) return;
+    const picker = jqueryRef.current?.(input).data("daterangepicker");
+    if (picker?.show) {
+      picker.show();
+    } else {
+      openPickerRequestedRef.current = true;
+    }
+  }
 
   useEffect(() => {
     rangeRef.current = { start, end };
@@ -69,6 +81,7 @@ export function DateRangeInput({
     let alignPickerArrow: (() => void) | null = null;
     let handleResize: (() => void) | null = null;
     let handleCalendarPointerDown: ((event: PointerEvent) => void) | null = null;
+    let handleCalendarTouchStart: ((event: TouchEvent) => void) | null = null;
 
     async function attachPicker() {
       const [{ default: jquery }, { default: moment }] = await Promise.all([
@@ -141,22 +154,38 @@ export function DateRangeInput({
       const picker = wrapped.data("daterangepicker");
       const calendarElement = picker?.container?.[0];
       if (picker?.clickDate && calendarElement) {
-        handleCalendarPointerDown = (event) => {
-          if (event.pointerType === "mouse") return;
-          const target = event.target;
+        let lastPointerDateSelection = 0;
+        const selectDateCell = (
+          target: EventTarget | null,
+          stopPropagation: () => void,
+        ) => {
           const dateCell =
             target instanceof Element ? target.closest("td.available") : null;
-          if (!dateCell || !calendarElement.contains(dateCell)) return;
-
+          if (!dateCell || !calendarElement.contains(dateCell)) return false;
+          picker.clickDate?.({ target: dateCell, stopPropagation });
+          return true;
+        };
+        handleCalendarPointerDown = (event) => {
+          if (event.pointerType === "mouse") return;
+          if (!selectDateCell(event.target, () => event.stopPropagation()))
+            return;
+          lastPointerDateSelection = Date.now();
           event.preventDefault();
-          picker.clickDate?.({
-            target: dateCell,
-            stopPropagation: () => event.stopPropagation(),
-          });
+        };
+        handleCalendarTouchStart = (event) => {
+          if (Date.now() - lastPointerDateSelection < 500) return;
+          if (!selectDateCell(event.target, () => event.stopPropagation()))
+            return;
+          event.preventDefault();
         };
         calendarElement.addEventListener(
           "pointerdown",
           handleCalendarPointerDown,
+        );
+        calendarElement.addEventListener(
+          "touchstart",
+          handleCalendarTouchStart,
+          { passive: false },
         );
       }
       alignPickerArrow = () => {
@@ -201,6 +230,12 @@ export function DateRangeInput({
         if (inputRef.current) inputRef.current.value = "";
         onChangeRef.current("", "");
       });
+      if (openPickerRequestedRef.current) {
+        openPickerRequestedRef.current = false;
+        window.requestAnimationFrame(() => {
+          if (active) wrapped?.data("daterangepicker")?.show?.();
+        });
+      }
       setReady(true);
     }
 
@@ -216,6 +251,12 @@ export function DateRangeInput({
         calendarElement.removeEventListener(
           "pointerdown",
           handleCalendarPointerDown,
+        );
+      }
+      if (handleCalendarTouchStart && calendarElement) {
+        calendarElement.removeEventListener(
+          "touchstart",
+          handleCalendarTouchStart,
         );
       }
       wrapped?.data("daterangepicker")?.remove?.();
@@ -250,12 +291,12 @@ export function DateRangeInput({
       readOnly
       placeholder={placeholder}
       aria-label={ariaLabel}
+      onClick={openDatePicker}
       onPointerDown={(event) => {
         if (event.pointerType === "mouse") return;
-        const input = inputRef.current;
-        if (!input) return;
-        jqueryRef.current?.(input).data("daterangepicker")?.show?.();
+        openDatePicker();
       }}
+      onTouchStart={openDatePicker}
     />
   );
 }
