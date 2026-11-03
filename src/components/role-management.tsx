@@ -6,7 +6,7 @@ import { ModalLayer } from "@/components/modal-layer";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Shield, Trash2, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
   ConfirmDialog,

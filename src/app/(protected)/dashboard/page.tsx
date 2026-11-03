@@ -20,7 +20,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { formatDate } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DateRangeInput } from "@/components/date-range-input";

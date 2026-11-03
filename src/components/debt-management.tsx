@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Boxes, Settings2, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { useDebounce } from "@/lib/debounce";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { todayLocal } from "@/lib/format";
 import { formatQuantity } from "@/lib/format";
 import { AppButton } from "@/components/app-button";

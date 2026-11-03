@@ -22,6 +22,27 @@ Auth signup bị tắt trong Supabase CLI config. Migration cũng chỉ tạo h�
 
 Chạy `supabase start`, sau đó `supabase db reset` để áp dụng migration. Lấy URL/key local từ `supabase status -o env`; sử dụng `SUPABASE_SERVICE_ROLE_KEY` riêng cho script tạo tài khoản. Project local không thay đổi dữ liệu trên project cloud.
 
+## Ứng dụng Windows Desktop
+
+Ứng dụng Electron đóng gói Next.js và một engine PostgreSQL PGlite riêng cho chế độ ngoại tuyến vào bộ cài Windows x64. Engine chạy trong tiến trình riêng, giữ dữ liệu trong thư mục dữ liệu ứng dụng của Windows và hỗ trợ các migration, transaction, trigger, function, RLS, `pgcrypto` và `unaccent` mà ERP đang dùng. Người dùng cuối không cần cài Node.js, PostgreSQL hoặc Docker.
+
+Trên Windows, cài dependency và tạo bộ cài:
+
+```powershell
+npm ci
+npm run desktop:build
+```
+
+Bộ cài NSIS nằm trong `release/`. Khi phát triển giao diện desktop, dùng `npm run desktop:dev`. Bản local mới khởi tạo có tài khoản `admin` / `admin`; hãy đổi mật khẩu sau lần đăng nhập đầu tiên.
+
+Mở **Hệ thống → Cài đặt → Cơ sở dữ liệu** để kiểm tra và chuyển nguồn dữ liệu. PostgreSQL nhận URI `postgresql://` hoặc `postgres://`. Chọn **Supabase** để dùng dữ liệu và tài khoản Auth của project hiện có; nhập database URI, project URL, anon key và service role key. Service role key và database password được lưu mã hóa bằng kho bảo mật Windows, không được đóng gói vào trình duyệt.
+
+Ứng dụng chỉ khởi tạo schema khi database đích trống và người dùng xác nhận trong bước **Lưu và chuyển cơ sở dữ liệu**. Tài khoản mặc định cho database mới là `admin/admin`; mật khẩu được băm và chỉ tạo một lần khi khởi tạo. Chọn **PostgreSQL** để kết nối lại database desktop đã tạo trước đó; chọn **Supabase** cho project Supabase hiện có để giữ nguyên danh tính và mật khẩu trong Supabase Auth. Chuyển database không sao chép dữ liệu; ứng dụng xóa session và khởi động lại để mở database mới. Nếu kết nối hiện tại lỗi, đường dẫn **Thiết lập hoặc sửa kết nối cơ sở dữ liệu** ở màn hình đăng nhập vẫn mở được trang khôi phục.
+
+Nút **Kiểm tra cập nhật** tải phiên bản đã phát hành trên GitHub Releases. Tạo release bằng tag `vX.Y.Z`; GitHub Actions tạo bộ cài và metadata cập nhật. Mặc định release repository là `Lithesys/erp-landuylinh`; đổi `DESKTOP_RELEASE_OWNER` hoặc `DESKTOP_RELEASE_REPO` khi build để trỏ tới repository phân phối công khai khác. Nếu repository phân phối tách khỏi repository mã nguồn, thêm secret CI `DESKTOP_PUBLISH_TOKEN` có quyền tạo release ở repository đó.
+
+Build Windows tải PostgREST v14.18 và thư viện client PostgreSQL 17.11 từ nguồn phát hành chính thức, kiểm tra SHA-256 rồi đóng gói binary/DLL cùng ứng dụng. Các migration hiện có chạy theo từng transaction trên PGlite khi khởi tạo; nâng cấp local tạo backup trước khi chạy migration. PostgreSQL từ xa chạy PostgREST riêng trong tiến trình dịch vụ desktop. Chìa khóa kết nối được mã hóa bằng `safeStorage` của Electron trên Windows.
+
 ## Các lệnh kiểm tra
 
 - `npm run lint`

@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createRequestClient } from "@/lib/supabase/request";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createRequestClient, createServiceClient } from "@/lib/data/server";
 import { matchesSearchQuery } from "@/lib/search";
 
 async function authorize(request: NextRequest) {

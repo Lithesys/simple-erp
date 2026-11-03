@@ -1,5 +1,5 @@
 import "server-only";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/data/server";
 import {
   describeActivityDevice,
   sessionIdFromToken,

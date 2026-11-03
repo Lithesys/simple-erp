@@ -5,7 +5,7 @@ import { AppInput } from "@/components/app-input";
 
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 

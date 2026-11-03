@@ -4,7 +4,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { SearchInputField } from "@/components/search-input-field";
 import type { Customer } from "@/lib/customers";
 import { useQueryClient } from "@tanstack/react-query";

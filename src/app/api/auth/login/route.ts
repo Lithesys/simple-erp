@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createAuthClient, createServiceClient } from "@/lib/data/server";
 import { recordActivityAuthEvent } from "@/lib/activity-auth";
 
 export async function POST(request: NextRequest) {
@@ -19,6 +18,35 @@ export async function POST(request: NextRequest) {
         { error: "Tên đăng nhập hoặc mật khẩu chưa chính xác." },
         { status: 401 },
       );
+    }
+    if (process.env.ERP_DESKTOP_BUILD === "true") {
+      const gateway = process.env.ERP_DESKTOP_GATEWAY_URL;
+      if (!gateway)
+        return NextResponse.json(
+          { error: "Desktop database service is not running." },
+          { status: 503 },
+        );
+      const response = await fetch(`${gateway}/desktop/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password: body.password }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok)
+        return NextResponse.json(
+          { error: result.error || "Tên đăng nhập hoặc mật khẩu chưa chính xác." },
+          { status: response.status },
+        );
+      if (result.user_id) {
+        await recordActivityAuthEvent({
+          userId: result.user_id,
+          accessToken: result.access_token,
+          event: "login",
+          userAgent: request.headers.get("user-agent"),
+        });
+      }
+      return NextResponse.json(result);
     }
     const admin = createServiceClient();
     const { data: profile } = await admin
@@ -44,7 +72,7 @@ export async function POST(request: NextRequest) {
         { error: "Ứng dụng chưa được cấu hình Supabase." },
         { status: 503 },
       );
-    const auth = createClient(url, anonKey, {
+    const auth = createAuthClient(url, anonKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     const { data, error } = await auth.auth.signInWithPassword({

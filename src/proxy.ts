@@ -1,6 +1,5 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_SESSION_COOKIE_OPTIONS } from "@/lib/supabase/auth-cookie-options";
+import { createSessionProxyClient } from "@/lib/data/proxy";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -8,20 +7,21 @@ export async function proxy(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response;
 
-  const supabase = createServerClient(url, key, {
-    cookieOptions: AUTH_SESSION_COOKIE_OPTIONS,
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(cookies) {
-        cookies.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        cookies.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options),
-        );
-      },
+  const supabase = createSessionProxyClient(url, key, {
+    getAll: () => request.cookies.getAll(),
+    setAll(cookies) {
+      cookies.forEach(({ name, value }) => request.cookies.set(name, value));
+      response = NextResponse.next({ request });
+      cookies.forEach(({ name, value, options }) =>
+        response.cookies.set(name, value, options),
+      );
     },
   });
-  await supabase.auth.getUser();
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    // Keep the login and desktop recovery screens available during outages.
+  }
   return response;
 }
 

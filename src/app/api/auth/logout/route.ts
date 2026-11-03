@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createAuthClient } from "@/lib/data/server";
 import { recordActivityAuthEvent } from "@/lib/activity-auth";
 
 export async function POST(request: NextRequest) {
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
 
-  const auth = createClient(url, anonKey, {
+  const auth = createAuthClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   const { data, error } = await auth.auth.getUser(token);

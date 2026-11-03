@@ -3,6 +3,7 @@
 import { AppInput } from "@/components/app-input";
 import { useAutoPrintSetting } from "@/lib/system-settings";
 import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
+import { DesktopDatabaseSettings } from "@/components/desktop-settings";
 
 export function SystemSettingsPage() {
   const { access } = useUserAccess();
@@ -40,6 +41,7 @@ export function SystemSettingsPage() {
           dữ liệu.
         </p>
       </div>
+      <DesktopDatabaseSettings canManage={access?.role === "Admin"} />
     </section>
   );
 }

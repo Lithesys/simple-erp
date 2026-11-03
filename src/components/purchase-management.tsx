@@ -17,7 +17,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";

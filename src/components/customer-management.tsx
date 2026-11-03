@@ -7,7 +7,7 @@ import { AppTextarea } from "@/components/app-textarea";
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { customerValues, type Customer } from "@/lib/customers";
 import { changedFieldPatch } from "@/lib/partial-update";
 import { DataTable, type DataTableSort } from "@/components/data-table";

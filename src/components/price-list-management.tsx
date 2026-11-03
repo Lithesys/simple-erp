@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import type { PriceList } from "@/lib/types";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {

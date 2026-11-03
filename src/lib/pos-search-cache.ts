@@ -147,6 +147,24 @@ export async function clearPosSearchCache(userId: string) {
   });
 }
 
+export async function clearAllPosSearchCache() {
+  customerIndexes.clear();
+  loadedCaches.clear();
+  const db = await openDatabase();
+  if (!db) return;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).clear();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function searchCachedCustomers(
   supabase: SupabaseClient,
   query: string,

@@ -28,7 +28,7 @@ import {
   searchProductsLocally,
 } from "@/lib/pos-search-cache";
 import { productDetailsHrefForRoute } from "@/lib/management-navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { formatDateTime } from "@/lib/date";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";

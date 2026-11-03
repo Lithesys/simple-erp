@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getUserPermissions } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { watchUserAccess } from "@/lib/watch-user-access";
 
 export type UserAccess = NonNullable<

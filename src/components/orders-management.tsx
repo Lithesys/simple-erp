@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { AppSelect } from "@/components/app-select";

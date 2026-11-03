@@ -59,7 +59,7 @@ import {
   grossProfitPerUnitChartValue,
   productIdFromAnalysisKey,
 } from "@/lib/product-analysis";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import type { Permission } from "@/lib/types";
 
 type AnalysisRange = { from: string; to: string };

@@ -13,7 +13,7 @@ import {
 } from "@/components/data-table";
 import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
 import { formatDateTime } from "@/lib/date";

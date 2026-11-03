@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import type { CartLine } from "@/lib/types";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 

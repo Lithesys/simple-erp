@@ -26,7 +26,7 @@ import {
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
 import { useDebounce } from "@/lib/debounce";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";

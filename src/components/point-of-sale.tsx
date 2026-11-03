@@ -9,7 +9,7 @@ import { ReceiptPrint } from "@/components/receipt-print";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_SCALE } from "@/lib/constants";
 import { calculateTotals } from "@/lib/pricing";
@@ -335,41 +335,44 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
-    const channel = supabase
-      .channel("pos-search-sync")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        () => scheduleRefresh(false),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "product_prices" },
-        () => scheduleRefresh(false),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "product_bundle_items" },
-        () => scheduleRefresh(false),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "price_lists" },
-        () => scheduleRefresh(false),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "customers" },
-        scheduleRefresh,
-      )
-      .subscribe();
+    const channel =
+      process.env.NEXT_PUBLIC_DESKTOP_BUILD === "true"
+        ? null
+        : supabase
+            .channel("pos-search-sync")
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "products" },
+              () => scheduleRefresh(false),
+            )
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "product_prices" },
+              () => scheduleRefresh(false),
+            )
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "product_bundle_items" },
+              () => scheduleRefresh(false),
+            )
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "price_lists" },
+              () => scheduleRefresh(false),
+            )
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "customers" },
+              scheduleRefresh,
+            )
+            .subscribe();
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(refreshTimer);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
       authListener.subscription.unsubscribe();
     };
   }, [load, supabase]);

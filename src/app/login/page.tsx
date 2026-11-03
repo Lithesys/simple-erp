@@ -7,8 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Boxes } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { createClient } from "@/lib/data/client";
+import { isSupabaseConfigured } from "@/lib/data/client";
 import { getUserPermissions } from "@/lib/auth";
 import { getLandingPath } from "@/lib/access-control";
 
@@ -42,7 +42,11 @@ export default function LoginPage() {
         refresh_token: result.refresh_token,
       });
       if (authError) {
-        setError("Không thể tạo phiên đăng nhập. Vui lòng thử lại.");
+        setError(
+          authError.status === 503
+            ? "Không thể truy cập cơ sở dữ liệu để tạo phiên đăng nhập. Hãy kiểm tra kết nối rồi thử lại."
+            : "Không thể tạo phiên đăng nhập. Vui lòng thử lại.",
+        );
         return;
       }
       const access = await getUserPermissions();
@@ -154,6 +158,11 @@ export default function LoginPage() {
         <p className="muted" style={{ fontSize: 11, margin: "20px 0 0" }}>
           Tài khoản được quản lý bởi quản trị viên.
         </p>
+        {process.env.NEXT_PUBLIC_DESKTOP_BUILD === "true" && (
+          <p className="muted" style={{ fontSize: 11, margin: "10px 0 0" }}>
+            <a href="/desktop/setup">Thiết lập hoặc sửa kết nối cơ sở dữ liệu</a>
+          </p>
+        )}
       </section>
     </main>
   );
