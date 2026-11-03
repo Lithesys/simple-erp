@@ -25,6 +25,7 @@ type DateRangePickerInstance = {
   endDate: MomentValue;
   container?: { 0: HTMLElement };
   clickDate?: (event: Pick<Event, "target" | "stopPropagation">) => void;
+  show?: () => void;
   remove?: () => void;
   setStartDate?: (date: MomentValue) => void;
   setEndDate?: (date: MomentValue) => void;
@@ -249,6 +250,12 @@ export function DateRangeInput({
       readOnly
       placeholder={placeholder}
       aria-label={ariaLabel}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse") return;
+        const input = inputRef.current;
+        if (!input) return;
+        jqueryRef.current?.(input).data("daterangepicker")?.show?.();
+      }}
     />
   );
 }
