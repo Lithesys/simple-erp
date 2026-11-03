@@ -23,6 +23,8 @@ type MomentFactory = {
 type DateRangePickerInstance = {
   startDate: MomentValue;
   endDate: MomentValue;
+  container?: { 0: HTMLElement };
+  clickDate?: (event: Pick<Event, "target" | "stopPropagation">) => void;
   remove?: () => void;
   setStartDate?: (date: MomentValue) => void;
   setEndDate?: (date: MomentValue) => void;
@@ -65,6 +67,7 @@ export function DateRangeInput({
     let wrapped: JQueryPluginInput | null = null;
     let alignPickerArrow: (() => void) | null = null;
     let handleResize: (() => void) | null = null;
+    let handleCalendarPointerDown: ((event: PointerEvent) => void) | null = null;
 
     async function attachPicker() {
       const [{ default: jquery }, { default: moment }] = await Promise.all([
@@ -134,6 +137,27 @@ export function DateRangeInput({
           firstDay: 1,
         },
       });
+      const picker = wrapped.data("daterangepicker");
+      const calendarElement = picker?.container?.[0];
+      if (picker?.clickDate && calendarElement) {
+        handleCalendarPointerDown = (event) => {
+          if (event.pointerType === "mouse") return;
+          const target = event.target;
+          const dateCell =
+            target instanceof Element ? target.closest("td.available") : null;
+          if (!dateCell || !calendarElement.contains(dateCell)) return;
+
+          event.preventDefault();
+          picker.clickDate?.({
+            target: dateCell,
+            stopPropagation: () => event.stopPropagation(),
+          });
+        };
+        calendarElement.addEventListener(
+          "pointerdown",
+          handleCalendarPointerDown,
+        );
+      }
       alignPickerArrow = () => {
         const input = inputRef.current;
         const pickerElement =
@@ -186,6 +210,13 @@ export function DateRangeInput({
       wrapped?.off("cancel.daterangepicker");
       wrapped?.off("show.daterangepicker");
       if (handleResize) window.removeEventListener("resize", handleResize);
+      const calendarElement = wrapped?.data("daterangepicker")?.container?.[0];
+      if (handleCalendarPointerDown && calendarElement) {
+        calendarElement.removeEventListener(
+          "pointerdown",
+          handleCalendarPointerDown,
+        );
+      }
       wrapped?.data("daterangepicker")?.remove?.();
       jqueryRef.current = null;
     };
