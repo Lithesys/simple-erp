@@ -1,5 +1,8 @@
+"use client";
+
 import { AppTable } from "@/components/app-table";
 import { formatQuantity } from "@/lib/format";
+import { useStoreBrand } from "@/components/store-brand-provider";
 
 const vndNumberFormat = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 0,
@@ -40,6 +43,7 @@ export function ReceiptPrint({
   items: ReceiptPrintItem[];
   isDraft?: boolean;
 }) {
+  const { displayName } = useStoreBrand();
   return (
     <article
       className="print-only"
@@ -57,7 +61,7 @@ export function ReceiptPrint({
           marginBottom: 8,
         }}
       >
-        <b style={{ fontSize: 15 }}>LAN DUY LINH</b>
+        <b style={{ fontSize: 15 }}>{displayName}</b>
         <div>{isDraft ? "PHIẾU IN NHÁP" : "HÓA ĐƠN BÁN HÀNG"}</div>
         <div>{receipt.created_at}</div>
       </div>

@@ -10,7 +10,9 @@ if (!url || !key)
 const supabase = createClient(url, key, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-const email = "admin@gmail.com";
+const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  throw new Error("Set ADMIN_EMAIL to the initial administrator email in .env.local.");
 let user = null;
 for (let page = 1; !user; page += 1) {
   const { data, error } = await supabase.auth.admin.listUsers({
@@ -25,9 +27,12 @@ for (let page = 1; !user; page += 1) {
 }
 
 if (!user) {
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 12)
+    throw new Error("Set a unique ADMIN_PASSWORD of at least 12 characters in .env.local.");
   const { data, error } = await supabase.auth.admin.createUser({
     email,
-    password: "Admin@123",
+    password,
     email_confirm: true,
     app_metadata: { erp_managed: "true" },
     user_metadata: { display_name: "Quản trị viên" },
@@ -63,4 +68,4 @@ const { error: profileError } = await supabase.from("profiles").upsert(
   { onConflict: "id" },
 );
 if (profileError) throw profileError;
-console.log("Admin profile is ready for admin@gmail.com.");
+console.log("Admin profile is ready.");

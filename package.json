@@ -1,6 +1,6 @@
 {
-  "name": "lan-duy-linh-pos",
-  "version": "0.1.2",
+  "name": "erp",
+  "version": "0.1.9",
   "private": true,
   "main": "desktop/main.mjs",
   "scripts": {
@@ -63,7 +63,7 @@
   },
   "build": {
     "appId": "vn.landuyinh.erp",
-    "productName": "Lan Duy Linh POS",
+    "productName": "ERP",
     "asar": true,
     "directories": {
       "output": "release"
@@ -113,7 +113,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Lan Duy Linh POS"
+      "shortcutName": "ERP"
     },
     "publish": []
   }

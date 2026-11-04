@@ -18,9 +18,10 @@ import { SearchInputField } from "@/components/search-input-field";
 import { NumberInputField } from "@/components/number-input-field";
 import { PosCartLine } from "@/components/pos-cart-line";
 import { formatDateTime } from "@/lib/date";
+import { printPage } from "@/lib/print-page";
 import { AppSelect } from "@/components/app-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchCachedQuery } from "@/lib/query-cache";
+import { fetchCachedQuery, QUERY_STALE_TIME } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { Controller, useForm } from "react-hook-form";
@@ -128,7 +129,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
   }, [activeOrder]);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 720px)");
+    const mediaQuery = window.matchMedia("screen and (max-width: 720px)");
     const syncViewport = () => setIsMobileViewport(mediaQuery.matches);
     syncViewport();
     mediaQuery.addEventListener("change", syncViewport);
@@ -217,19 +218,32 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
         } = await supabase.auth.getSession();
         const userId = session?.user.id;
         if (!userId) return null;
+        let cached: Awaited<ReturnType<typeof readPosSearchCache>> = null;
         try {
-          const cached = await readPosSearchCache(userId);
-          if (cached) {
-            setProducts(cached.products);
-            setPriceLists(cached.priceLists);
-          }
+          cached = await readPosSearchCache(userId);
         } catch {
           // IndexedDB is an optional offline/instant-search layer.
         }
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
-          queryClient.invalidateQueries({ queryKey: ["active-price-lists"] }),
+        const cachedProducts = queryClient.getQueryData<Product[]>([
+          "pos-products",
+          userId,
         ]);
+        const cachedLists = queryClient.getQueryData<PriceList[]>([
+          "active-price-lists",
+          userId,
+        ]);
+        if (cachedProducts) setProducts(cachedProducts);
+        else if (cached) setProducts(cached.products);
+        if (cachedLists) setPriceLists(cachedLists);
+        else if (cached) setPriceLists(cached.priceLists);
+
+        const customersSavedAt =
+          cached?.customersSavedAt ?? cached?.savedAt ?? 0;
+        const shouldRefreshCustomers =
+          refreshCustomers &&
+          (!cached ||
+            !customersSavedAt ||
+            Date.now() - customersSavedAt >= QUERY_STALE_TIME);
         const loadAllProducts = async () => {
           const all: Product[] = [];
           for (let offset = 0; ; offset += 500) {
@@ -280,7 +294,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
             userId,
             nextProducts,
             nextListsTyped,
-            refreshCustomers,
+            shouldRefreshCustomers,
           );
         } catch {
           customersSynced = false;
@@ -653,7 +667,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
     setDiscountInputVersion((version) => version + 1);
     setRetryKey(null);
     toast.success("Thanh toán thành công · " + result.order_no);
-    window.setTimeout(() => window.print(), 300);
+    window.setTimeout(printPage, 300);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),
@@ -700,7 +714,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
       items: draftCart,
     });
     setDraftPrint(true);
-    window.setTimeout(() => window.print(), 300);
+    window.setTimeout(printPage, 300);
   }
 
   const submitPayment = handleSaleSubmit(pay);
@@ -1095,7 +1109,7 @@ export function PointOfSale({ canEditPrice }: { canEditPrice: boolean }) {
                 variant="primary"
                 className="btn-print"
                 aria-label="In hóa đơn"
-                onClick={() => window.print()}
+                onClick={printPage}
               >
                 In hóa đơn
               </AppButton>

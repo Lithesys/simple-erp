@@ -20,10 +20,12 @@ import { useNavigationModel } from "@/components/app-frame/hooks/use-navigation-
 import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
 import { getMobileHref } from "@/lib/mobile-routes";
 import { mergeClassNames } from "@/lib/class-names";
+import { useStoreBrand } from "@/components/store-brand-provider";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { pathname, isMobileRoute, desktopPathname } = useAppRoute();
   const { access, signOut } = useUserAccess();
+  const { displayName } = useStoreBrand();
   const { navigationPending, handleShellNavigationClick } =
     useNavigationFeedback(pathname, isMobileRoute);
   const {
@@ -48,7 +50,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     mobileNavItems,
     currentPageLabel,
     currentPageIsInMobileNav,
-  } = useNavigationModel(access, desktopPathname);
+  } = useNavigationModel(access, desktopPathname, displayName);
   const { handleSignOut, handleMobileSignOut } = useAppFrameActions({
     closeMobileMenu,
     signOut,
@@ -86,12 +88,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   : managementHref
             }
             className="brand brand-home"
-            aria-label="Lan Duy Linh"
+            aria-label={displayName}
           >
             <span className="brand-mark">
               <Boxes size={18} />
             </span>
-            <span>LAN DUY LINH</span>
+            <span>{displayName}</span>
           </Link>
           <AppButton
             variant="ghost"

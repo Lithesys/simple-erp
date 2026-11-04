@@ -11,9 +11,11 @@ assert(
 );
 const seed = JSON.parse(await readFile(input, "utf8"));
 assert(/^[a-f0-9]{64}$/.test(seed.sha256) && seed.products.length > 0);
+const expectedProjectRef = process.env.EXPECTED_SUPABASE_PROJECT_REF?.trim();
+assert(expectedProjectRef, "Set EXPECTED_SUPABASE_PROJECT_REF to the intended Supabase project before running this script.");
 assert.equal(
   new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname,
-  "ttumcjyifxgziwvjfrlv.supabase.co",
+  `${expectedProjectRef}.supabase.co`,
   "Unexpected target project",
 );
 const db = createClient(

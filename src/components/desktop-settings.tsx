@@ -11,6 +11,7 @@ import type {
   DesktopState,
   DesktopUpdateState,
 } from "@/types/desktop";
+import { useStoreBrand } from "@/components/store-brand-provider";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 const EMPTY_TEST: DesktopConnectionTest | null = null;
@@ -42,6 +43,7 @@ export function DesktopDatabaseSettings({
   recovery?: boolean;
 }) {
   const router = useRouter();
+  const { displayName } = useStoreBrand();
   const desktop = useSyncExternalStore(
     useCallback(() => () => {}, []),
     useCallback(() => typeof window !== "undefined" && Boolean(window.erpDesktop), []),
@@ -60,6 +62,10 @@ export function DesktopDatabaseSettings({
   const recoveryCanEdit =
     recovery && (state?.status === "error" || state?.status === "empty");
   const canEditConnection = recovery ? recoveryCanEdit : canManage;
+
+  useEffect(() => {
+    if (recovery) document.title = `Cơ sở dữ liệu · ${displayName}`;
+  }, [displayName, recovery]);
 
   function returnToPreviousScreen() {
     if (window.history.length > 1) router.back();
@@ -132,7 +138,7 @@ export function DesktopDatabaseSettings({
     }
     if (
       !window.confirm(
-        "Switch the app to this database? Unsaved edits and open POS carts will be discarded. The app will sign out and restart; records are not copied between databases.",
+        "Switch the app to this database? Unsaved edits and open POS carts will be discarded. The app will sign out and return to login; records are not copied between databases.",
       )
     )
       return;
@@ -144,6 +150,13 @@ export function DesktopDatabaseSettings({
       const { data: { session } } = await auth.getSession();
       if (!recovery && !session?.access_token)
         throw new Error("The administrator session expired. Sign in again before switching databases.");
+      const result = await window.erpDesktop?.saveDatabase(
+        buildConfig(),
+        initialize,
+        session?.access_token,
+        recovery,
+      );
+      if (!result?.ok) throw new Error("Unable to switch databases.");
       await auth.signOut({ scope: "local" }).catch(() => undefined);
       await clearDatabaseScopedBrowserState();
       for (const cookie of document.cookie.split(";")) {
@@ -153,12 +166,7 @@ export function DesktopDatabaseSettings({
         }
       }
       sessionStorage.clear();
-      await window.erpDesktop?.saveDatabase(
-        buildConfig(),
-        initialize,
-        session?.access_token,
-        recovery,
-      );
+      window.location.replace("/login");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to switch databases.");
       setBusy(false);
@@ -173,20 +181,6 @@ export function DesktopDatabaseSettings({
       setUpdate({
         status: "error",
         message: error instanceof Error ? error.message : "Update check failed.",
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function downloadUpdate() {
-    setBusy(true);
-    try {
-      await window.erpDesktop?.downloadUpdate();
-    } catch (error) {
-      setUpdate({
-        status: "error",
-        message: error instanceof Error ? error.message : "Update download failed.",
       });
     } finally {
       setBusy(false);
@@ -392,30 +386,21 @@ export function DesktopDatabaseSettings({
             <div>
               <h2>Cập nhật ứng dụng</h2>
               <p>Phiên bản hiện tại: {update.currentVersion || state?.appVersion || "—"}</p>
+              <p>Tự kiểm tra khi quay lại ứng dụng; bản mới sẽ tự tải, cài đặt và khởi động lại.</p>
             </div>
           </header>
           <div className="desktop-settings-actions">
-            <AppButton variant="secondary" type="button" disabled={busy || update.status === "downloading"} onClick={() => void checkUpdates()}>
+            <AppButton variant="secondary" type="button" disabled={busy || update.status === "checking" || update.status === "downloading" || update.status === "installing"} onClick={() => void checkUpdates()}>
               Kiểm tra cập nhật
             </AppButton>
-            {update.status === "available" && (
-              <AppButton variant="primary" disabled={busy} onClick={() => void downloadUpdate()}>
-                Tải phiên bản {update.availableVersion}
-              </AppButton>
-            )}
-            {update.status === "downloaded" && (
-              <AppButton variant="primary" onClick={() => void window.erpDesktop?.installUpdate()}>
-                Cài đặt và khởi động lại
-              </AppButton>
-            )}
           </div>
           {update.status === "checking" && <p className="desktop-feedback">Đang kiểm tra phiên bản mới…</p>}
           {update.status === "current" && <p className="desktop-feedback desktop-feedback-ok">Bạn đang dùng phiên bản mới nhất.</p>}
-          {update.status === "available" && <p className="desktop-feedback">Có phiên bản {update.availableVersion}.</p>}
+          {update.status === "available" && <p className="desktop-feedback">Có phiên bản {update.availableVersion}, đang chuẩn bị tải…</p>}
           {update.status === "downloading" && (
             <p className="desktop-feedback">Đang tải cập nhật: {Math.round(update.percent || 0)}%</p>
           )}
-          {update.status === "downloaded" && <p className="desktop-feedback desktop-feedback-ok">Bản cập nhật đã tải xong.</p>}
+          {update.status === "installing" && <p className="desktop-feedback">Đang cài cập nhật. Ứng dụng sẽ tự khởi động lại.</p>}
           {update.status === "error" && <p className="desktop-feedback desktop-feedback-error" role="alert">{update.message}</p>}
           {update.status === "development" && <p className="desktop-feedback">Cập nhật kiểm tra được trong bản cài đặt.</p>}
         </section>

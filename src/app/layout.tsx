@@ -40,8 +40,8 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: "Lan Duy Linh",
-  description: "Phần mềm bán hàng và quản lý hàng hóa Lan Duy Linh",
+  title: "ERP",
+  description: "Phần mềm quản lý bán hàng ERP",
 };
 
 export const viewport: Viewport = {

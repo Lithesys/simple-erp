@@ -17,6 +17,7 @@ const NO_PERMISSIONS: UserAccess["permissions"] = [];
 export function useNavigationModel(
   access: UserAccess | undefined,
   desktopPathname: string,
+  storeName = "ERP",
 ) {
   const permissions = access?.permissions ?? NO_PERMISSIONS;
   const canSell = canPerformAction("pos.sell", permissions);
@@ -57,7 +58,7 @@ export function useNavigationModel(
       ({ href }) =>
         desktopPathname === href || desktopPathname.startsWith(`${href}/`),
     )?.label ||
-    "Lan Duy Linh";
+    storeName;
   const currentPageIsInMobileNav = mobileNavItems.some(
     ({ href }) =>
       desktopPathname === href || desktopPathname.startsWith(`${href}/`),

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { Ban, Check, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
@@ -30,12 +31,14 @@ import {
 import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { createClient } from "@/lib/data/client";
 import { formatDateTime } from "@/lib/date";
+import { printPage } from "@/lib/print-page";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import {
   ConfirmDialog,
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
+import { useStoreBrand } from "@/components/store-brand-provider";
 
 type StockCheckStatus = "draft" | "completed" | "cancelled";
 type StockCheckRow = {
@@ -119,9 +122,11 @@ export function StockCheckManagement({
   permissions: Permissions;
 }) {
   const pathname = usePathname();
+  const { displayName } = useStoreBrand();
   const isMobile = pathname.startsWith("/mobile/");
   const detailModal = useEntityDetailId();
   const supabase = createClient();
+  const queryClient = useQueryClient();
   const {
     canList,
     canCreate,
@@ -501,6 +506,8 @@ export function StockCheckManagement({
           ? "Đã lưu tạm phiếu kiểm kho."
           : "Đã hoàn thành phiếu kiểm kho và cập nhật tồn.",
       );
+      if (action === "complete")
+        await queryClient.invalidateQueries({ queryKey: ["pos-products"] });
       await load();
       if (canList && data) {
         const { data: detail } = await supabase.rpc("get_stock_check", {
@@ -556,6 +563,7 @@ export function StockCheckManagement({
       if (cancelError) toast.error(cancelError.message);
       else {
         toast.success("Đã hủy phiếu và hoàn lại chênh lệch vào tồn hiện tại.");
+        await queryClient.invalidateQueries({ queryKey: ["pos-products"] });
         await load();
       }
       setConfirmRequest(null);
@@ -789,6 +797,7 @@ export function StockCheckManagement({
       {activeSelected && !formOpen && (
         <article className="print-only stock-check-print">
           <header className="stock-check-print__header">
+            <strong>{displayName}</strong>
             <h1>Phiếu kiểm kho {activeSelected.stock_check_no}</h1>
             <p>
               {formatDateTime(activeSelected.created_at)} ·{" "}
@@ -1437,7 +1446,7 @@ export function StockCheckManagement({
               <AppButton
                 variant="secondary"
                 type="button"
-                onClick={() => window.print()}
+                onClick={printPage}
               >
                 <span className="stock-check-detail-footer-label">
                   <Printer size={15} aria-hidden="true" />

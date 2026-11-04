@@ -8,9 +8,11 @@ assert(
   input && (!mode || ["--execute", "--verify"].includes(mode)),
   "Usage: node --env-file=.env.local scripts/seed-customers.mjs seed.json [--execute|--verify]",
 );
+const expectedProjectRef = process.env.EXPECTED_SUPABASE_PROJECT_REF?.trim();
+assert(expectedProjectRef, "Set EXPECTED_SUPABASE_PROJECT_REF to the intended Supabase project before running this script.");
 assert.equal(
   new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname,
-  "ttumcjyifxgziwvjfrlv.supabase.co",
+  `${expectedProjectRef}.supabase.co`,
   "Unexpected target",
 );
 const seed = JSON.parse(await readFile(input, "utf8"));

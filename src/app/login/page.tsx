@@ -11,12 +11,14 @@ import { createClient } from "@/lib/data/client";
 import { isSupabaseConfigured } from "@/lib/data/client";
 import { getUserPermissions } from "@/lib/auth";
 import { getLandingPath } from "@/lib/access-control";
+import { useStoreBrand } from "@/components/store-brand-provider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { displayName } = useStoreBrand();
   useEffect(() => {
-    document.title = "Đăng nhập · Lan Duy Linh";
-  }, []);
+    document.title = `Đăng nhập · ${displayName}`;
+  }, [displayName]);
   const {
     register,
     handleSubmit,
@@ -120,7 +122,7 @@ export default function LoginPage() {
           >
             <Boxes size={18} />
           </span>
-          <span>LAN DUY LINH</span>
+          <span>{displayName}</span>
         </div>
         <h1>Đăng nhập</h1>
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>

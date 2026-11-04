@@ -189,16 +189,30 @@ async function migrationFiles() {
     .sort((left, right) => left.localeCompare(right));
 }
 
-async function readSupabaseMigrationVersions(client) {
+function migrationSlug(name) {
+  return name.replace(/^\d+_/, "").replace(/\.sql$/, "");
+}
+
+async function readSupabaseMigrationHistory(client) {
   try {
     const history = await client.query(
       "SELECT to_regclass('supabase_migrations.schema_migrations') AS relation",
     );
     if (!history.rows[0]?.relation) return null;
-    const { rows } = await client.query(
-      "SELECT version::text AS version FROM supabase_migrations.schema_migrations",
-    );
-    return new Set(rows.map((row) => String(row.version)));
+    try {
+      const { rows } = await client.query(
+        "SELECT version::text AS version, name FROM supabase_migrations.schema_migrations",
+      );
+      return {
+        versions: new Set(rows.map((row) => String(row.version))),
+        names: new Set(rows.map((row) => String(row.name || "")).filter(Boolean)),
+      };
+    } catch {
+      const { rows } = await client.query(
+        "SELECT version::text AS version FROM supabase_migrations.schema_migrations",
+      );
+      return { versions: new Set(rows.map((row) => String(row.version))), names: new Set() };
+    }
   } catch {
     return null;
   }
@@ -206,6 +220,10 @@ async function readSupabaseMigrationVersions(client) {
 
 async function migrationStatus(client) {
   const files = await migrationFiles();
+  const supabaseHistory = await readSupabaseMigrationHistory(client);
+  const isAppliedInSupabase = (name) => supabaseHistory && (
+    supabaseHistory.versions.has(name.split("_")[0]) || supabaseHistory.names.has(migrationSlug(name))
+  );
   const history = await client.query(
     "SELECT to_regclass('private.desktop_schema_migrations') AS relation",
   );
@@ -214,12 +232,17 @@ async function migrationStatus(client) {
       "SELECT name FROM private.desktop_schema_migrations",
     );
     const applied = new Set(rows.map((row) => row.name));
-    return { migrations: files.filter((name) => !applied.has(name)), source: "desktop" };
-  }
-  const supabaseVersions = await readSupabaseMigrationVersions(client);
-  if (supabaseVersions) {
+    const appliedSlugs = new Set([...applied].map(migrationSlug));
     return {
-      migrations: files.filter((name) => !supabaseVersions.has(name.split("_")[0])),
+      migrations: files.filter((name) => !applied.has(name)
+        && !appliedSlugs.has(migrationSlug(name))
+        && !isAppliedInSupabase(name)),
+      source: "desktop",
+    };
+  }
+  if (supabaseHistory) {
+    return {
+      migrations: files.filter((name) => !isAppliedInSupabase(name)),
       source: "supabase",
     };
   }
@@ -232,9 +255,6 @@ async function runMigrations(client, onProgress = () => {}) {
     .filter((name) => name.endsWith(".sql"))
     .sort((left, right) => left.localeCompare(right));
   await client.query("CREATE SCHEMA IF NOT EXISTS private");
-  const existingLedger = await client.query(
-    "SELECT to_regclass('private.desktop_schema_migrations') AS relation",
-  );
   await client.query(`
     CREATE TABLE IF NOT EXISTS private.desktop_schema_migrations (
       name text PRIMARY KEY,
@@ -245,18 +265,21 @@ async function runMigrations(client, onProgress = () => {}) {
     "SELECT name FROM private.desktop_schema_migrations",
   );
   const applied = new Set(appliedRows.map((row) => row.name));
-  if (!existingLedger.rows[0]?.relation && applied.size === 0) {
-    const versions = await readSupabaseMigrationVersions(client);
-    if (versions) {
-      for (const name of files) {
-        if (!versions.has(name.split("_")[0])) continue;
-        await client.query(
-          "INSERT INTO private.desktop_schema_migrations(name) VALUES($1) ON CONFLICT DO NOTHING",
-          [name],
-        );
-        applied.add(name);
-      }
-    }
+  const appliedSlugs = new Set([...applied].map(migrationSlug));
+  const supabaseHistory = await readSupabaseMigrationHistory(client);
+  for (const name of files) {
+    const slug = migrationSlug(name);
+    const appliedInSupabase = supabaseHistory && (
+      supabaseHistory.versions.has(name.split("_")[0]) || supabaseHistory.names.has(slug)
+    );
+    if (!appliedInSupabase && !applied.has(name) && !appliedSlugs.has(slug)) continue;
+    if (applied.has(name)) continue;
+    await client.query(
+      "INSERT INTO private.desktop_schema_migrations(name) VALUES($1) ON CONFLICT DO NOTHING",
+      [name],
+    );
+    applied.add(name);
+    appliedSlugs.add(slug);
   }
   const embedded = typeof client.exec === "function";
   for (let index = 0; index < files.length; index += 1) {
@@ -550,7 +573,7 @@ async function schemaStatus(client) {
   return { status: "incompatible", hasAuthUsers: Boolean(state.auth_users) };
 }
 
-async function prepareRemote(config, { initialize = false } = {}) {
+async function prepareRemote(config, { initialize = false, setSupabaseAuthProvider = false } = {}) {
   const client = new Client({ connectionString: config.connectionString, connectionTimeoutMillis: 8000 });
   await client.connect();
   try {
@@ -581,7 +604,11 @@ async function prepareRemote(config, { initialize = false } = {}) {
     if (config.mode === "postgres" && (!state.desktopManaged || state.authProvider !== "desktop")) {
       throw new Error("This ERP database uses Supabase Auth. Choose Supabase mode with its project URL and API keys to keep existing accounts.");
     }
-    if (state.desktopManaged && !state.authProvider) {
+    if (config.mode === "supabase" && state.authProvider === "desktop") {
+      throw new Error("This ERP database is configured for standalone desktop authentication. Select PostgreSQL mode to keep its existing accounts.");
+    }
+    const needsSupabaseAuthMarker = config.mode === "supabase" && state.authProvider !== "supabase";
+    if (state.desktopManaged && !state.authProvider && config.mode !== "supabase") {
       throw new Error("The ERP schema has migration records but its desktop database marker is missing. Use the database recovery screen or restore a database backup.");
     }
     const migrations = await migrationStatus(client);
@@ -591,12 +618,27 @@ async function prepareRemote(config, { initialize = false } = {}) {
     }
     if (initialize && migrations.migrations.length) {
       await runMigrations(client, (progress) => send("migration-progress", progress));
-      if (config.mode === "supabase" && migrations.source === "supabase") {
+      if (config.mode === "supabase" && (migrations.source === "supabase" || setSupabaseAuthProvider)) {
         await setAuthProvider(client, "supabase");
       }
-      return { client, state: state.status, pendingMigrations: [], migrationSource: migrations.source };
+      return {
+        client,
+        state: state.status,
+        pendingMigrations: [],
+        migrationSource: migrations.source,
+        needsSupabaseAuthMarker,
+      };
     }
-    return { client, state: state.status, pendingMigrations: migrations.migrations, migrationSource: migrations.source };
+    if (config.mode === "supabase" && setSupabaseAuthProvider && state.authProvider !== "supabase") {
+      await setAuthProvider(client, "supabase");
+    }
+    return {
+      client,
+      state: state.status,
+      pendingMigrations: migrations.migrations,
+      migrationSource: migrations.source,
+      needsSupabaseAuthMarker,
+    };
   } catch (error) {
     await client.end().catch(() => undefined);
     throw error;
@@ -628,7 +670,7 @@ function stopProcess(child) {
   });
 }
 
-async function switchBackend(config, { initialize = false } = {}) {
+async function switchBackend(config, { initialize = false, setSupabaseAuthProvider = false } = {}) {
   if (config.mode === "supabase") {
     await fetch(`${config.supabaseUrl.replace(/\/$/, "")}/auth/v1/health`, {
       headers: { apikey: config.anonKey },
@@ -637,7 +679,7 @@ async function switchBackend(config, { initialize = false } = {}) {
       if (!response.ok) throw new Error(`Supabase Auth returned ${response.status}.`);
     });
     if (config.connectionString) {
-      const remote = await prepareRemote(config, { initialize });
+      const remote = await prepareRemote(config, { initialize, setSupabaseAuthProvider });
       if (remote.state === "empty" && remote.needsInitialization) {
         await remote.client.end();
         return { mode: "supabase", status: "empty", needsInitialization: true };
@@ -728,7 +770,9 @@ const handleParentMessage = async (data) => {
             : undefined,
           message: remote.state === "empty"
             ? "Supabase and PostgreSQL are reachable. The project is empty and can be initialized."
-            : "Supabase and PostgreSQL are reachable.",
+            : remote.needsSupabaseAuthMarker
+              ? "Supabase and PostgreSQL are reachable. Saving will restore the Supabase Auth marker without changing ERP accounts or records."
+              : "Supabase and PostgreSQL are reachable.",
         } });
       } else {
         const remote = await prepareRemote(data.config);
@@ -745,7 +789,10 @@ const handleParentMessage = async (data) => {
       }
     } else if (data.type === "switch") {
       if (data.config.mode !== "local") verifyConnectionString(data.config.connectionString);
-      const result = await switchBackend(data.config, { initialize: data.initialize === true });
+      const result = await switchBackend(data.config, {
+        initialize: data.initialize === true,
+        setSupabaseAuthProvider: data.setSupabaseAuthProvider === true,
+      });
       send("reply", { requestId: data.requestId, result: { ...result, restUrl: current.restUrl, dbUrl: current.dbUrl, anonJwt: current.anonJwt, serviceJwt: current.serviceJwt } });
     } else if (data.type === "shutdown") {
       await stopCurrent();

@@ -15,6 +15,9 @@ import pg from "pg";
 const { Client } = pg;
 const { autoUpdater } = updater;
 const root = path.dirname(fileURLToPath(import.meta.url));
+// Keep existing database/config files in place when the display name changes.
+const stableUserDataPath = path.join(app.getPath("appData"), "lan-duy-linh-pos");
+app.setPath("userData", stableUserDataPath);
 const gatewayPort = 43121;
 const gatewayUrl = `http://127.0.0.1:${gatewayPort}`;
 const serviceKey = process.env.ERP_DESKTOP_SERVICE_KEY || randomBytes(32).toString("base64url");
@@ -29,10 +32,14 @@ let lastError = "";
 let quitting = false;
 let appPort = 43130;
 let updateState = { status: "idle", currentVersion: app.getVersion() };
+let updateCheckPromise = null;
+let updateDownloadPromise = null;
+let updateInstallStarted = false;
 let pending = new Map();
 let requestCounter = 0;
 let activeDatabaseOperations = 0;
 let databaseIdleWaiters = [];
+let switchingDatabase = false;
 
 function waitForDatabaseIdle() {
   if (activeDatabaseOperations === 0) return Promise.resolve();
@@ -79,6 +86,10 @@ async function saveConfig(config) {
   const temporary = `${encryptedConfigPath()}.${randomUUID()}.tmp`;
   await writeFile(temporary, JSON.stringify({ value: bytes.toString("base64") }), { mode: 0o600 });
   await rename(temporary, encryptedConfigPath());
+  const saved = await loadConfig();
+  if (JSON.stringify(saved) !== JSON.stringify(config)) {
+    throw new Error("The desktop connection was not saved correctly. The database was not switched.");
+  }
 }
 
 function getMigrationsPath() {
@@ -606,6 +617,11 @@ function startGateway() {
           }),
         });
         const isDatabaseOperation = /^\/(?:rest\/v1|auth\/v1|storage\/v1|desktop\/login)(?:\/|$)/.test(new URL(gatewayRequest.url).pathname);
+        if (isDatabaseOperation && switchingDatabase) {
+          response.writeHead(503, { "content-type": "application/json" });
+          response.end(JSON.stringify({ message: "The database connection is switching. Retry after the login screen opens." }));
+          return;
+        }
         if (isDatabaseOperation) activeDatabaseOperations += 1;
         try {
           const result = await handleGatewayRequest(gatewayRequest);
@@ -670,16 +686,59 @@ function waitForAppServer() {
   });
 }
 
+function checkForUpdates() {
+  if (!app.isPackaged) {
+    sendUpdateState({ status: "development" });
+    return Promise.resolve(null);
+  }
+  if (updateCheckPromise) return updateCheckPromise;
+  if (updateDownloadPromise || updateInstallStarted) return Promise.resolve(null);
+
+  updateCheckPromise = autoUpdater.checkForUpdates()
+    .catch((error) => {
+      sendUpdateState({ status: "error", message: sanitizeError(error) });
+      return null;
+    })
+    .finally(() => { updateCheckPromise = null; });
+  return updateCheckPromise;
+}
+
+function downloadAvailableUpdate(version) {
+  if (updateDownloadPromise || updateInstallStarted) return;
+  sendUpdateState({ status: "downloading", percent: 0, availableVersion: version });
+  updateDownloadPromise = autoUpdater.downloadUpdate()
+    .catch((error) => sendUpdateState({ status: "error", message: sanitizeError(error) }))
+    .finally(() => { updateDownloadPromise = null; });
+}
+
+function installDownloadedUpdate(version) {
+  if (updateInstallStarted) return;
+  updateInstallStarted = true;
+  sendUpdateState({ status: "installing", availableVersion: version });
+  void waitForDatabaseIdle()
+    .then(() => autoUpdater.quitAndInstall(true, true))
+    .catch((error) => {
+      updateInstallStarted = false;
+      sendUpdateState({ status: "error", message: sanitizeError(error) });
+    });
+}
+
 function registerUpdater() {
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.on("checking-for-update", () => sendUpdateState({ status: "checking" }));
-  autoUpdater.on("update-available", (info) => sendUpdateState({ status: "available", availableVersion: info.version }));
+  autoUpdater.on("update-available", (info) => {
+    sendUpdateState({ status: "available", availableVersion: info.version });
+    downloadAvailableUpdate(info.version);
+  });
   autoUpdater.on("update-not-available", (info) => sendUpdateState({ status: "current", availableVersion: info.version }));
   autoUpdater.on("download-progress", (progress) => sendUpdateState({ status: "downloading", percent: progress.percent }));
-  autoUpdater.on("update-downloaded", (info) => sendUpdateState({ status: "downloaded", availableVersion: info.version }));
+  autoUpdater.on("update-downloaded", (info) => installDownloadedUpdate(info.version));
   autoUpdater.on("error", (error) => sendUpdateState({ status: "error", message: sanitizeError(error) }));
-  if (app.isPackaged) void autoUpdater.checkForUpdates().catch((error) => sendUpdateState({ status: "error", message: sanitizeError(error) }));
+  if (app.isPackaged) {
+    windowInstance?.on("focus", () => { void checkForUpdates(); });
+    void checkForUpdates();
+  }
 }
 
 function registerIpc() {
@@ -710,27 +769,68 @@ function registerIpc() {
   });
   ipcMain.handle("desktop:save-database", async (event, config, initialize, accessToken, recovery = false) => {
     authorizeFrame(event);
-    await waitForDatabaseIdle();
-    await requireDatabaseAdministrator(accessToken, recovery === true);
-    const nextConfig = { ...mergeSavedConfig(config), jwtSecret: randomBytes(32).toString("base64url") };
-    validateConfig(nextConfig);
-    const result = await requestEngine("switch", { config: nextConfig, initialize: initialize === true });
-    if (result.status === "ready" && nextConfig.mode !== "supabase" && !result.dbUrl) {
-      throw new Error("The database engine did not provide a connection for the selected database.");
+    switchingDatabase = true;
+    try {
+      await waitForDatabaseIdle();
+      await requireDatabaseAdministrator(accessToken, recovery === true);
+      const previousConfig = connection;
+      const nextConfig = { ...mergeSavedConfig(config), jwtSecret: randomBytes(32).toString("base64url") };
+      validateConfig(nextConfig);
+      const result = await requestEngine("switch", {
+        config: nextConfig,
+        initialize: initialize === true,
+        setSupabaseAuthProvider: nextConfig.mode === "supabase",
+      });
+      if (result.status === "ready" && nextConfig.mode !== "supabase" && !result.dbUrl) {
+        throw new Error("The database engine did not provide a connection for the selected database.");
+      }
+      if (result.status === "empty") throw new Error("The database is empty. Confirm Initialize ERP before switching.");
+      try {
+        await saveConfig(nextConfig);
+      } catch (error) {
+        try {
+          const rollback = await requestEngine("switch", { config: previousConfig, initialize: false });
+          backend = {
+            mode: previousConfig.mode,
+            status: rollback.status || "ready",
+            restUrl: rollback.restUrl || null,
+            dbUrl: rollback.dbUrl || null,
+            anonJwt: rollback.anonJwt || null,
+            serviceJwt: rollback.serviceJwt || null,
+          };
+        } catch (rollbackError) {
+          backend.status = "error";
+          lastError = `The connection could not be saved, and the previous database could not be restored: ${sanitizeError(rollbackError)}`;
+        }
+        throw error;
+      }
+      connection = nextConfig;
+      backend = {
+        mode: nextConfig.mode,
+        status: result.status || "ready",
+        restUrl: result.restUrl || null,
+        dbUrl: result.dbUrl || null,
+        anonJwt: result.anonJwt || null,
+        serviceJwt: result.serviceJwt || null,
+      };
+      lastError = "";
+      sendUpdateState({ status: "idle" });
+      return { ok: true };
+    } finally {
+      switchingDatabase = false;
     }
-    if (result.status === "empty") throw new Error("The database is empty. Confirm Initialize ERP before switching.");
-    await saveConfig(nextConfig);
-    connection = nextConfig;
-    sendUpdateState({ status: "idle" });
-    quitting = true;
-    await shutdown();
-    app.relaunch({ args: [...process.argv.slice(1), "--desktop-switched"] });
-    app.quit();
-    return { ok: true };
   });
-  ipcMain.handle("desktop:check-updates", async (event) => { authorizeFrame(event); if (!app.isPackaged) return sendUpdateState({ status: "development" }); return autoUpdater.checkForUpdates(); });
-  ipcMain.handle("desktop:download-update", async (event) => { authorizeFrame(event); return autoUpdater.downloadUpdate(); });
-  ipcMain.handle("desktop:install-update", async (event) => { authorizeFrame(event); await waitForDatabaseIdle(); autoUpdater.quitAndInstall(false, true); });
+  ipcMain.handle("desktop:check-updates", (event) => { authorizeFrame(event); return checkForUpdates(); });
+  ipcMain.handle("desktop:print-page", (event) => {
+    authorizeFrame(event);
+    return new Promise((resolve) => {
+      event.sender.print({ silent: false, printBackground: true }, (success, failureReason) => {
+        resolve(success
+          ? { ok: true }
+          : { ok: false, message: failureReason || "Could not print to the default printer." });
+      });
+    });
+  });
 }
 
 function validateConfig(config) {
@@ -868,7 +968,7 @@ else {
       registerUpdater();
     } catch (error) {
       lastError = sanitizeError(error, connection?.connectionString);
-      await dialog.showMessageBox({ type: "error", title: "Lan Duy Linh POS", message: "The desktop app could not start.", detail: lastError });
+      await dialog.showMessageBox({ type: "error", title: "ERP", message: "The desktop app could not start.", detail: lastError });
       quitting = true;
       await shutdown();
       app.quit();
