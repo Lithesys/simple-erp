@@ -2,6 +2,16 @@
 
 Ứng dụng quản lý bán hàng và kho, có bản web và bản Windows desktop. Bản desktop hỗ trợ cơ sở dữ liệu cục bộ để làm việc ngoại tuyến hoặc kết nối PostgreSQL/Supabase.
 
+## Giao diện
+
+### Đơn hàng
+
+![ERP order management screenshot with customer identifiers and monetary values concealed](public/screenshots/erp-orders.png)
+
+### Hàng hóa
+
+![ERP product and inventory management screenshot with pricing and inventory value concealed](public/screenshots/erp-products.png)
+
 ## Hướng dẫn sử dụng
 
 Không cần cài công cụ lập trình. Xem [hướng dẫn cài bản Windows](docs/install-vi.md) để tải và cài ERP từ GitHub Releases.
