@@ -56,6 +56,10 @@ The migration [20261029021914_order_edit_price_list.sql](../migrations/202610290
 
 System settings are browser-local preferences under `erp-preference:system:v1:*`; they are scoped by signed-in user and must not be written through Supabase or another server endpoint. `In tự động` defaults to enabled and controls printing after a successful invoice edit.
 
+## Sales analysis chart and stock-check export permission
+
+The migration [20261106033916_sales_analysis_chart.sql](../supabase/migrations/20261106033916_sales_analysis_chart.sql) adds permission-checked RPCs for daily sales charts, employee totals, and price-list options. The chart includes completed orders visible under `orders.read_own` or `orders.read_all`; profit requires `products.cost.read`. Dates use the `Asia/Bangkok` business day. The migration removes `stock_checks.export` from roles and stores the affected role IDs in the private rollback archive. [20261106034129_sales_analysis_returns.sql](../supabase/migrations/20261106034129_sales_analysis_returns.sql) adds canceled-order totals for the return metric. Their rollbacks restore the preceding function definition, remove the RPCs and index, restore archived permission grants, and drop the archive table.
+
 ## Order filtering by product ID
 
 The migration [20261029014015_orders_filter_product_id.sql](../supabase/migrations/20261029014015_orders_filter_product_id.sql) adds an optional product ID to the filtered order page and summary RPCs. Product ID matches are ORed with the existing selected SKU matches; date, customer, invoice, and status filters continue to combine with AND. The rollback [20261029014015_orders_filter_product_id.sql](../supabase/rollbacks/20261029014015_orders_filter_product_id.sql) restores the previous function signatures and definitions.
