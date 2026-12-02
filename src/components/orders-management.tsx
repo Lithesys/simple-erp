@@ -51,7 +51,7 @@ import {
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
 import { useDebounce } from "@/lib/debounce";
-import { fetchCachedQuery } from "@/lib/query-cache";
+import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { usePreference } from "@/lib/preferences";
 import { useAutoPrintSetting } from "@/lib/system-settings";
@@ -60,11 +60,7 @@ import {
   attachProductBundleItems,
   hasSellableBundleItems,
 } from "@/lib/product-bundles";
-import {
-  readPosSearchCache,
-  readPosSearchProducts,
-  searchProductsLocally,
-} from "@/lib/pos-search-cache";
+import { searchProductsLocally } from "@/lib/pos-search-cache";
 import type { Product } from "@/lib/types";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
@@ -232,6 +228,8 @@ export function OrdersManagement({
   const supabase = createClient();
   const { ensureLoaded: ensurePrintTemplateLoaded } = usePrintTemplates();
   const queryClient = useQueryClient();
+  const ordersRevision = useQueryDomainRevision("orders");
+  const orderCostRevision = useQueryDomainRevision("catalog_costs");
   const [rows, setRows] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -489,10 +487,11 @@ export function OrdersManagement({
         activeSort.direction,
       ];
       try {
-        const result = await queryClient.fetchQuery({
-          queryKey: key,
-          staleTime: 30_000,
-          queryFn: async () => {
+        const result = await fetchCachedQuery(
+          queryClient,
+          supabase,
+          key,
+          async () => {
             const pageResponse = await supabase.rpc("orders_page_filtered", {
               p_invoice_query: invoice,
               p_customer_query: customer,
@@ -531,7 +530,8 @@ export function OrdersManagement({
               count,
             };
           },
-        });
+          { domains: canViewProfit ? ["orders", "catalog_costs"] : ["orders"] },
+        );
         if (requestId !== loadRequestIdRef.current) return;
         setRows(
           (result.data as Order[]).map((order) => ({
@@ -541,8 +541,10 @@ export function OrdersManagement({
         );
         setTotal(result.count);
         setError("");
-        const summaryData = await queryClient.fetchQuery({
-          queryKey: [
+        const summaryData = await fetchCachedQuery(
+          queryClient,
+          supabase,
+          [
             "orders-summary-filtered",
             userId,
             canReadAll,
@@ -556,8 +558,7 @@ export function OrdersManagement({
             urlFilters.fromTime,
             urlFilters.toTime,
           ],
-          staleTime: 30_000,
-          queryFn: async () => {
+          async () => {
             const response = await supabase.rpc("orders_summary_filtered", {
               p_invoice_query: invoice,
               p_customer_query: customer,
@@ -578,7 +579,8 @@ export function OrdersManagement({
               profit: number | null;
             };
           },
-        });
+          { domains: canViewProfit ? ["orders", "catalog_costs"] : ["orders"] },
+        );
         if (requestId !== loadRequestIdRef.current) return;
         setSummary({
           ...summaryData,
@@ -729,20 +731,35 @@ export function OrdersManagement({
         window.removeEventListener("popstate", readUrlState);
       };
     }
+    readUrlState();
     window.addEventListener("popstate", readUrlState);
     return () => window.removeEventListener("popstate", readUrlState);
-  }, [canViewProfit, isMobileRoute, load, setSort, sort]);
+  }, [canViewProfit, isMobileRoute, load, orderCostRevision, ordersRevision, setSort, sort]);
   useEffect(() => {
     let active = true;
     setProductCacheReady(false);
     setCachedProducts([]);
     setProductOptions([]);
     setLoadedProductSearch(null);
-    void readPosSearchCache(userId)
-      .then((cache) => {
+    void fetchCachedQuery(queryClient, supabase, ["pos-products"], async () => {
+      const all: Product[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const result = await supabase
+          .from("products")
+          .select("id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)")
+          .eq("is_active", true)
+          .order("name")
+          .range(offset, offset + 499);
+        if (result.error) throw result.error;
+        const batch = (result.data ?? []) as unknown as Product[];
+        all.push(...batch);
+        if (batch.length < 500) return attachProductBundleItems(supabase, all);
+      }
+    }, { domains: ["catalog"] })
+      .then((products) => {
         if (!active) return;
         setCachedProducts(
-          (cache?.products ?? [])
+          (products ?? [])
             .filter((product) => product.is_active)
             .map(({ sku, name }) => ({ sku, name })),
         );
@@ -754,25 +771,26 @@ export function OrdersManagement({
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [queryClient, supabase, userId]);
   useEffect(() => {
     if (!productPickerOpen || !productCacheReady) return;
     const term = safeFilterText(debouncedProductSearch);
     const currentTerm = safeFilterText(productSearch);
     if (!term || term !== currentTerm) return;
     let active = true;
-    queryClient
-      .fetchQuery({
-        queryKey: ["order-product-filter-options", userId, term],
-        staleTime: 30_000,
-        queryFn: async () => {
+    fetchCachedQuery(
+      queryClient,
+      supabase,
+      ["order-product-filter-options", userId, term],
+      async () => {
           const result = await supabase.rpc("search_order_products", {
             p_query: term,
           });
           if (result.error) throw result.error;
           return result.data || [];
-        },
-      })
+      },
+      { domains: ["catalog"] },
+    )
       .then((result) => {
         if (!active) return;
         const unique = new Map<string, ProductFilterOption>();
@@ -807,17 +825,11 @@ export function OrdersManagement({
     let active = true;
     setEditProductCatalogReady(false);
     void (async () => {
-      const cached = await readPosSearchProducts(supabase).catch(() => null);
-      if (!active) return;
-      if (cached?.length) {
-        setEditProductCatalog(cached.filter((product) => product.is_active));
-        setEditProductCatalogReady(true);
-        return;
-      }
-      const products = await queryClient.fetchQuery({
-        queryKey: ["pos-products"],
-        staleTime: 30_000,
-        queryFn: async () => {
+      const products = await fetchCachedQuery(
+        queryClient,
+        supabase,
+        ["pos-products"],
+        async () => {
           const all: Product[] = [];
           for (let offset = 0; ; offset += 500) {
             const result = await supabase
@@ -835,7 +847,8 @@ export function OrdersManagement({
               return attachProductBundleItems(supabase, all);
           }
         },
-      });
+        { domains: ["catalog"] },
+      );
       if (!active) return;
       setEditProductCatalog(products as Product[]);
       setEditProductCatalogReady(true);
@@ -990,10 +1003,11 @@ export function OrdersManagement({
         const profitJoin = canViewProfit
           ? ",order_profit_snapshots(profit)"
           : "";
-        const order = await queryClient.fetchQuery({
-          queryKey: ["order-detail", userId, detailOrderId, canViewProfit],
-          staleTime: 30_000,
-          queryFn: async () => {
+        const order = await fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["order-detail", userId, detailOrderId, canViewProfit],
+          async () => {
             const result = await supabase
               .from("orders")
               .select(
@@ -1005,7 +1019,8 @@ export function OrdersManagement({
             if (result.error) throw result.error;
             return result.data as Order | null;
           },
-        });
+          { domains: canViewProfit ? ["orders", "catalog_costs"] : ["orders"] },
+        );
         if (detailRequestIdRef.current !== requestId) return;
         if (!order) {
           setError("Không tìm thấy đơn hàng hoặc bạn không có quyền xem.");
@@ -1033,6 +1048,8 @@ export function OrdersManagement({
     canViewProfit,
     detailOrderId,
     loadOrderDetail,
+    orderCostRevision,
+    ordersRevision,
     queryClient,
     supabase,
     userId,

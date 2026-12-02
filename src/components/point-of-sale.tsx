@@ -26,7 +26,7 @@ import { formatDateTime } from "@/lib/date";
 import { printPage } from "@/lib/print-page";
 import { AppSelect } from "@/components/app-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchCachedQuery, QUERY_STALE_TIME } from "@/lib/query-cache";
+import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import type { CartLine, PriceList, Product } from "@/lib/types";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { Controller, useForm } from "react-hook-form";
@@ -95,6 +95,8 @@ export function PointOfSale({
   } = usePosOrderTabs();
   const supabase = createClient();
   const queryClient = useQueryClient();
+  const catalogRevision = useQueryDomainRevision("catalog");
+  const customersRevision = useQueryDomainRevision("customers");
   const [products, setProducts] = useState<Product[]>([]);
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
   const [query, setQuery] = useState("");
@@ -251,7 +253,7 @@ export function PointOfSale({
   }, [orderTabsReady, activeOrderId, transitionDirection]);
 
   const load = useCallback(
-    async (refreshCustomers = true) => {
+    async () => {
       if (posSyncInFlightRef.current) return null;
       posSyncInFlightRef.current = true;
       try {
@@ -279,13 +281,6 @@ export function PointOfSale({
         if (cachedLists) setPriceLists(cachedLists);
         else if (cached) setPriceLists(cached.priceLists);
 
-        const customersSavedAt =
-          cached?.customersSavedAt ?? cached?.savedAt ?? 0;
-        const shouldRefreshCustomers =
-          refreshCustomers &&
-          (!cached ||
-            !customersSavedAt ||
-            Date.now() - customersSavedAt >= QUERY_STALE_TIME);
         const loadAllProducts = async () => {
           const all: Product[] = [];
           for (let offset = 0; ; offset += 500) {
@@ -304,7 +299,7 @@ export function PointOfSale({
               return attachProductBundleItems(supabase, all);
           }
         };
-        const [nextProducts, nextLists] = await Promise.all([
+        const [nextProducts, nextLists, syncedCustomers] = await Promise.all([
           fetchCachedQuery(
             queryClient,
             supabase,
@@ -325,6 +320,30 @@ export function PointOfSale({
               return result.data;
             },
           ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["pos-customer-directory"],
+            async () => {
+              const customers: Customer[] = [];
+              for (let offset = 0; ; offset += 100) {
+                const result = await supabase.rpc("search_customers", {
+                  p_query: "",
+                  p_offset: offset,
+                  p_limit: 100,
+                });
+                if (result.error) throw result.error;
+                const page = (result.data?.rows ?? []) as Customer[];
+                customers.push(...page);
+                if (
+                  customers.length >= Number(result.data?.total ?? 0) ||
+                  page.length < 100
+                )
+                  return customers;
+              }
+            },
+            { domains: ["customers"] },
+          ),
         ]);
         const nextListsTyped = (nextLists ?? []) as PriceList[];
         setProducts(nextProducts);
@@ -336,7 +355,8 @@ export function PointOfSale({
             userId,
             nextProducts,
             nextListsTyped,
-            shouldRefreshCustomers,
+            false,
+            syncedCustomers,
           );
         } catch {
           customersSynced = false;
@@ -372,66 +392,17 @@ export function PointOfSale({
         currentUserId = null;
       },
     );
-    let refreshTimer = 0;
-    const refresh = () => {
-      if (document.visibilityState === "hidden" || !navigator.onLine) return;
-      if (Date.now() - lastPosSyncRef.current < 60_000) return;
-      void load();
-    };
-    const scheduleRefresh = (refreshCustomers = true) => {
-      window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => {
-        lastPosSyncRef.current = 0;
-        if (document.visibilityState !== "hidden" && navigator.onLine)
-          void load(refreshCustomers);
-      }, 800);
-    };
     void load();
-    const interval = window.setInterval(refresh, 120_000);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    const channel =
-      process.env.NEXT_PUBLIC_DESKTOP_BUILD === "true"
-        ? null
-        : supabase
-            .channel("pos-search-sync")
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "products" },
-              () => scheduleRefresh(false),
-            )
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "product_prices" },
-              () => scheduleRefresh(false),
-            )
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "product_bundle_items" },
-              () => scheduleRefresh(false),
-            )
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "price_lists" },
-              () => scheduleRefresh(false),
-            )
-            .on(
-              "postgres_changes",
-              { event: "*", schema: "public", table: "customers" },
-              scheduleRefresh,
-            )
-            .subscribe();
     return () => {
-      window.clearInterval(interval);
-      window.clearTimeout(refreshTimer);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      if (channel) void supabase.removeChannel(channel);
       authListener.subscription.unsubscribe();
     };
   }, [load, supabase]);
+
+  useEffect(() => {
+    if (!catalogRevision && !customersRevision) return;
+    lastPosSyncRef.current = 0;
+    void load();
+  }, [catalogRevision, customersRevision, load]);
 
   useEffect(() => {
     if (!orderTabsReady || listId || !priceLists.length) return;

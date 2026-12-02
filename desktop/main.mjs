@@ -29,6 +29,7 @@ let engineProcess;
 let nextChild;
 let nextChildExitCode = null;
 let connection = null;
+let databaseCacheIdentity = "";
 let backend = { mode: "local", restUrl: null, dbUrl: null, anonJwt: null, serviceJwt: null, status: "starting" };
 let lastError = "";
 let quitting = false;
@@ -59,6 +60,28 @@ function completeDatabaseOperation() {
 
 function encryptedConfigPath() {
   return path.join(app.getPath("userData"), "desktop-config.enc");
+}
+
+function databaseCacheIdentityPath() {
+  return path.join(app.getPath("userData"), "database-cache-identity");
+}
+
+async function loadDatabaseCacheIdentity() {
+  try {
+    const existing = (await readFile(databaseCacheIdentityPath(), "utf8")).trim();
+    if (existing) return existing;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  const identity = randomUUID();
+  await writeFile(databaseCacheIdentityPath(), identity, { mode: 0o600 });
+  return identity;
+}
+
+async function rotateDatabaseCacheIdentity() {
+  const identity = randomUUID();
+  await writeFile(databaseCacheIdentityPath(), identity, { mode: 0o600 });
+  return identity;
 }
 
 function sanitizeError(error, secret = "") {
@@ -764,6 +787,7 @@ function registerIpc() {
       message: lastError,
       configured: connection?.mode === "local" || Boolean(connection?.connectionString),
       connectionLabel: connection?.mode === "supabase" ? new URL(connection.supabaseUrl).hostname : connection?.mode === "postgres" ? "PostgreSQL" : "Local database",
+      databaseCacheIdentity,
       update: updateState,
     };
   });
@@ -812,6 +836,7 @@ function registerIpc() {
         throw error;
       }
       connection = nextConfig;
+      databaseCacheIdentity = await rotateDatabaseCacheIdentity();
       backend = {
         mode: nextConfig.mode,
         status: result.status || "ready",
@@ -893,6 +918,7 @@ async function shutdown() {
 async function startApp() {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) throw new Error("Windows secure storage is unavailable. Desktop credentials cannot be saved safely.");
   connection = await loadConfig();
+  databaseCacheIdentity = await loadDatabaseCacheIdentity();
   if (!app.isPackaged) console.log(`[desktop] Starting database mode: ${connection.mode}`);
   if (!connection.jwtSecret) {
     connection.jwtSecret = randomBytes(32).toString("base64url");

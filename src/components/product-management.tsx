@@ -46,7 +46,7 @@ import {
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchCachedQuery } from "@/lib/query-cache";
+import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
@@ -305,6 +305,8 @@ export function ProductManagement({
   const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
+  const catalogRevision = useQueryDomainRevision("catalog");
+  const catalogCostRevision = useQueryDomainRevision("catalog_costs");
   const [rows, setRows] = useState<Product[]>([]);
   const [lists, setLists] = useState<PriceList[]>([]);
   const [componentOptions, setComponentOptions] = useState<Product[]>([]);
@@ -525,6 +527,7 @@ export function ProductManagement({
                 count: total,
               };
             },
+            { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
           ),
           fetchCachedQuery(
             queryClient,
@@ -563,6 +566,7 @@ export function ProductManagement({
                 inventory_capital: number | null;
               };
             },
+            { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
           ),
           fetchCachedQuery(
             queryClient,
@@ -621,7 +625,7 @@ export function ProductManagement({
       window.clearTimeout(timer);
       window.removeEventListener("popstate", syncFromUrl);
     };
-  }, [load]);
+  }, [catalogCostRevision, catalogRevision, load]);
   useEffect(() => {
     if (!detailProductId) {
       setDetailProduct(null);
@@ -645,11 +649,11 @@ export function ProductManagement({
     setDetailProduct(null);
     setDetailProductError("");
     setDetailProductLoading(true);
-    void queryClient
-      .fetchQuery({
-        queryKey: ["product-detail-modal", detailProductId, canViewCost],
-        staleTime: 30_000,
-        queryFn: async () => {
+    void fetchCachedQuery(
+      queryClient,
+      supabase,
+      ["product-detail-modal", detailProductId, canViewCost],
+      async () => {
           const result = await supabase
             .from("products")
             .select(
@@ -664,8 +668,9 @@ export function ProductManagement({
             result.data as unknown as Product,
           ]);
           return product ?? null;
-        },
-      })
+      },
+      { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
+    )
       .then((product) => {
         if (!active) return;
         if (product) setDetailProduct(product);
@@ -689,7 +694,16 @@ export function ProductManagement({
     return () => {
       active = false;
     };
-  }, [canViewCost, detailProductId, loading, queryClient, rows, supabase]);
+  }, [
+    canViewCost,
+    catalogCostRevision,
+    catalogRevision,
+    detailProductId,
+    loading,
+    queryClient,
+    rows,
+    supabase,
+  ]);
   useEffect(() => {
     if (!addMenuOpen) return;
     function closeAddMenu(event: PointerEvent) {
@@ -1512,6 +1526,7 @@ export function ProductManagement({
           if (result.error) throw result.error;
           return result.data;
         },
+        { domains: ["catalog", "orders"] },
       );
     } catch (caught) {
       statsError =
@@ -1840,6 +1855,7 @@ export function ProductManagement({
               if (result.error) throw result.error;
               return result.data;
             },
+            { domains: canViewCost ? ["catalog", "catalog_costs", "orders"] : ["catalog", "orders"] },
           ),
           loadAllFilteredProducts(),
         ]);
