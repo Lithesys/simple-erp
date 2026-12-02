@@ -58,7 +58,11 @@ jobs:
           $metadataPath = Join-Path $installer.DirectoryName 'latest.yml'
           if (Test-Path -LiteralPath $metadataPath) {
             $metadata = Get-Content -LiteralPath $metadataPath -Raw
-            $metadata = $metadata.Replace($installer.Name, $installerName)
+            $metadata = [regex]::Replace(
+              $metadata,
+              'ERP-Setup-[0-9A-Za-z.-]+\.exe',
+              $installerName
+            )
             Set-Content -LiteralPath $metadataPath -Value $metadata -NoNewline
           }
           if ($installer.Name -ne $installerName) {
