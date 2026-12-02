@@ -248,6 +248,7 @@ export function OrdersManagement({
   const filterApplyTimerRef = useRef<number | null>(null);
   const filterDraftRevisionRef = useRef(0);
   const loadRequestIdRef = useRef(0);
+  const loadedDomainRevisionsRef = useRef<string | null>(null);
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -720,7 +721,9 @@ export function OrdersManagement({
         nextSort,
       );
     }
+    const domainRevisions = `${ordersRevision}|${orderCostRevision}`;
     if (!initialLoad.current) {
+      loadedDomainRevisionsRef.current = domainRevisions;
       const timer = window.setTimeout(() => {
         initialLoad.current = true;
         readUrlState();
@@ -731,7 +734,13 @@ export function OrdersManagement({
         window.removeEventListener("popstate", readUrlState);
       };
     }
-    readUrlState();
+    // `load` changes identity when its page/filter state updates. Reload only
+    // when the server revision actually changes; otherwise setting the loaded
+    // filters creates a new `load` callback and would start an endless loop.
+    if (loadedDomainRevisionsRef.current !== domainRevisions) {
+      loadedDomainRevisionsRef.current = domainRevisions;
+      readUrlState();
+    }
     window.addEventListener("popstate", readUrlState);
     return () => window.removeEventListener("popstate", readUrlState);
   }, [canViewProfit, isMobileRoute, load, orderCostRevision, ordersRevision, setSort, sort]);

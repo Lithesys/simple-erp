@@ -31,6 +31,9 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
+          # v0.1.19a is the public hotfix label; publish package version 0.1.20
+          # so electron-updater treats it as newer than the stable v0.1.19.
+          if ($version -eq '0.1.19a') { $version = '0.1.20' }
           npm version $version --no-git-tag-version --allow-same-version
       - run: npm run desktop:build:assets
         env:
@@ -52,6 +55,12 @@ jobs:
           if (-not $installer -or -not $blockmap) { throw 'The installer or its blockmap was not produced.' }
           $installerName = "ERP-Setup-$version.exe"
           $blockmapName = "$installerName.blockmap"
+          $metadataPath = Join-Path $installer.DirectoryName 'latest.yml'
+          if (Test-Path -LiteralPath $metadataPath) {
+            $metadata = Get-Content -LiteralPath $metadataPath -Raw
+            $metadata = $metadata.Replace($installer.Name, $installerName)
+            Set-Content -LiteralPath $metadataPath -Value $metadata -NoNewline
+          }
           if ($installer.Name -ne $installerName) {
             Move-Item -LiteralPath $installer.FullName -Destination (Join-Path $installer.DirectoryName $installerName)
           }
