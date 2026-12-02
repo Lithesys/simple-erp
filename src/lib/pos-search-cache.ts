@@ -272,11 +272,14 @@ export async function syncPosSearchData(
   products: Product[],
   priceLists: PriceList[],
   refreshCustomers = true,
+  syncedCustomers?: Customer[],
 ) {
   const previous = await readPosSearchCache(userId);
-  let customers = previous?.customers ?? [];
+  let customers = syncedCustomers ?? previous?.customers ?? [];
   let customersSavedAt = previous?.customersSavedAt ?? previous?.savedAt ?? 0;
-  if (refreshCustomers || !previous) {
+  if (syncedCustomers) {
+    customersSavedAt = Date.now();
+  } else if (refreshCustomers || !previous) {
     customers = [];
     for (let offset = 0; ; offset += 100) {
       const result = await supabase.rpc("search_customers", {

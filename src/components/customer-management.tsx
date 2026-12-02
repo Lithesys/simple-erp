@@ -22,7 +22,7 @@ import {
 import { useRef } from "react";
 import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
-import { fetchCachedQuery } from "@/lib/query-cache";
+import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import {
   DataExportFieldModal,
@@ -53,6 +53,7 @@ export function CustomerManagement({
   const detailModal = useEntityDetailId();
   const supabase = createClient();
   const queryClient = useQueryClient();
+  const customerDataRevision = useQueryDomainRevision("customers");
   const [rows, setRows] = useState<Customer[]>([]);
   const [query, setQuery] = usePreference("customers.search", "");
   const debouncedQuery = useDebounce(query);
@@ -185,6 +186,7 @@ export function CustomerManagement({
     finishInitialLoad,
     page,
     revision,
+    customerDataRevision,
     sort,
   ]);
 

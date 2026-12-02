@@ -33,6 +33,8 @@ async function clearDatabaseScopedBrowserState() {
   }
   const { clearAllPosSearchCache } = await import("@/lib/pos-search-cache");
   await clearAllPosSearchCache();
+  const { clearAllIndexedQueryCache } = await import("@/lib/query-cache");
+  await clearAllIndexedQueryCache();
 }
 
 export function DesktopDatabaseSettings({
@@ -157,6 +159,8 @@ export function DesktopDatabaseSettings({
         recovery,
       );
       if (!result?.ok) throw new Error("Unable to switch databases.");
+      const { announceDesktopDatabaseSwitch } = await import("@/lib/query-cache");
+      announceDesktopDatabaseSwitch();
       await auth.signOut({ scope: "local" }).catch(() => undefined);
       await clearDatabaseScopedBrowserState();
       for (const cookie of document.cookie.split(";")) {

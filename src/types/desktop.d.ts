@@ -59,5 +59,6 @@ export interface DesktopState {
   message: string;
   configured: boolean;
   connectionLabel: string;
+  databaseCacheIdentity: string;
   update: DesktopUpdateState;
 }
