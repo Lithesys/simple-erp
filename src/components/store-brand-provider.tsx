@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { AuthChangeEvent } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 
 const LEGACY_STORE_NAME_STORAGE_KEY = "erp-preference:app:v1:storeName";
@@ -217,7 +218,13 @@ export function StoreBrandProvider({
     void loadStoreName();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
+      if (
+        event !== "SIGNED_IN" &&
+        event !== "SIGNED_OUT" &&
+        event !== "USER_UPDATED"
+      )
+        return;
       window.setTimeout(() => void loadStoreName(), 0);
     });
 
