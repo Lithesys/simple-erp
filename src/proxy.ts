@@ -18,7 +18,7 @@ export async function proxy(request: NextRequest) {
     },
   });
   try {
-    await supabase.auth.getUser();
+    await supabase.auth.getClaims();
   } catch {
     // Keep the login and desktop recovery screens available during outages.
   }
