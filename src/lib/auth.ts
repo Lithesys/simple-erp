@@ -12,9 +12,14 @@ type UserPermissions = {
   can: (permission: Permission) => boolean;
 };
 
+const USER_PERMISSIONS_CACHE_MS = 3_000;
 const userPermissionsRequests = new Map<
   string,
   Promise<UserPermissions | null>
+>();
+const userPermissionsCache = new Map<
+  string,
+  { value: UserPermissions | null; expiresAt: number }
 >();
 
 export async function getUserPermissions({
@@ -26,6 +31,9 @@ export async function getUserPermissions({
       data: { session },
     } = await supabase.auth.getSession();
     const requestKey = session?.user.id ?? "anonymous";
+    const cached = userPermissionsCache.get(requestKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.value;
+
     let request = userPermissionsRequests.get(requestKey);
     if (!request) {
       request = (async () => {
@@ -46,7 +54,17 @@ export async function getUserPermissions({
           can: (permission: Permission) =>
             (data[0].permissions as Permission[]).includes(permission),
         };
-      })().finally(() => userPermissionsRequests.delete(requestKey));
+      })()
+        .then((value) => {
+          // The app shell and the route page both request access during mount.
+          // Share the result briefly to avoid duplicate auth and RPC traffic.
+          userPermissionsCache.set(requestKey, {
+            value,
+            expiresAt: Date.now() + USER_PERMISSIONS_CACHE_MS,
+          });
+          return value;
+        })
+        .finally(() => userPermissionsRequests.delete(requestKey));
       userPermissionsRequests.set(requestKey, request);
     }
 
