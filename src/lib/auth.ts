@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/data/client";
 import type { Permission } from "@/lib/types";
-import type { User } from "@supabase/supabase-js";
+import type { AuthChangeEvent, User } from "@supabase/supabase-js";
 
 type UserPermissions = {
   user: User;
@@ -13,28 +13,41 @@ type UserPermissions = {
 };
 
 const USER_PERMISSIONS_CACHE_MS = 30_000;
-const userPermissionsRequests = new Map<
-  string,
-  Promise<UserPermissions | null>
->();
-const userPermissionsCache = new Map<
-  string,
-  { value: UserPermissions | null; expiresAt: number }
->();
+let userPermissionsRequest: Promise<UserPermissions | null> | null = null;
+let userPermissionsRequestEpoch = -1;
+let userPermissionsEpoch = 0;
+let userPermissionsCache: {
+  value: UserPermissions | null;
+  expiresAt: number;
+} | null = null;
+let authListenerAttached = false;
+
+function clearUserPermissionsCache() {
+  userPermissionsEpoch += 1;
+  userPermissionsCache = null;
+}
 
 export async function getUserPermissions({
   throwOnError = false,
 }: { throwOnError?: boolean } = {}) {
   const supabase = createClient();
   try {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const requestKey = session?.user.id ?? "anonymous";
-    const cached = userPermissionsCache.get(requestKey);
+    if (!authListenerAttached) {
+      supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT")
+          clearUserPermissionsCache();
+      });
+      authListenerAttached = true;
+    }
+
+    const cached = userPermissionsCache;
     if (cached && cached.expiresAt > Date.now()) return cached.value;
 
-    let request = userPermissionsRequests.get(requestKey);
+    const requestEpoch = userPermissionsEpoch;
+    let request =
+      userPermissionsRequestEpoch === requestEpoch
+        ? userPermissionsRequest
+        : null;
     if (!request) {
       request = (async () => {
         const {
@@ -56,16 +69,21 @@ export async function getUserPermissions({
         };
       })()
         .then((value) => {
-          // The app shell and the route page both request access during mount.
-          // Share the result briefly to avoid duplicate auth and RPC traffic.
-          userPermissionsCache.set(requestKey, {
-            value,
-            expiresAt: Date.now() + USER_PERMISSIONS_CACHE_MS,
-          });
+          // AppFrame and route pages share the same access lookup during mount
+          // and navigation instead of repeating Auth and RPC requests.
+          if (requestEpoch === userPermissionsEpoch)
+            userPermissionsCache = {
+              value,
+              expiresAt: Date.now() + USER_PERMISSIONS_CACHE_MS,
+            };
           return value;
         })
-        .finally(() => userPermissionsRequests.delete(requestKey));
-      userPermissionsRequests.set(requestKey, request);
+        .finally(() => {
+          if (userPermissionsRequest === request)
+            userPermissionsRequest = null;
+        });
+      userPermissionsRequest = request;
+      userPermissionsRequestEpoch = requestEpoch;
     }
 
     return await request;
