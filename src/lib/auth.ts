@@ -12,7 +12,7 @@ type UserPermissions = {
   can: (permission: Permission) => boolean;
 };
 
-const USER_PERMISSIONS_CACHE_MS = 3_000;
+const USER_PERMISSIONS_CACHE_MS = 30_000;
 const userPermissionsRequests = new Map<
   string,
   Promise<UserPermissions | null>
