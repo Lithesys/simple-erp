@@ -46,6 +46,7 @@ import {
 import { customerValues, type Customer } from "@/lib/customers";
 import { changedFieldPatch } from "@/lib/partial-update";
 import { usePrintTemplates } from "@/lib/use-print-templates";
+import { useAutoCloseCompletedOrderSetting } from "@/lib/system-settings";
 
 type Receipt = {
   order_no: string;
@@ -81,6 +82,8 @@ export function PointOfSale({
   canUpdateCustomer: boolean;
 }) {
   const { access } = useUserAccess();
+  const [autoCloseCompletedOrder, , autoCloseSettingReady] =
+    useAutoCloseCompletedOrderSetting(access?.user.id ?? null);
   const { ensureLoaded: ensurePrintTemplateLoaded } = usePrintTemplates();
   const pathname = usePathname();
   const isMobileRoute = pathname.startsWith("/mobile/");
@@ -91,6 +94,7 @@ export function PointOfSale({
     isReady: orderTabsReady,
     setTabActivityBusy,
     createOrder,
+    completeOrder,
     updateOrder,
   } = usePosOrderTabs();
   const supabase = createClient();
@@ -556,10 +560,9 @@ export function PointOfSale({
     [printableReceipt.items],
   );
 
-  const printAfterTemplateIsReady = useCallback(() => {
-    void ensurePrintTemplateLoaded()
-      .catch(() => undefined)
-      .then(() => printPage());
+  const printAfterTemplateIsReady = useCallback(async () => {
+    await ensurePrintTemplateLoaded().catch(() => undefined);
+    await printPage();
   }, [ensurePrintTemplateLoaded]);
 
   async function pay(values: SaleFormValues) {
@@ -706,7 +709,15 @@ export function PointOfSale({
     toast.success("Thanh toán thành công · " + result.order_no, {
       autoClose: 2000,
     });
-    window.setTimeout(printAfterTemplateIsReady, 300);
+    window.setTimeout(() => {
+      void (async () => {
+        await printAfterTemplateIsReady();
+        completeOrder(
+          activeOrderId,
+          autoCloseSettingReady && autoCloseCompletedOrder,
+        );
+      })();
+    }, 300);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["pos-products"] }),
       queryClient.invalidateQueries({ queryKey: ["purchase-products"] }),

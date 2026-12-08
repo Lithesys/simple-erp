@@ -2,6 +2,7 @@
 
 import { AppInput } from "@/components/app-input";
 import {
+  useAutoCloseCompletedOrderSetting,
   useAutoPrintSetting,
   useSilentPrintSetting,
 } from "@/lib/system-settings";
@@ -19,6 +20,8 @@ export function SystemSettingsPage() {
   const [autoPrint, setAutoPrint, ready] = useAutoPrintSetting(
     access?.user.id ?? null,
   );
+  const [autoCloseCompletedOrder, setAutoCloseCompletedOrder, autoCloseReady] =
+    useAutoCloseCompletedOrderSetting(access?.user.id ?? null);
   const [silentPrint, setSilentPrint, silentPrintReady] =
     useSilentPrintSetting();
 
@@ -69,6 +72,33 @@ export function SystemSettingsPage() {
         <p className="system-settings-note">
           Tên cửa hàng được lưu trong cơ sở dữ liệu chung và hiển thị trên các
           thiết bị cùng kết nối.
+        </p>
+      </div>
+      <div className="card system-settings-card">
+        <h2>Cài đặt tab hóa đơn</h2>
+        <label className="system-setting-row">
+          <span className="system-setting-copy">
+            <strong>Tự động xoá tab khi hoàn thành đơn hàng</strong>
+            <span>
+              Sau khi thanh toán thành công, tự đóng tab hóa đơn vừa hoàn thành.
+              Nếu chỉ còn một tab thì giữ nguyên; ứng dụng chuyển sang tab bán
+              hàng được dùng gần đây nhất.
+            </span>
+          </span>
+          <AppInput
+            type="checkbox"
+            className="system-setting-checkbox"
+            aria-label="Tự động xoá tab khi hoàn thành đơn hàng"
+            checked={autoCloseCompletedOrder}
+            disabled={!autoCloseReady}
+            onChange={(event) =>
+              setAutoCloseCompletedOrder(event.target.checked)
+            }
+          />
+        </label>
+        <p className="system-settings-note">
+          Tùy chọn này được lưu trên thiết bị cho tài khoản hiện tại. Khi tắt,
+          tab vẫn được giữ lại như trước.
         </p>
       </div>
       <div className="card system-settings-card">

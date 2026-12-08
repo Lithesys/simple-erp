@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 const AUTO_PRINT_STORAGE_PREFIX = "erp-preference:system:v1:autoPrint:";
+const AUTO_CLOSE_COMPLETED_ORDER_PREFIX =
+  "erp-preference:system:v1:autoCloseCompletedOrder:";
 const SILENT_PRINT_STORAGE_KEY = "erp-preference:system:v1:silentPrint";
 
 export function getSilentPrintSetting() {
@@ -65,6 +67,42 @@ export function useAutoPrintSetting(userId: string | null) {
       localStorage.setItem(storageKey, JSON.stringify(enabled));
     } catch {
       // A browser storage limit should not block settings or invoice editing.
+    }
+  }, [enabled, loadedStorageKey, storageKey]);
+
+  return [
+    enabled,
+    setEnabled,
+    Boolean(storageKey && loadedStorageKey === storageKey),
+  ] as const;
+}
+
+export function useAutoCloseCompletedOrderSetting(userId: string | null) {
+  const [enabled, setEnabled] = useState(false);
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null);
+  const storageKey = userId
+    ? `${AUTO_CLOSE_COMPLETED_ORDER_PREFIX}${userId}`
+    : null;
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      // Hydrate the device preference after server markup is rendered.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEnabled(saved === "true");
+    } catch {
+      setEnabled(false);
+    }
+    setLoadedStorageKey(storageKey);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!storageKey || loadedStorageKey !== storageKey) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(enabled));
+    } catch {
+      // Keep the setting usable for this session if browser storage is unavailable.
     }
   }, [enabled, loadedStorageKey, storageKey]);
 

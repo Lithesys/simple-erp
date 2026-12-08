@@ -51,6 +51,7 @@ type PosOrderTabsContextValue = {
   activateOrder: (id: string) => void;
   createOrder: () => void;
   closeOrder: (id: string) => void;
+  completeOrder: (id: string, autoClose: boolean) => void;
   updateOrder: (id: string, values: PosOrderValues) => void;
 };
 
@@ -77,6 +78,17 @@ function createInitialOrderState(): OrderState {
     nextOrderNumber: 2,
     orders: [firstOrder],
   };
+}
+
+function lowestAvailableOrderNumber(orders: PosOrderDraft[]) {
+  const used = new Set(
+    orders
+      .map((order) => Number(order.name.match(/\d+$/)?.[0]))
+      .filter((number) => Number.isInteger(number) && number > 0),
+  );
+  let number = 1;
+  while (used.has(number)) number += 1;
+  return number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -146,22 +158,12 @@ function readSavedOrders(userId: string): OrderState {
       : [];
     if (!orders.length) return createInitialOrderState();
 
-    const maxOrderNumber = orders.reduce((max, order) => {
-      const number = Number(order.name.match(/\d+$/)?.[0] || 0);
-      return Math.max(max, number);
-    }, 0);
-    const requestedNextNumber =
-      typeof parsed.nextOrderNumber === "number" &&
-      Number.isFinite(parsed.nextOrderNumber)
-        ? parsed.nextOrderNumber
-        : 1;
-
     return {
       orders,
       activeOrderId: orders.some((order) => order.id === parsed.activeOrderId)
         ? (parsed.activeOrderId as string)
         : orders[0].id,
-      nextOrderNumber: Math.max(1, Math.ceil(requestedNextNumber), maxOrderNumber + 1),
+      nextOrderNumber: lowestAvailableOrderNumber(orders),
     };
   } catch {
     return createInitialOrderState();
@@ -177,6 +179,7 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
     "left" | "right"
   >("right");
   const initializedUserIdRef = useRef<string | null | undefined>(undefined);
+  const recentOrderIdsRef = useRef<string[]>(["draft-1"]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -187,7 +190,14 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       initializedUserIdRef.current = userId;
       setIsReady(false);
       setOwnerId(userId);
-      setState(userId ? readSavedOrders(userId) : createInitialOrderState());
+      const restored = userId ? readSavedOrders(userId) : createInitialOrderState();
+      setState(restored);
+      recentOrderIdsRef.current = [
+        restored.activeOrderId,
+        ...restored.orders
+          .map((order) => order.id)
+          .filter((id) => id !== restored.activeOrderId),
+      ];
       setBusy(false);
       setIsReady(true);
     };
@@ -240,6 +250,10 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       const nextIndex = state.orders.findIndex((order) => order.id === id);
       if (nextIndex < 0) return;
 
+      recentOrderIdsRef.current = [
+        id,
+        ...recentOrderIdsRef.current.filter((recentId) => recentId !== id),
+      ];
       setTransitionDirection(nextIndex > oldIndex ? "right" : "left");
       setState((current) => ({ ...current, activeOrderId: id }));
     },
@@ -248,19 +262,23 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
 
   const createOrder = useCallback(() => {
     if (isBusy) return;
-    const orderNumber = state.nextOrderNumber;
+    const orderNumber = lowestAvailableOrderNumber(state.orders);
     const order: PosOrderDraft = {
       ...createInitialOrderState().orders[0],
       id: crypto.randomUUID(),
       name: `Hóa đơn ${orderNumber}`,
     };
+    recentOrderIdsRef.current = [
+      order.id,
+      ...recentOrderIdsRef.current.filter((id) => id !== order.id),
+    ];
     setTransitionDirection("right");
     setState((current) => ({
       orders: [...current.orders, order],
       activeOrderId: order.id,
-      nextOrderNumber: Math.max(current.nextOrderNumber, orderNumber + 1),
+      nextOrderNumber: lowestAvailableOrderNumber([...current.orders, order]),
     }));
-  }, [isBusy, state.nextOrderNumber]);
+  }, [isBusy, state.orders]);
 
   const closeOrder = useCallback(
     (id: string) => {
@@ -272,6 +290,10 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
           closingIndex < state.orders.length - 1 ? "right" : "left",
         );
       }
+
+      recentOrderIdsRef.current = recentOrderIdsRef.current.filter(
+        (recentId) => recentId !== id,
+      );
 
       setState((current) => {
         const orders = current.orders.filter((order) => order.id !== id);
@@ -286,6 +308,37 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       });
     },
     [isBusy, state.orders, state.activeOrderId],
+  );
+
+  const completeOrder = useCallback(
+    (id: string, autoClose: boolean) => {
+      if (!autoClose || isBusy || state.orders.length <= 1) return;
+      const nextOrderId =
+        recentOrderIdsRef.current.find(
+          (recentId) =>
+            recentId !== id &&
+            state.orders.some((order) => order.id === recentId),
+        ) ?? state.orders.find((order) => order.id !== id)?.id;
+      if (!nextOrderId) return;
+      const currentIndex = state.orders.findIndex((order) => order.id === id);
+      const nextIndex = state.orders.findIndex(
+        (order) => order.id === nextOrderId,
+      );
+      recentOrderIdsRef.current = [
+        nextOrderId,
+        ...recentOrderIdsRef.current.filter(
+          (recentId) => recentId !== id && recentId !== nextOrderId,
+        ),
+      ];
+      setTransitionDirection(nextIndex > currentIndex ? "right" : "left");
+      setState((current) => {
+        if (current.orders.length <= 1) return current;
+        const orders = current.orders.filter((order) => order.id !== id);
+        if (!orders.some((order) => order.id === nextOrderId)) return current;
+        return { ...current, orders, activeOrderId: nextOrderId };
+      });
+    },
+    [isBusy, state.orders],
   );
 
   const updateOrder = useCallback(
@@ -314,6 +367,7 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       activateOrder,
       createOrder,
       closeOrder,
+      completeOrder,
       updateOrder,
     }),
     [
@@ -327,6 +381,7 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       activateOrder,
       createOrder,
       closeOrder,
+      completeOrder,
       updateOrder,
     ],
   );
