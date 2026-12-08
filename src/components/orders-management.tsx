@@ -1889,6 +1889,7 @@ export function OrdersManagement({
               start={draftFilters.from}
               end={draftFilters.to}
               ariaLabel="Lọc đơn hàng theo ngày"
+              popoverPlacement="anchor"
               onChange={changeDraftDates}
               calendarFooter={{
                 left: (

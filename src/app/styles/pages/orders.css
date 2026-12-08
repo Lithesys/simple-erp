@@ -260,7 +260,14 @@
 }
 .orders-filter-date {
   display: grid;
+  min-width: 0;
   gap: var(--form-label-gap);
+}
+.orders-filter-date .date-range-input,
+.orders-filter-date .date-range-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 .orders-filter-date > span {
   color: var(--text-secondary);

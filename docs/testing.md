@@ -14,7 +14,7 @@ Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch s�
 
 ## Quy trình kiểm thử trình duyệt
 
-1. Chạy `npm run dev` và dùng browser `@Chrome` được kết nối với ứng dụng ChatGPT desktop. Dùng Chrome profile do người dùng chọn cho bài kiểm thử.
+1. Chạy `npm run dev` và dùng ChatGPT để điều khiển trực tiếp tab trong Chrome (`@Chrome`/Chrome extension). Dùng Chrome profile do người dùng chọn cho bài kiểm thử; không điều khiển cửa sổ Chrome hoặc toàn bộ máy tính bằng thao tác desktop.
 2. Nếu `@Chrome` chưa xuất hiện trong menu `@`, bật Chrome trong Settings > Computer Use và dùng profile đã cài ChatGPT extension. Xem [hướng dẫn thiết lập Chrome](https://learn.chatgpt.com/docs/chrome-extension). Không sao chép cookie, session hoặc credentials giữa các profile.
 3. Chỉ dùng Browser Use CLI khi người dùng yêu cầu rõ hoặc `@Chrome` không khả dụng. Không dùng Playwright làm mặc định cho browser test của repo này.
 4. Đăng nhập tự động theo vai trò bằng URL `http://localhost:3000/login?local-test=admin` và `http://localhost:3000/login?local-test=employee`. Trong development, máy chủ đọc các biến `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT` và `LOCAL_TEST_PASSWORD` từ môi trường; không yêu cầu Louis nhập hay gửi thông tin đăng nhập. Luồng này chỉ hoạt động trên localhost khi chạy `npm run dev`; endpoint trả 404 ngoài development, không trả username/mật khẩu ra trình duyệt và chỉ trả token phiên để ứng dụng mở phiên đăng nhập. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.

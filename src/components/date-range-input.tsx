@@ -4,7 +4,7 @@ import { AppInput } from "@/components/app-input";
 import { getDateRangePresets } from "@/lib/date-range-presets";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { vi } from "react-day-picker/locale/vi";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 type DateRangeInputProps = {
@@ -15,6 +15,7 @@ type DateRangeInputProps = {
   ariaLabel: string;
   className?: string;
   calendarFooter?: { left: ReactNode; right: ReactNode };
+  popoverPlacement?: "center" | "anchor";
 };
 
 function parseDate(value: string) {
@@ -43,11 +44,13 @@ export function DateRangeInput({
   ariaLabel,
   className = "field date-range-field",
   calendarFooter,
+  popoverPlacement = "center",
 }: DateRangeInputProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [mobile, setMobile] = useState(false);
+  const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
 
   useEffect(() => {
     const sync = () => setMobile(window.matchMedia("(max-width: 600px)").matches);
@@ -70,6 +73,26 @@ export function DateRangeInput({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open || popoverPlacement !== "anchor") return;
+
+    const updatePosition = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(840, window.innerWidth - 24);
+      const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+      setPopoverPosition({ top: rect.bottom + 6, left, right: "auto", transform: "none" });
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, popoverPlacement]);
+
   const initialRange = { from: parseDate(start), to: parseDate(end) };
   const apply = () => {
     if (!draft?.from || !draft.to) return;
@@ -82,7 +105,7 @@ export function DateRangeInput({
   };
 
   const popover = open && (
-    <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} role="dialog" aria-label={ariaLabel}>
+    <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
       <div className="date-range-preset-list">
         {getDateRangePresets().map((preset) => (
           <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
