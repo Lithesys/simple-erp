@@ -1,9 +1,9 @@
 "use client";
 
 import { AppInput } from "@/components/app-input";
-import { getDateRangePresets } from "@/lib/date-range-presets";
+import type { DateRangePreset } from "@/lib/date-range-presets";
 import type { DateRange, DayPickerProps } from "react-day-picker";
-import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const LazyDayPicker = lazy(async () => {
@@ -63,11 +63,21 @@ export function DateRangeInput({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [mobile, setMobile] = useState(shouldUseNativeDateInputs);
+  const [presets, setPresets] = useState<DateRangePreset[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
-  const presets = useMemo(
-    () => (open ? getDateRangePresets() : []),
-    [open],
-  );
+
+  useEffect(() => {
+    if (!open || mobile) return;
+
+    let cancelled = false;
+    void import("@/lib/date-range-presets").then(({ getDateRangePresets }) => {
+      if (!cancelled) setPresets(getDateRangePresets());
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, mobile]);
 
   useEffect(() => {
     const sync = () => setMobile(shouldUseNativeDateInputs());
@@ -130,18 +140,20 @@ export function DateRangeInput({
       to,
     }));
   };
-  const choosePreset = (preset: ReturnType<typeof getDateRangePresets>[number]) => {
+  const choosePreset = (preset: DateRangePreset) => {
     onChange(preset.start, preset.end);
     setOpen(false);
   };
 
   const popover = open && (
     <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
-      <div className="date-range-preset-list">
-        {presets.map((preset) => (
-          <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
-        ))}
-      </div>
+      {!mobile && presets.length > 0 && (
+        <div className="date-range-preset-list">
+          {presets.map((preset) => (
+            <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
+          ))}
+        </div>
+      )}
       {mobile ? (
         <div className="date-range-mobile-fields">
           <label>
