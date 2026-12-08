@@ -67,11 +67,14 @@ export function DateRangeInput({
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
 
   useEffect(() => {
-    if (!open || mobile) return;
+    if (!open) return;
 
     let cancelled = false;
-    void import("@/lib/date-range-presets").then(({ getDateRangePresets }) => {
-      if (!cancelled) setPresets(getDateRangePresets());
+    const loadPresets = mobile
+      ? import("@/lib/date-range-gregorian-presets").then(({ getGregorianDateRangePresets }) => getGregorianDateRangePresets())
+      : import("@/lib/date-range-presets").then(({ getDateRangePresets }) => getDateRangePresets());
+    void loadPresets.then((nextPresets) => {
+      if (!cancelled) setPresets(nextPresets);
     });
 
     return () => {
@@ -144,12 +147,15 @@ export function DateRangeInput({
     onChange(preset.start, preset.end);
     setOpen(false);
   };
+  const visiblePresets = mobile
+    ? presets.filter((preset) => !preset.label.includes("âm lịch"))
+    : presets;
 
   const popover = open && (
     <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
-      {!mobile && presets.length > 0 && (
+      {visiblePresets.length > 0 && (
         <div className="date-range-preset-list">
-          {presets.map((preset) => (
+          {visiblePresets.map((preset) => (
             <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
           ))}
         </div>
