@@ -2,22 +2,22 @@
 
 ## Tài khoản và dữ liệu
 
-Đặt các biến sau trong `.env.local`; tài khoản admin và nhân viên dùng chung mật khẩu:
+Luồng đăng nhập test tự đọc tài khoản từ môi trường của `npm run dev`. Ưu tiên dùng các biến có sẵn trong `.env`; admin và nhân viên dùng chung mật khẩu:
 
 ```dotenv
-LOCAL_TEST_ADMIN_ACCOUNT=
-LOCAL_TEST_EMPLOYEE_ACCOUNT=
-LOCAL_TEST_PASSWORD=
+TEST_ADMIN_EMAIL=
+TEST_EMPLOYEE_EMAIL=
+TEST_PWD=
 ```
 
-Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch sử, log, ảnh chụp hoặc commit. Không copy cookie giữa các hồ sơ trình duyệt. Chỉ dùng các tài khoản kiểm thử trên dữ liệu hiện có; không tạo, sửa hoặc xóa dữ liệu.
+Nếu chưa có các biến trên, có thể dùng tên thay thế trong `.env.local`: `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT` và `LOCAL_TEST_PASSWORD`. Không đưa giá trị thật vào tài liệu, lệnh có thể lưu lịch sử, log, ảnh chụp hoặc commit. Không copy cookie giữa các hồ sơ trình duyệt. Chỉ dùng các tài khoản kiểm thử trên dữ liệu hiện có; không tạo, sửa hoặc xóa dữ liệu.
 
 ## Quy trình kiểm thử trình duyệt
 
 1. Chạy `npm run dev` và dùng ChatGPT để điều khiển trực tiếp tab trong Chrome (`@Chrome`/Chrome extension). Dùng Chrome profile do người dùng chọn cho bài kiểm thử; không điều khiển cửa sổ Chrome hoặc toàn bộ máy tính bằng thao tác desktop.
 2. Nếu `@Chrome` chưa xuất hiện trong menu `@`, bật Chrome trong Settings > Computer Use và dùng profile đã cài ChatGPT extension. Xem [hướng dẫn thiết lập Chrome](https://learn.chatgpt.com/docs/chrome-extension). Không sao chép cookie, session hoặc credentials giữa các profile.
 3. Chỉ dùng Browser Use CLI khi người dùng yêu cầu rõ hoặc `@Chrome` không khả dụng. Không dùng Playwright làm mặc định cho browser test của repo này.
-4. Đăng nhập tự động theo vai trò bằng URL `http://localhost:3000/login?local-test=admin` và `http://localhost:3000/login?local-test=employee`. Trong development, máy chủ đọc các biến `LOCAL_TEST_ADMIN_ACCOUNT`, `LOCAL_TEST_EMPLOYEE_ACCOUNT` và `LOCAL_TEST_PASSWORD` từ môi trường; không yêu cầu Louis nhập hay gửi thông tin đăng nhập. Luồng này chỉ hoạt động trên localhost khi chạy `npm run dev`; endpoint trả 404 ngoài development, không trả username/mật khẩu ra trình duyệt và chỉ trả token phiên để ứng dụng mở phiên đăng nhập. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
+4. Đăng nhập tự động theo vai trò bằng URL `http://localhost:3000/login?local-test=admin` và `http://localhost:3000/login?local-test=employee`. Trong development, máy chủ ưu tiên đọc `TEST_ADMIN_EMAIL`, `TEST_EMPLOYEE_EMAIL`, `TEST_PWD` (hoặc các biến thay thế `LOCAL_TEST_*`) từ môi trường; không yêu cầu Louis nhập hay gửi thông tin đăng nhập. Luồng này chỉ hoạt động trên localhost khi chạy `npm run dev`; endpoint trả 404 ngoài development, không trả username/mật khẩu ra trình duyệt và chỉ trả token phiên để ứng dụng mở phiên đăng nhập. Chờ quyền và dữ liệu tải xong trước khi đánh giá trang.
 5. Kiểm tra danh sách không còn skeleton tải; khi dữ liệu rỗng, xác nhận trạng thái rỗng được hiển thị thay cho skeleton.
 6. Kiểm tra các luồng chỉ đọc dưới đây. Quyền của tài khoản quyết định trang nào phải truy cập được.
 

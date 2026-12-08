@@ -2,10 +2,18 @@ import { NextResponse, type NextRequest } from "next/server";
 
 type TestRole = "admin" | "employee";
 
-const localTestAccounts: Record<TestRole, string> = {
-  admin: "LOCAL_TEST_ADMIN_ACCOUNT",
-  employee: "LOCAL_TEST_EMPLOYEE_ACCOUNT",
+const localTestAccounts: Record<TestRole, readonly string[]> = {
+  admin: ["TEST_ADMIN_EMAIL", "LOCAL_TEST_ADMIN_ACCOUNT"],
+  employee: ["TEST_EMPLOYEE_EMAIL", "LOCAL_TEST_EMPLOYEE_ACCOUNT"],
 };
+
+function getFirstConfiguredValue(names: readonly string[]) {
+  for (const name of names) {
+    const value = process.env[name]?.trim();
+    if (value) return value;
+  }
+  return undefined;
+}
 
 function isLocalSameOriginRequest(request: NextRequest) {
   if (process.env.NODE_ENV !== "development") return false;
@@ -40,11 +48,14 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
 
-    const username = process.env[localTestAccounts[body.role]];
-    const password = process.env.LOCAL_TEST_PASSWORD;
+    const username = getFirstConfiguredValue(localTestAccounts[body.role]);
+    const password = getFirstConfiguredValue([
+      "TEST_PWD",
+      "LOCAL_TEST_PASSWORD",
+    ]);
     if (!username || !password)
       return NextResponse.json(
-        { error: "Thiếu cấu hình tài khoản kiểm thử trong .env.local." },
+        { error: "Thiếu cấu hình tài khoản kiểm thử trong môi trường local." },
         { status: 503 },
       );
 
