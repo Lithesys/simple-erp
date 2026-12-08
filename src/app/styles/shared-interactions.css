@@ -81,7 +81,7 @@ select:not(:disabled),
 .date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 44px; --rdp-day-height: 44px; width: 100%; margin: 0 auto; }
 .date-range-day-picker .rdp-months { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-start; gap: 12px; }
 .date-range-day-picker .rdp-month { flex: 0 0 calc(50% - 6px); width: calc(50% - 6px); min-width: 0; }
-.date-range-day-picker .rdp-month_grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.date-range-day-picker .rdp-month_grid { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
 .date-range-day-picker .rdp-month_grid th,
 .date-range-day-picker .rdp-month_grid td { min-width: 0; padding: 0; }
 .date-range-day-picker .rdp-day { width: auto; height: 44px; }
