@@ -2,10 +2,23 @@
 
 import { AppInput } from "@/components/app-input";
 import { getDateRangePresets } from "@/lib/date-range-presets";
-import { DayPicker, type DateRange } from "react-day-picker";
-import { vi } from "react-day-picker/locale/vi";
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import type { DateRange, DayPickerProps } from "react-day-picker";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+
+const LazyDayPicker = lazy(async () => {
+  const [{ DayPicker }, { vi }] = await Promise.all([
+    import("react-day-picker"),
+    import("react-day-picker/locale/vi"),
+  ]);
+  return {
+    default: (props: DayPickerProps) => <DayPicker {...props} locale={vi} />,
+  };
+});
+
+function shouldUseNativeDateInputs() {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 600px), (pointer: coarse)").matches;
+}
 
 type DateRangeInputProps = {
   start: string;
@@ -49,7 +62,7 @@ export function DateRangeInput({
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
-  const [mobile, setMobile] = useState(false);
+  const [mobile, setMobile] = useState(shouldUseNativeDateInputs);
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
   const presets = useMemo(
     () => (open ? getDateRangePresets() : []),
@@ -57,7 +70,7 @@ export function DateRangeInput({
   );
 
   useEffect(() => {
-    const sync = () => setMobile(window.matchMedia("(max-width: 600px)").matches);
+    const sync = () => setMobile(shouldUseNativeDateInputs());
     sync();
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
@@ -99,9 +112,23 @@ export function DateRangeInput({
 
   const initialRange = { from: parseDate(start), to: parseDate(end) };
   const apply = () => {
-    if (!draft?.from || !draft.to) return;
+    if (!draft?.from || !draft.to || draft.from > draft.to) return;
     onChange(toIso(draft.from), toIso(draft.to));
     setOpen(false);
+  };
+  const updateDraftStart = (value: string) => {
+    const from = parseDate(value);
+    setDraft((current) => ({
+      from,
+      to: from && current?.to && from > current.to ? undefined : current?.to,
+    }));
+  };
+  const updateDraftEnd = (value: string) => {
+    const to = parseDate(value);
+    setDraft((current) => ({
+      from: to && current?.from && to < current.from ? undefined : current?.from,
+      to,
+    }));
   };
   const choosePreset = (preset: ReturnType<typeof getDateRangePresets>[number]) => {
     onChange(preset.start, preset.end);
@@ -115,21 +142,45 @@ export function DateRangeInput({
           <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
         ))}
       </div>
-      <DayPicker
-        mode="range"
-        locale={vi}
-        weekStartsOn={1}
-        numberOfMonths={mobile ? 1 : 2}
-        selected={draft}
-        onSelect={setDraft}
-        resetOnSelect
-        defaultMonth={initialRange.from ?? new Date()}
-        className="date-range-day-picker"
-      />
+      {mobile ? (
+        <div className="date-range-mobile-fields">
+          <label>
+            Từ ngày
+            <AppInput
+              type="date"
+              aria-label={`${ariaLabel} - từ ngày`}
+              value={draft?.from ? toIso(draft.from) : ""}
+              onChange={(event) => updateDraftStart(event.currentTarget.value)}
+            />
+          </label>
+          <label>
+            Đến ngày
+            <AppInput
+              type="date"
+              aria-label={`${ariaLabel} - đến ngày`}
+              value={draft?.to ? toIso(draft.to) : ""}
+              onChange={(event) => updateDraftEnd(event.currentTarget.value)}
+            />
+          </label>
+        </div>
+      ) : (
+        <Suspense fallback={<div className="date-range-calendar-loading">Đang mở lịch…</div>}>
+          <LazyDayPicker
+            mode="range"
+            weekStartsOn={1}
+            numberOfMonths={2}
+            selected={draft}
+            onSelect={setDraft}
+            resetOnSelect
+            defaultMonth={initialRange.from ?? new Date()}
+            className="date-range-day-picker"
+          />
+        </Suspense>
+      )}
       {calendarFooter && <div className="date-range-custom-footer">{calendarFooter.left}{calendarFooter.right}</div>}
       <div className="date-range-actions">
         <button type="button" className="btn-secondary" onClick={() => { onChange("", ""); setOpen(false); }}>Xóa</button>
-        <button type="button" className="btn-primary" disabled={!draft?.from || !draft.to} onClick={apply}>Áp dụng</button>
+        <button type="button" className="btn-primary" disabled={!draft?.from || !draft.to || draft.from > draft.to} onClick={apply}>Áp dụng</button>
       </div>
     </div>
   );

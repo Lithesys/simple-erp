@@ -77,6 +77,9 @@ select:not(:disabled),
 }
 .date-range-preset-list { display: flex; flex-wrap: wrap; gap: 3px; }
 .date-range-preset-list button, .date-range-actions button { min-height: 28px; padding: 3px 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-primary); font-size: 11px; white-space: nowrap; }
+.date-range-mobile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.date-range-mobile-fields label { display: grid; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 12px; }
+.date-range-mobile-fields input { width: 100%; min-width: 0; padding: 6px; font: inherit; font-size: 13px; }
 .date-range-custom-footer, .date-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .rdp-root.date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 30px; --rdp-day-height: 30px; --rdp-day_button-width: 28px; --rdp-day_button-height: 28px; --rdp-day_button-border-radius: 8px; --rdp-nav-height: 30px; width: 100%; margin: 0 auto; font-size: 13px; }
 .rdp-root.date-range-day-picker .rdp-day_button { width: 28px; height: 28px; padding: 0; border-radius: 8px; }
