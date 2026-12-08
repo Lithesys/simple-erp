@@ -57,4 +57,38 @@ describe("getDateRangePresets", () => {
     expect(thisLunarYear.start <= "2026-10-29").toBe(true);
     expect(thisLunarYear.end > "2026-10-29").toBe(true);
   });
+
+  it("finds lunar year ranges when the current date is before Lunar New Year", () => {
+    const presets = presetMap("2026-01-15T16:30:00.000Z");
+
+    expect(presets["Năm này (âm lịch)"]).toEqual({
+      start: "2025-01-29",
+      end: "2026-02-16",
+    });
+    expect(presets["Năm trước (âm lịch)"]).toEqual({
+      start: "2024-02-10",
+      end: "2025-01-28",
+    });
+  });
+
+  it("works on browsers without Array.findLastIndex", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Array.prototype, "findLastIndex");
+    Object.defineProperty(Array.prototype, "findLastIndex", {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      expect(presetMap("2026-01-15T16:30:00.000Z")["Năm này (âm lịch)"]).toEqual({
+        start: "2025-01-29",
+        end: "2026-02-16",
+      });
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(Array.prototype, "findLastIndex", descriptor);
+      } else {
+        Reflect.deleteProperty(Array.prototype, "findLastIndex");
+      }
+    }
+  });
 });

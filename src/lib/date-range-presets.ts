@@ -47,15 +47,21 @@ function getToday(now: Date) {
 
 function getLunarNewYearStarts(today: string) {
   const todayDate = fromIsoDate(today);
+  const currentYear = todayDate.getUTCFullYear();
   const starts: Date[] = [];
 
-  for (let offset = -740; offset <= 370; offset += 1) {
-    const date = addDays(todayDate, offset);
-    const parts = LUNAR_DATE_FORMATTER.formatToParts(date);
-    const month = parts.find((part) => part.type === "month")?.value;
-    const day = parts.find((part) => part.type === "day")?.value;
+  // Lunar New Year falls between January 21 and February 20. Scan only that
+  // window in nearby Gregorian years instead of formatting every day in a
+  // three-year range, which is expensive on lower-powered mobile browsers.
+  for (let year = currentYear - 2; year <= currentYear + 1; year += 1) {
+    for (let dayOffset = 0; dayOffset < 32; dayOffset += 1) {
+      const date = new Date(Date.UTC(year, 0, 20 + dayOffset));
+      const parts = LUNAR_DATE_FORMATTER.formatToParts(date);
+      const month = parts.find((part) => part.type === "month")?.value;
+      const day = parts.find((part) => part.type === "day")?.value;
 
-    if (month === "1" && day === "1") starts.push(date);
+      if (month === "1" && day === "1") starts.push(date);
+    }
   }
 
   return starts;
@@ -68,7 +74,10 @@ function getLunarYearRanges(today: string): LunarYearRanges {
 
   const starts = getLunarNewYearStarts(today);
   const todayDate = fromIsoDate(today);
-  const currentIndex = starts.findLastIndex((date) => date <= todayDate);
+  let currentIndex = -1;
+  for (let index = 0; index < starts.length; index += 1) {
+    if (starts[index] <= todayDate) currentIndex = index;
+  }
   const previousStart = starts[currentIndex - 1];
   const currentStart = starts[currentIndex];
   const nextStart = starts[currentIndex + 1];

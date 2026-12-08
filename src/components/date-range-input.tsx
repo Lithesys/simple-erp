@@ -4,7 +4,7 @@ import { AppInput } from "@/components/app-input";
 import { getDateRangePresets } from "@/lib/date-range-presets";
 import { DayPicker, type DateRange } from "react-day-picker";
 import { vi } from "react-day-picker/locale/vi";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 type DateRangeInputProps = {
@@ -51,6 +51,10 @@ export function DateRangeInput({
   const [draft, setDraft] = useState<DateRange | undefined>();
   const [mobile, setMobile] = useState(false);
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
+  const presets = useMemo(
+    () => (open ? getDateRangePresets() : []),
+    [open],
+  );
 
   useEffect(() => {
     const sync = () => setMobile(window.matchMedia("(max-width: 600px)").matches);
@@ -107,7 +111,7 @@ export function DateRangeInput({
   const popover = open && (
     <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
       <div className="date-range-preset-list">
-        {getDateRangePresets().map((preset) => (
+        {presets.map((preset) => (
           <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
         ))}
       </div>
