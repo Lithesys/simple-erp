@@ -29,7 +29,7 @@ import "./styles/pages/pos-mobile.css";
 import "./styles/mobile-overrides.css";
 import "./styles/mobile-card-states.css";
 import "react-toastify/dist/ReactToastify.css";
-import "daterangepicker/daterangepicker.css";
+import "react-day-picker/style.css";
 import "react-loading-skeleton/dist/skeleton.css";
 import "./styles/desktop-field-heights.css";
 import { ToastContainer } from "react-toastify";

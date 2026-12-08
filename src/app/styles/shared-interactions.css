@@ -65,14 +65,22 @@ select:not(:disabled),
   background: var(--surface);
 }
 
-.daterangepicker {
-  z-index: var(--z-modal-popover) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 10px !important;
-  color: var(--text-primary) !important;
-  font-family: var(--font-family) !important;
-  box-shadow: var(--shadow-card) !important;
+.date-range-input { position: relative; }
+.date-range-popover {
+  position: fixed;
+  z-index: var(--z-modal-popover);
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  display: grid; gap: 12px; width: max-content; max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px); overflow: auto; padding: 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text-primary); box-shadow: var(--shadow-card); font-family: var(--font-family);
 }
+.date-range-preset-list { display: flex; gap: 6px; overflow-x: auto; }
+.date-range-preset-list button, .date-range-actions button { min-height: 40px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-primary); white-space: nowrap; }
+.date-range-custom-footer, .date-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); margin: 0 auto; }
+.date-range-actions { justify-content: flex-end; }
+.date-range-actions button:disabled { opacity: .5; }
 .daterangepicker.opensleft::before,
 .daterangepicker.opensleft::after,
 .daterangepicker.opensright::before,
@@ -214,42 +222,8 @@ select:not(:disabled),
 }
 
 @media (max-width: 600px) {
-  .daterangepicker.show-calendar {
-    width: min(300px, calc(100vw - 20px)) !important;
-    max-width: calc(100vw - 20px) !important;
-  }
-  .daterangepicker .drp-calendar.right {
-    display: none !important;
-  }
-  .daterangepicker .drp-calendar.left {
-    float: none !important;
-    width: 100% !important;
-    max-width: 100%;
-    margin: 0 auto;
-    padding: 8px !important;
-  }
-  .daterangepicker .drp-calendar.left .calendar-table,
-  .daterangepicker .drp-calendar.left .calendar-table table {
-    width: 100%;
-  }
-  .daterangepicker .ranges {
-    float: none !important;
-    width: 100%;
-    margin: 0 !important;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .daterangepicker .ranges ul {
-    display: flex;
-    width: max-content !important;
-    max-width: none;
-    margin: 0;
-  }
-  .daterangepicker .ranges li {
-    flex: 0 0 auto;
-    padding: 10px 8px;
-    white-space: nowrap;
-  }
+  .date-range-popover--mobile { width: calc(100vw - 24px); }
+  .date-range-custom-footer { flex-wrap: wrap; }
 }
 .stock-tabs {
   display: flex;

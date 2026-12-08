@@ -97,6 +97,8 @@ export function getDateRangePresets(now = new Date()): DateRangePreset[] {
   const weekday = todayDate.getUTCDay();
   const weekStart = addDays(todayDate, -((weekday + 6) % 7));
   const monthStart = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth(), 1));
+  const previousMonthEnd = addDays(monthStart, -1);
+  const previousMonthStart = new Date(Date.UTC(previousMonthEnd.getUTCFullYear(), previousMonthEnd.getUTCMonth(), 1));
   const yearStart = new Date(Date.UTC(todayDate.getUTCFullYear(), 0, 1));
   const previousYearEnd = addDays(yearStart, -1);
   const previousYearStart = new Date(Date.UTC(previousYearEnd.getUTCFullYear(), 0, 1));
@@ -111,6 +113,7 @@ export function getDateRangePresets(now = new Date()): DateRangePreset[] {
     },
     { label: "Tuần này", start: toIsoDate(weekStart), end: today },
     { label: "Tháng này", start: toIsoDate(monthStart), end: today },
+    { label: "Tháng trước", start: toIsoDate(previousMonthStart), end: toIsoDate(previousMonthEnd) },
     {
       label: "Năm này (dương lịch)",
       start: toIsoDate(yearStart),
