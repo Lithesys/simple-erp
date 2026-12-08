@@ -75,7 +75,7 @@ select:not(:disabled),
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
   color: var(--text-primary); box-shadow: var(--shadow-card); font-family: var(--font-family);
 }
-.date-range-preset-list { display: flex; gap: 6px; overflow-x: auto; }
+.date-range-preset-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .date-range-preset-list button, .date-range-actions button { min-height: 40px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-primary); white-space: nowrap; }
 .date-range-custom-footer, .date-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 44px; --rdp-day-height: 44px; width: 100%; margin: 0 auto; }
@@ -229,6 +229,7 @@ select:not(:disabled),
 
 @media (max-width: 600px) {
   .date-range-popover--mobile { width: calc(100vw - 24px); padding: 12px; }
+  .date-range-popover--mobile .date-range-preset-list { flex-wrap: nowrap; overflow-x: auto; }
   .date-range-popover--mobile .date-range-day-picker { --rdp-day-width: min(42px, calc((100vw - 64px) / 7)); --rdp-day_button-width: min(40px, calc((100vw - 68px) / 7)); }
   .date-range-popover--mobile .rdp-months,
   .date-range-popover--mobile .rdp-month { width: 100%; }
