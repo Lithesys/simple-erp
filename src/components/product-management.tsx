@@ -1054,6 +1054,7 @@ export function ProductManagement({
       title: "Ngừng kinh doanh hàng hóa?",
       message: `Ngừng "${product.name}"? Lịch sử đơn hàng sẽ được giữ nguyên.`,
       confirmLabel: "Ngừng kinh doanh",
+      confirmVariant: "primary",
     });
   }
 
@@ -1072,6 +1073,7 @@ export function ProductManagement({
       title: "Kinh doanh lại hàng hóa?",
       message: `Mở bán lại "${product.name}"? Lịch sử hàng hóa sẽ được giữ nguyên.`,
       confirmLabel: "Kinh doanh lại",
+      confirmVariant: "primary",
     });
   }
 

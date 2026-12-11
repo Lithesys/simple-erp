@@ -1205,6 +1205,7 @@ export function PurchaseManagement({
       title: "Duyệt đơn nhập hàng?",
       message: `Duyệt ${order.purchase_no}? Số lượng hàng sẽ được cộng vào tồn kho.`,
       confirmLabel: "Duyệt và nhập kho",
+      confirmVariant: "primary",
     });
   }
 

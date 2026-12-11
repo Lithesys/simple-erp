@@ -1370,7 +1370,7 @@ export function StockCheckManagement({
             <div className="stock-check-form-footer">
               {(!formId || selected?.status === "draft") && (
                 <AppButton
-                  variant="default"
+                  variant="secondary"
                   type="button"
                   disabled={
                     busy ||
@@ -1569,7 +1569,7 @@ export function StockCheckManagement({
               </AppButton>
               {canExport && (
                 <AppButton
-                  variant="default"
+                  variant="primary"
                   type="button"
                   onClick={exportDetail}
                 >

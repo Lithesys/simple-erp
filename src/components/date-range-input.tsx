@@ -1,6 +1,7 @@
 "use client";
 
 import { AppInput } from "@/components/app-input";
+import { AppButton } from "@/components/app-button";
 import type { DateRangePreset } from "@/lib/date-range-presets";
 import type { DateRange, DayPickerProps } from "react-day-picker";
 import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
@@ -197,8 +198,24 @@ export function DateRangeInput({
       )}
       {calendarFooter && <div className="date-range-custom-footer">{calendarFooter.left}{calendarFooter.right}</div>}
       <div className="date-range-actions">
-        <button type="button" className="btn-secondary" onClick={() => { onChange("", ""); setOpen(false); }}>Xóa</button>
-        <button type="button" className="btn-primary" disabled={!draft?.from || !draft.to || draft.from > draft.to} onClick={apply}>Áp dụng</button>
+        <AppButton
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            onChange("", "");
+            setOpen(false);
+          }}
+        >
+          Xóa
+        </AppButton>
+        <AppButton
+          type="button"
+          variant="primary"
+          disabled={!draft?.from || !draft.to || draft.from > draft.to}
+          onClick={apply}
+        >
+          Áp dụng
+        </AppButton>
       </div>
     </div>
   );
