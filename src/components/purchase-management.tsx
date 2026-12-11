@@ -2,7 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-import { AppTable } from "@/components/app-table";
+import { AppTable, TableLoadingStatus } from "@/components/app-table";
 import { AppPagination } from "@/components/app-pagination";
 import { mergeClassNames } from "@/lib/class-names";
 
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
-import { formatQuantity, formatVnd } from "@/lib/format";
+import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { DataTable, type DataTableSort } from "@/components/data-table";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
@@ -75,6 +75,11 @@ type PurchaseOrder = {
   total?: number;
   product_search?: string;
 };
+
+function todayPurchaseDateRange() {
+  const today = todayLocal();
+  return { from: today, to: today };
+}
 type PurchaseLine = {
   id: string;
   product_id: string;
@@ -171,7 +176,8 @@ export function PurchaseManagement({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [retryKey, setRetryKey] = useState<string | null>(null);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const [query, setQuery] = usePreference("purchases.search", "");
   const [savedSort, setSort] = usePreference<DataTableSort | null>(
     "table.purchases.sort",
@@ -186,10 +192,8 @@ export function PurchaseManagement({
     "purchases.statuses",
     ["pending", "received"],
   );
-  const [createdAtRange, setCreatedAtRange] = usePreference<{
-    from: string;
-    to: string;
-  }>("purchases.createdAtRange", { from: "", to: "" });
+  const [createdAtRange, setCreatedAtRange, createdAtRangeReady] =
+    usePreference("purchases.createdAtRange", todayPurchaseDateRange());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterApplyTimerRef = useRef<number | null>(null);
   const [draftQuery, setDraftQuery] = useState(query);
@@ -199,6 +203,7 @@ export function PurchaseManagement({
   const filterRootRef = useRef<HTMLElement>(null);
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const [urlFiltersReady, setUrlFiltersReady] = useState(false);
+  const normalizedDateRangeRef = useRef(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
@@ -253,7 +258,7 @@ export function PurchaseManagement({
       productQuery: "",
       statuses: ["pending", "received"],
     });
-    updateCreatedAtRange({ from: "", to: "" });
+    updateCreatedAtRange(todayPurchaseDateRange());
   }
 
   const updateSort = useCallback(
@@ -311,10 +316,15 @@ export function PurchaseManagement({
               ? statuses
               : ["pending", "received"],
         );
-        setCreatedAtRange({
-          from: params.get("from") || "",
-          to: params.get("to") || "",
-        });
+        const hasDateParams = params.has("from") || params.has("to");
+        setCreatedAtRange(
+          hasDateParams
+            ? {
+                from: params.get("from") || "",
+                to: params.get("to") || "",
+              }
+            : todayPurchaseDateRange(),
+        );
       }
     };
     readUrlFilters(false);
@@ -326,6 +336,26 @@ export function PurchaseManagement({
       window.removeEventListener("popstate", onPopState);
     };
   }, [setCreatedAtRange, setProductFilterQuery, setQuery, setStatusFilters]);
+
+  useEffect(() => {
+    if (
+      !urlFiltersReady ||
+      !createdAtRangeReady ||
+      normalizedDateRangeRef.current
+    )
+      return;
+    normalizedDateRangeRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("from") || params.has("to")) return;
+    if (!createdAtRange.from && !createdAtRange.to)
+      setCreatedAtRange(todayPurchaseDateRange());
+  }, [
+    createdAtRange.from,
+    createdAtRange.to,
+    createdAtRangeReady,
+    setCreatedAtRange,
+    urlFiltersReady,
+  ]);
 
   useEffect(() => {
     if (!urlFiltersReady) return;
@@ -414,6 +444,7 @@ export function PurchaseManagement({
   const load = useCallback(async () => {
     const requestId = ++listRequestIdRef.current;
     setTableRequestBusy(true);
+    startLoading();
     try {
       const [productRows, orderRows] = await Promise.all([
         canCreate || canUpdate
@@ -510,6 +541,7 @@ export function PurchaseManagement({
     page,
     fetchPurchaseOrdersPage,
     queryClient,
+    startLoading,
     finishInitialLoad,
     supabase,
   ]);
@@ -1404,6 +1436,7 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list purchase-mobile-list">
+                  {refreshing && <TableLoadingStatus />}
                   <MobileTableToolbarMetrics
                     className="grid-cols-2"
                     metrics={[
@@ -1527,6 +1560,7 @@ export function PurchaseManagement({
               )}
               <div className="desktop-record-table">
                 <DataTable
+                  refreshing={refreshing}
                   storageKey="purchases"
                   onVisibleColumnsChange={setVisibleColumnKeys}
                   serverSort={{

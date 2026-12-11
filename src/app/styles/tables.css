@@ -140,6 +140,34 @@
   width: 100%;
   min-width: 0;
 }
+.app-table-loading {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-control);
+}
+.app-table-loading-indicator {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: app-table-loading-spin 700ms linear infinite;
+}
+@keyframes app-table-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-table-loading-indicator {
+    animation: none;
+  }
+}
 .app-table-toolbar {
   display: flex;
   min-width: 0;

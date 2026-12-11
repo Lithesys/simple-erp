@@ -47,7 +47,17 @@ export type AppTableRootProps = Omit<
   tools?: ReactNode;
   summary?: ReactNode;
   striped?: boolean;
+  refreshing?: boolean;
 };
+
+export function TableLoadingStatus() {
+  return (
+    <div className="app-table-loading" role="status" aria-live="polite">
+      <span className="app-table-loading-indicator" aria-hidden="true" />
+      <span>Đang cập nhật dữ liệu…</span>
+    </div>
+  );
+}
 
 function AppTableRoot({
   heading,
@@ -55,6 +65,7 @@ function AppTableRoot({
   tools,
   summary,
   striped = true,
+  refreshing = false,
   className = "",
   children,
   ...tableProps
@@ -81,8 +92,10 @@ function AppTableRoot({
           )}
         </div>
       )}
+      {refreshing && <TableLoadingStatus />}
       <table
         {...tableProps}
+        aria-busy={refreshing || undefined}
         className={mergeClassNames(
           "app-table",
           striped && "app-table--striped",

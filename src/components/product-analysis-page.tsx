@@ -739,6 +739,7 @@ export default function ProductAnalysisPage() {
           start={range.from}
           end={range.to}
           className="field date-range-field product-analysis-date-range"
+          containerClassName="product-analysis-date-range-input"
           ariaLabel="Khoảng thời gian phân tích hàng hóa"
           onChange={(from, to) => {
             setRange({ from, to });
@@ -900,6 +901,7 @@ export default function ProductAnalysisPage() {
             <LoadingSkeleton rows={5} />
           ) : (
             <DataTable
+              refreshing={tableQuery.isFetching && Boolean(tableQuery.data)}
               rows={productRows}
               columns={productColumns}
               rowKey={(product) => product.key}
@@ -943,7 +945,6 @@ export default function ProductAnalysisPage() {
               : showAll
                 ? "Toàn bộ hàng hóa"
                 : `Top ${formatQuantity(decileCount)} hàng hóa`}
-            {tableQuery.isFetching && tableQuery.data ? " · Đang cập nhật" : ""}
           </span>
           <div className="product-analysis-footer-actions">
             {!debouncedQuery && (

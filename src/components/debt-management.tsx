@@ -249,7 +249,8 @@ export function DebtManagement({
     setError("");
   }
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const canList = canRead || canUpdate || canDelete;
   const summaryFiltersComplete = Boolean(filterCustomer.id && filterItem);
   const canViewRows = canList || (canReport && summaryFiltersComplete);
@@ -315,6 +316,7 @@ export function DebtManagement({
       finishInitialLoad();
       return;
     }
+    startLoading();
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
@@ -362,6 +364,7 @@ export function DebtManagement({
     dateRangeReady,
     debouncedQuery,
     dateRange,
+    startLoading,
     finishInitialLoad,
     page,
     filterCustomer.id,
@@ -1209,6 +1212,7 @@ export function DebtManagement({
                 metrics={[{ label: "Số khoản nợ", value: displayedTotal }]}
               />
               <DataTable
+                refreshing={refreshing}
                 storageKey="debts"
                 serverSort={{
                   value: sort,

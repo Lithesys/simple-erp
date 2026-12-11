@@ -33,6 +33,13 @@ Tài liệu này là nguồn hướng dẫn bắt buộc cho mọi thay đổi t
 - Khi một URL hoặc chế độ xem cần ép tập cột hiển thị, truyền `initialVisible` và đặt `persistVisibleColumns={false}` để không ghi đè tùy chọn cột thông thường của người dùng. Giữ phạm vi cột trong `columns` nếu các cột khác phải luôn bị ẩn ở chế độ đó.
 - Chỉ đặt control đặc thù nghiệp vụ vào slot dùng chung. Logic quyền, export và hành vi nghiệp vụ vẫn thuộc màn hình hoặc module nghiệp vụ.
 
+### Trạng thái tải và làm mới
+
+- Dùng `LoadingSkeleton` cho lần tải đầu khi chưa có dữ liệu để hiển thị.
+- Khi lọc, sắp xếp hoặc tải lại sau khi đã có dữ liệu, giữ nguyên các dòng hiện tại và truyền `refreshing` cho `DataTable`/`AppTable`. Component chung hiển thị trạng thái cập nhật có thể truy cập và đánh dấu bảng `aria-busy`.
+- Nếu màn hình thay danh sách desktop bằng thẻ riêng trên mobile, hiển thị `TableLoadingStatus` trong danh sách thẻ khi đang cập nhật.
+- Không dùng trạng thái refresh để thay thế bảng đang có bằng skeleton; chỉ thay nội dung khi thực sự chưa có dữ liệu ban đầu.
+
 ## Khi component chung còn thiếu
 
 Nếu một mục ở trên chưa có component dùng chung phù hợp, trước tiên hãy tạo hoặc mở rộng component trong `src/components/`, ghi hợp đồng của nó tại [UI components](./components/README.md), rồi dùng component đó cho màn hình cần thay đổi trong cùng phạm vi công việc. Không hoàn tất tính năng mới bằng markup lặp lại theo trang trong khi component chung còn thiếu.

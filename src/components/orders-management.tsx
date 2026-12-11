@@ -53,6 +53,7 @@ import {
 import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
+import { TableLoadingStatus } from "@/components/app-table";
 import { usePreference } from "@/lib/preferences";
 import { useAutoPrintSetting } from "@/lib/system-settings";
 import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
@@ -405,7 +406,8 @@ export function OrdersManagement({
     profit: 0,
   });
   const [cancelling, setCancelling] = useState(false);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const [editing, setEditing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   useEffect(() => {
@@ -441,6 +443,7 @@ export function OrdersManagement({
       nextFilters: OrderFilters = filters,
       nextSort: DataTableSort = sort,
     ) => {
+      startLoading();
       const requestId = ++loadRequestIdRef.current;
       const draftRevisionAtStart = filterDraftRevisionRef.current;
       const urlPage = Math.max(1, nextPage);
@@ -646,6 +649,7 @@ export function OrdersManagement({
       canViewProfit,
       filters,
       finishInitialLoad,
+      startLoading,
       page,
       sort,
       queryClient,
@@ -2125,6 +2129,7 @@ export function OrdersManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list order-mobile-list">
+                  {refreshing && <TableLoadingStatus />}
                   <MobileTableToolbarMetrics
                     metrics={[
                       { label: "Tổng số đơn", value: summary.count },
@@ -2204,6 +2209,7 @@ export function OrdersManagement({
               )}
               <div className="desktop-record-table">
                 <DataTable
+                  refreshing={refreshing}
                   key={focusedMetricColumn ?? "all"}
                   storageKey={
                     focusedMetricColumn

@@ -101,7 +101,8 @@ export function AccountManagement() {
   );
   const sort = savedSort ?? defaultAccountSort;
   const [hasMore, setHasMore] = useState(false);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const [query, setQuery] = usePreference("accounts.search", "");
   const debouncedQuery = useDebounce(query);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
@@ -110,6 +111,7 @@ export function AccountManagement() {
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
   const load = useCallback(
     async (nextPage = page, nextSize = size, nextSort = sort) => {
+      startLoading();
       try {
         const params = new URLSearchParams();
         params.set("page", String(nextPage));
@@ -159,6 +161,7 @@ export function AccountManagement() {
       size,
       sort,
       debouncedQuery,
+      startLoading,
       finishInitialLoad,
       queryClient,
       supabase,
@@ -317,6 +320,7 @@ export function AccountManagement() {
                 ]}
               />
               <DataTable
+                refreshing={refreshing}
                 storageKey="accounts"
                 serverSort={{
                   value: sort,
