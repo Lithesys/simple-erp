@@ -509,13 +509,6 @@
   padding-top: var(--form-field-gap);
   border-top: 1px solid var(--border-subtle);
 }
-.date-range-calendar-footer {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: var(--form-field-gap);
-  padding: var(--form-field-gap) 4px 0;
-  border-top: 1px solid var(--border-subtle);
-}
 .filter-clear-button {
   border-color: transparent;
   border-radius: 10px;
@@ -525,9 +518,4 @@
 .filter-clear-button:hover {
   background: var(--primary-subtle);
   color: var(--primary);
-}
-@media (max-width: 720px) {
-  .daterangepicker .date-range-calendar-footer {
-    display: none !important;
-  }
 }

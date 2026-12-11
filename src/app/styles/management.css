@@ -80,7 +80,7 @@ body {
   background: var(--admin-nav-active) !important;
 }
 .primary-nav-link {
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .primary-nav-menu {
   position: absolute;
@@ -225,7 +225,7 @@ body {
 .permission-category legend {
   padding: 0 6px;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: var(--weight-bold);
 }
 .order-edit-fields {

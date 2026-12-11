@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-verify/
 /out/
 
 # production
@@ -63,3 +64,8 @@ next-env.d.ts
 *.xlsx
 *.xls
 *.csv
+
+# Public reference data is required by the repo-local UI/UX skill.
+!/.agents/skills/ui-ux-pro-max/data/**/*.csv
+__pycache__/
+*.pyc

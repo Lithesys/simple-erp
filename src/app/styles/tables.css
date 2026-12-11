@@ -93,7 +93,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .app-button--ghost.stock-tab:hover:not(:disabled) {
   background: var(--primary-subtle);
@@ -102,7 +102,7 @@
 .app-button--ghost.stock-tab.active {
   border-color: var(--primary);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .app-button--ghost.pos-order-tab {
   min-height: 0;
@@ -133,7 +133,7 @@
   .pos-shell .app-button--ghost.pos-order-tab {
     min-height: 40px;
     padding-inline: 24px;
-    font-size: 12px;
+    font-size: var(--font-size-control);
   }
 }
 .app-table-shell {
@@ -225,7 +225,7 @@
     min-width: 0;
     gap: 5px;
     padding: 12px;
-    font-size: 12px;
+    font-size: var(--font-size-control);
     overflow-wrap: anywhere;
   }
 

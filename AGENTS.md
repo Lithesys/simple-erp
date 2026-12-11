@@ -10,6 +10,8 @@ Use `npm ci`, `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test`, an
 
 ## Coding Style & Naming Conventions
 
+For UI/UX work in this repository, use the project-local [UI/UX Pro Max skill](.agents/skills/ui-ux-pro-max/SKILL.md). Read [the page/component inventory](docs/ui-ux-inventory.md) and [design system](docs/design-system.md) first. Maintain the existing semantic tokens and shared controls; apply changes to desktop and mobile routes together. This skill is installed only in this repository.
+
 Follow the formatter and linter selected for the project, and commit their configuration with the source. Until then, use consistent indentation within each file, descriptive names, and small modules with one clear responsibility. Use `PascalCase` for types/components where the language ecosystem expects it, and `camelCase` for variables and functions; follow established framework conventions when they are added.
 
 ## Required Table Components

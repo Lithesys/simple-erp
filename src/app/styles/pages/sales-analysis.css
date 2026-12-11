@@ -35,14 +35,14 @@
   padding: 0;
   border: 0;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: var(--weight-medium);
 }
 
 .sales-analysis-filter-group legend {
   margin-bottom: 1px;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: var(--weight-medium);
 }
 
@@ -79,7 +79,7 @@
 .sales-analysis-chart-card h2 {
   margin: 0 0 4px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--font-size-base);
   font-weight: var(--weight-regular);
   text-align: center;
 }

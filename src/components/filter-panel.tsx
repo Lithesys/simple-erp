@@ -16,12 +16,15 @@ export function FilterPanel({
 }) {
   return (
     <aside
-      className={mergeClassNames("product-filters card", className)}
+      className={mergeClassNames(
+        "filter-panel product-filters card",
+        className,
+      )}
       aria-label={ariaLabel}
     >
       <div className="filter-panel-title">
-        {icon}
-        <span>{heading}</span>
+        {icon && <span aria-hidden="true">{icon}</span>}
+        <h2>{heading}</h2>
       </div>
       {children}
     </aside>

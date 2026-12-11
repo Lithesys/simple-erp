@@ -545,7 +545,6 @@ export function PurchaseManagement({
       if (
         event.target instanceof Element &&
         (event.target.closest(".app-select-menu") ||
-          event.target.closest(".daterangepicker") ||
           event.target.closest(".date-range-popover"))
       )
         return;

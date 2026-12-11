@@ -45,7 +45,7 @@
 }
 
 .print-template-card.is-default {
-  border-color: var(--primary-border, var(--primary));
+  border-color: var(--primary-border);
 }
 
 .print-template-card__open {
@@ -63,7 +63,7 @@
 }
 
 .print-template-card__open:hover {
-  background: var(--surface-raised, var(--surface));
+  background: var(--surface-raised);
 }
 
 .print-template-card__icon {
@@ -258,7 +258,7 @@
   min-height: 54px;
   padding: 8px 14px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-muted, var(--surface));
+  background: var(--surface-muted);
 }
 
 .print-template-editor-toolbar > label {
@@ -312,7 +312,7 @@
   min-height: 40px;
   padding: 5px 10px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-muted, var(--surface));
+  background: var(--surface-muted);
 }
 
 .print-template-format-button,
@@ -350,7 +350,7 @@
 .print-template-format-button:is(:hover, .is-active):not(:disabled),
 .print-template-source-toggle:is(:hover, .is-active):not(:disabled),
 .print-template-insert-field:hover:not(:disabled) {
-  border-color: var(--primary-border, var(--primary));
+  border-color: var(--primary-border);
   background: var(--primary-subtle);
   color: var(--primary);
 }
@@ -681,7 +681,7 @@
 .print-template-low-code-canvas .tiptap blockquote {
   margin-left: 0;
   padding-left: 14px;
-  border-left: 3px solid var(--primary-border, var(--primary));
+  border-left: 3px solid var(--primary-border);
   color: var(--text-secondary);
 }
 
@@ -701,7 +701,7 @@
   outline: 0;
   background: transparent;
   color: var(--text-primary);
-  font-family: var(--font-family-mono, ui-monospace, monospace);
+  font-family: var(--font-family-mono);
   font-size: 13px;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -838,7 +838,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-muted, #f1f6fb);
+  background: var(--surface-muted);
 }
 
 .print-template-preview-toolbar {

@@ -175,7 +175,7 @@
   background: transparent;
   color: inherit;
   line-height: 1;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   font-weight: var(--weight-medium);
   text-align: center;
   white-space: nowrap;
@@ -232,7 +232,7 @@
   .pos-order-tab {
     min-height: 40px;
     padding-inline: 24px;
-    font-size: 12px;
+    font-size: var(--font-size-control);
   }
   .pos-order-tab-close,
   .pos-order-new {
@@ -257,7 +257,7 @@
   }
   .pos-shell .workspace-switch a {
     padding-inline: 8px;
-    font-size: 12px;
+    font-size: var(--font-size-control);
   }
   .pos-order-tabs {
     max-width: min(42vw, 220px);

@@ -6,8 +6,7 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
-import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa6";
-import { GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from "lucide-react";
 import { useDrag, useDrop } from "react-dnd";
 import { AppButton } from "@/components/app-button";
 import { mergeClassNames } from "@/lib/class-names";
@@ -217,12 +216,12 @@ export function AppTableHeaderCell<T>({
             {heading}
             {sort?.key === column.key ? (
               sort.direction === "asc" ? (
-                <FaSortUp className="sort-icon asc" aria-hidden="true" />
+                <ArrowUp className="sort-icon asc" aria-hidden="true" />
               ) : (
-                <FaSortDown className="sort-icon desc" aria-hidden="true" />
+                <ArrowDown className="sort-icon desc" aria-hidden="true" />
               )
             ) : (
-              <FaSort className="sort-icon" aria-hidden="true" />
+              <ArrowUpDown className="sort-icon" aria-hidden="true" />
             )}
           </AppButton>
         ) : (

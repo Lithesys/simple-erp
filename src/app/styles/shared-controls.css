@@ -188,7 +188,7 @@
 }
 .table-tools-summary {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .table-tools-summary b {
   color: var(--text-primary);
@@ -228,7 +228,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .table-sort {
   display: flex;

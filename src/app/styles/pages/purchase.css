@@ -63,11 +63,11 @@
 }
 .purchase-search-option > span:last-child {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .purchase-search-empty {
   padding: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .purchase-lines {
   display: grid;
@@ -119,7 +119,7 @@
   min-width: 0;
   gap: 2px;
   padding-bottom: 0;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -164,7 +164,7 @@
   font-variant-numeric: tabular-nums;
 }
 .purchase-line-total {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .modal.purchase-detail-modal {
   display: grid;
@@ -331,7 +331,7 @@
 
   .app-shell.mobile-route .purchase-line .field {
     padding-inline: 3px;
-    font-size: 12px;
+    font-size: var(--font-size-control);
   }
 
   .modal.purchase-detail-modal .purchase-detail-table-wrap {

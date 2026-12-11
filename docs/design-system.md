@@ -1,5 +1,9 @@
 # Design system
 
+### Shared UI foundation update — December 2026
+
+The product-wide token scale and global interaction refinements are maintained in `src/app/tokens.css` and `src/app/styles/ui-foundation.css`. Body text now uses a 14px baseline with 13px supporting text, a 1.4 base line height, darker accessible blue actions, a quieter neutral canvas, and lighter shared elevation. Dense table metadata may retain its established compact scale; do not reduce control labels or body copy to fit a layout. See [the route and component inventory](./ui-ux-inventory.md) before changing shared patterns.
+
 ## Nguồn và phạm vi
 
 `src/app/tokens.css` là nguồn duy nhất cho giá trị màu. `src/app/globals.css` dùng token cho các lớp chung; component dùng `var(--...)` khi cần inline style. Token áp dụng cho đăng nhập, bán hàng, quản lý, tài khoản và hóa đơn in.
@@ -8,30 +12,32 @@
 
 | Token              | Giá trị   | Sử dụng                                |
 | ------------------ | --------- | -------------------------------------- |
-| `--primary`        | `#0070F4` | Thanh trên, nút chính, tổng thanh toán |
+| `--primary`        | `#0066CC` | Thanh trên, nút chính, tổng thanh toán |
 | `--secondary`      | `#677484` | Nút phụ và nút In                      |
 | `--text-primary`   | `#15171A` | Nội dung                               |
 | `--text-secondary` | `#525D6A` | Chú thích                              |
 | `--text-icon`      | `#292E35` | Thao tác icon                          |
 | `--surface`        | `#FFFFFF` | Panel, ô nhập                          |
 | `--surface-subtle` | `#F7F8F9` | Vùng phụ                               |
-| `--background`     | `#F0F1F3` | Nền trang, tìm khách                   |
-| `--background-end` | `#E8EAED` | Cuối gradient nền                      |
+| `--background`     | `#F2F4F7` | Nền trang, tìm khách                   |
+| `--background-end` | `#EDF0F4` | Cuối gradient nền                      |
 
 Màu trạng thái bổ sung gồm `--success`, `--warning`, `--danger` và nền `*-subtle`; đường viền dùng `--border`, `--border-subtle`. Hóa đơn dùng `--print-text`, `--print-border` để giữ độ tương phản khi in. Backdrop dùng `--overlay`, nền trắng bán trong suốt dùng `--surface-overlay`.
 
+Chart series reuse the accessible semantic colors `--chart-blue`, `--chart-green`, and `--chart-yellow`. Shared legacy component names (`--text-muted`, `--surface-muted`, `--border-color`, `--radius-md`, and related aliases) resolve from the same palette instead of carrying separate fallback colors. Print paper width and height are supplied by the selected template at render time.
+
 ## Font, khoảng cách và bo góc
 
-Roboto được nạp một lần bằng `next/font/google` trong root layout, có subset Latin và tiếng Việt, `display: swap`, rồi phục vụ từ ứng dụng. Build cần truy cập Google Fonts để tải font. Font fallback là Helvetica, Arial, sans-serif. Dự án tiếp tục dùng Lucide; không cần Font Awesome Pro hay font Inter của widget hỗ trợ.
+Font UI uses the platform system stack (`Segoe UI`, Arial, Helvetica, sans-serif), which supports Vietnamese and does not require a build-time Google Fonts network request. The project continues to use Lucide; it does not need Font Awesome Pro or the Inter font from the support widget.
 
-- Chữ: `--font-size-sm` 12px, `--font-size-base` 12px, `--font-size-md` 16px, `--font-size-lg` 18px; line-height 1.4.
+- Chữ: `--font-size-xs` 11px, `--font-size-sm` 13px, `--font-size-control` 13px, `--font-size-base` 14px, `--font-size-md` 16px, `--font-size-lg` 20px, `--font-size-xl` 24px; line-height 1.4. Screen controls keep text at 13px or larger and allow longer labels to wrap.
 - Form: nhãn cách field 4px (`--form-label-gap`); giữa các nhóm field dùng 6px (`--form-field-gap`).
 - Độ đậm: `--weight-regular` 400, `--weight-medium` 500, `--weight-bold` 700.
 - Khoảng cách: `--space-1` đến `--space-6`: 4, 8, 12, 16, 20, 24px.
 - Bo góc: input 5px, button 8px, lớn 10px, panel phụ 12px, tròn 999px.
 - Bóng: `--shadow-card`, `--shadow-search`, `--shadow-focus`.
 
-Ô `.field` trong POS dùng chiều cao 32px và chữ 12px; các select React và menu ngày theo cùng kích thước, màu và focus state. Khu vực quản trị dùng chiều cao compact 34px. Hóa đơn in và bảng giữ kích thước chữ chuyên biệt.
+POS and administrative fields share a 34px desktop control height. Mobile controls use at least 44px touch targets, and text inputs use 16px on coarse pointers to prevent unwanted browser zoom. Select menus wrap long Vietnamese labels. Receipt typography and table metadata keep their specialized sizes.
 
 ## Bố cục quản trị compact
 
@@ -42,13 +48,15 @@ Panel có tìm theo tên và lọc Tất cả / Còn hàng / Hết hàng. Lọc 
 ## Thành phần và trạng thái
 
 - Mọi modal và sheet dạng lớp phủ phải render backdrop bằng `ModalLayer`. Component này portal lớp phủ vào `document.body` và sắp xếp các modal đang mở theo thứ tự, để modal mở sau luôn nằm trên modal đang mở trước đó. `--z-modal` trong `tokens.css` là lớp nền chung, `--z-modal-popover` dành cho dropdown/date picker bên trong modal; không đặt z-index riêng cho từng modal.
-- Dùng `AppButton` cho nút; biến thể gồm primary, secondary, ghost, danger và default. Icon dùng `iconLeft`/`iconRight`; kích thước đặc thù giữ qua class bổ sung trên component.
+- Dùng `AppButton` cho nút; biến thể gồm primary, secondary, ghost, danger và default. Icon dùng Lucide qua `iconLeft`/`iconRight`; nút không có nhãn nhìn thấy cần `aria-label`.
 - `AppButton` cung cấp hover, active, focus-visible và disabled theo token; không dựng style nút mới trong từng màn hình.
-- `AppInput` là primitive của input HTML, có `iconLeft`/`iconRight`; `SearchInputField`, `NumberInputField` và `DateRangeInput` dùng chung primitive này.
+- `AppInput` là primitive của input HTML, có `iconLeft`/`iconRight`; `SearchInputField`, `NumberInputField` và `DateRangeInput` dùng chung primitive này. `AppSelect` cho phép chip nhiều lựa chọn xuống hàng.
 - Dùng `AppTable` cho bảng HTML dựng trong giao diện: có slot tiêu đề, công cụ, tổng kết; `AppTable.Header` cấu hình title/sort/kéo thả/tổng cột, `AppTable.Body` cho dòng chuẩn hoặc render dòng đặc thù. Zebra dòng lẻ trong suốt và dòng chẵn xanh nhạt trong suốt bật mặc định. `DataTable` ghép các primitive này với ẩn/hiện cột và sort server.
-- `.field` quản trị: cao 34px, padding ngang 10px, bo góc 8px. `.card`, `.pos-panel`: nền surface.
+- `.field` quản trị: cao 34px trên desktop, padding ngang 10px, bo góc 8px; nút/chọn lọc trên mobile dùng mục tiêu chạm tối thiểu 44px. `.card`, `.pos-panel`: nền surface.
+- `AppPagination` hiển thị khoảng kết quả, tổng số, và trang hiện tại qua live region. `FilterPanel` dùng heading HTML và landmark có tên dễ hiểu.
+- Khu vực bảo vệ có link đến thẳng nội dung chính; menu desktop mở bằng click hoặc phím mũi tên và đóng bằng Escape.
 
-Hover, focus và disabled là **quy ước bổ sung của dự án**, chưa được xác minh với KiotViet: hover dùng `--primary-hover`/`--secondary-hover`; focus bàn phím có outline; disabled giảm opacity và đổi con trỏ. Focus trên thanh xanh dùng outline trắng.
+Hover, focus và disabled là **quy ước bổ sung của dự án**, chưa được xác minh với KiotViet: hover dùng `--primary-hover`/`--secondary-hover`; focus bàn phím có outline; disabled giảm opacity và đổi con trỏ. Focus trên thanh điều hướng nền xanh dùng outline trắng.
 
 ## Cách sử dụng
 

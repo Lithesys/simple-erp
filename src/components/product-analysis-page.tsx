@@ -758,14 +758,14 @@ export default function ProductAnalysisPage() {
         <MetricKpi
           label="Số lượng bán"
           metric="quantity"
-          color="var(--chart-blue, var(--primary))"
+          color="var(--chart-blue)"
           query={quantityKpi}
           range={range}
         />
         <MetricKpi
           label="Doanh thu thuần / hàng hóa"
           metric="revenue_per_product"
-          color="var(--success, #2f9e67)"
+          color="var(--success)"
           query={revenuePerProductKpi}
           range={range}
         />
@@ -773,7 +773,7 @@ export default function ProductAnalysisPage() {
           <MetricKpi
             label="Lợi nhuận gộp / đơn vị bán"
             metric="gross_profit_per_unit"
-            color="var(--warning, #d59c27)"
+            color="var(--warning)"
             query={grossProfitPerUnitKpi}
             range={range}
           />

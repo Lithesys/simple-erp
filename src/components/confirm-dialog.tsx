@@ -3,6 +3,8 @@
 import { AppButton } from "@/components/app-button";
 import { ModalLayer } from "@/components/modal-layer";
 import { X } from "lucide-react";
+import { useRef } from "react";
+import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 
 export type ConfirmRequest = {
   title: string;
@@ -23,6 +25,26 @@ export function ConfirmDialog({
 }) {
   if (!request) return null;
   return (
+    <ConfirmDialogContent
+      request={request}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
+  );
+}
+
+function ConfirmDialogContent({
+  request,
+  onCancel,
+  onConfirm,
+}: {
+  request: ConfirmRequest;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialogBehavior(true, dialogRef, onCancel);
+  return (
     <ModalLayer
       className="modal-backdrop"
       onEscape={onCancel}
@@ -31,11 +53,13 @@ export function ConfirmDialog({
       }}
     >
       <section
+        ref={dialogRef}
         className="modal card confirm-dialog"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
+        tabIndex={-1}
       >
         <div className="modal-title">
           <h2 id="confirm-title">{request.title}</h2>

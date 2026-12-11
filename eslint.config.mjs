@@ -4,7 +4,16 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: [".next/**", "out/**", "build/**", "release/**", "next-env.d.ts"] },
+  {
+    ignores: [
+      ".next/**",
+      ".next-verify/**",
+      "out/**",
+      "build/**",
+      "release/**",
+      "next-env.d.ts",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

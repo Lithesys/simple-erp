@@ -540,7 +540,7 @@
     justify-items: end;
     gap: 2px;
     color: var(--text-primary) !important;
-    font-size: 14px !important;
+    font-size: var(--font-size-base) !important;
     font-weight: var(--weight-bold);
   }
 

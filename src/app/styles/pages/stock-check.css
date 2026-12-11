@@ -61,12 +61,12 @@
 }
 .stock-check-filter-hint {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
   line-height: 1.4;
 }
 .stock-check-filter-error {
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .stock-check-link {
   color: var(--primary);
@@ -80,7 +80,7 @@
   display: inline-flex;
   border-radius: 999px;
   padding: 4px 9px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
@@ -226,7 +226,7 @@
   width: 100%;
   min-width: 820px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 .stock-check-lines th,
 .stock-check-lines td {
@@ -296,7 +296,7 @@
   border-radius: 8px;
   background: var(--surface-subtle);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 .stock-check-detail-note {
   margin: 0;
@@ -308,12 +308,12 @@
 }
 .stock-check-history h3 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--font-size-base);
 }
 .stock-check-history p {
   margin: 4px 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 .stock-check-create-only {
   margin-top: 14px;

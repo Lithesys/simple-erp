@@ -2,13 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import Link from "next/link";
-import {
-  Boxes,
-  LogOut,
-  Menu,
-  MoreHorizontal,
-  UserRound,
-} from "lucide-react";
+import { Boxes, LogOut, Menu, MoreHorizontal, UserRound } from "lucide-react";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { PosOrderTabs } from "@/components/pos-order-tabs";
 import { useAppFrameActions } from "@/components/app-frame/hooks/use-app-frame-actions";
@@ -74,6 +68,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       aria-busy={navigationPending}
       onClickCapture={handleShellNavigationClick}
     >
+      <a className="skip-link no-print" href="#main-content">
+        Đi đến nội dung chính
+      </a>
       <header
         className="topbar no-print"
         inert={mobileMenuOpen || navigationPending}
@@ -172,8 +169,37 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 key={label}
                 className="primary-nav-group"
                 onMouseEnter={() => openPrimaryMenu(label)}
-                onMouseLeave={() => leavePrimaryMenu(label)}
-                onFocus={() => openPrimaryMenu(label)}
+                onMouseLeave={(event) => {
+                  if (!event.currentTarget.contains(document.activeElement))
+                    leavePrimaryMenu(label);
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    closePrimaryMenu();
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+                    !expanded
+                  ) {
+                    event.preventDefault();
+                    openPrimaryMenu(label);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById(menuId)
+                        ?.querySelector<HTMLAnchorElement>("a")
+                        ?.focus(),
+                    );
+                    return;
+                  }
+                  if (event.key === "Escape" && expanded) {
+                    event.preventDefault();
+                    closePrimaryMenu();
+                    event.currentTarget
+                      .querySelector<HTMLButtonElement>("button")
+                      ?.focus();
+                  }
+                }}
               >
                 <AppButton
                   variant="ghost"
@@ -182,9 +208,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                     "primary-nav-link",
                     active && "active",
                   )}
-                  aria-haspopup="menu"
+                  aria-current={active ? "page" : undefined}
                   aria-expanded={expanded}
-                  aria-controls={menuId}
+                  aria-controls={expanded ? menuId : undefined}
                   onClick={() => togglePrimaryMenu(label)}
                 >
                   <span>{label}</span>
@@ -193,8 +219,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   <div
                     id={menuId}
                     className="primary-nav-menu"
-                    role="menu"
-                    aria-label={`${label} menu`}
+                    aria-label={label}
                   >
                     <section className="primary-nav-menu-section">
                       <h2>{label}</h2>
@@ -203,7 +228,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                           <Link
                             key={href}
                             href={isMobileRoute ? getMobileHref(href) : href}
-                            role="menuitem"
                             aria-current={
                               desktopPathname === href ||
                               desktopPathname.startsWith(href + "/")
@@ -225,11 +249,21 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </nav>
       )}
       {isPos ? (
-        <div className="pos-content" inert={mobileMenuOpen || navigationPending}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="pos-content"
+          inert={mobileMenuOpen || navigationPending}
+        >
           {children}
-        </div>
+        </main>
       ) : (
-        <main className="main" inert={mobileMenuOpen || navigationPending}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="main"
+          inert={mobileMenuOpen || navigationPending}
+        >
           {children}
         </main>
       )}
@@ -246,10 +280,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           />
         </>
       )}
-      <div
-        className="mobile-navigation no-print"
-        inert={navigationPending}
-      >
+      <div className="mobile-navigation no-print" inert={navigationPending}>
         <AppButton
           variant="ghost"
           type="button"

@@ -80,7 +80,7 @@ const columns: AppTableColumn<InventoryRow>[] = [
       </AppTable.Row>
     )}
   />
-</AppTable>
+</AppTable>;
 ```
 
 - `storageKey` tạo vùng lưu cài đặt cột theo bảng trong `localStorage`. Dùng key ổn định và riêng cho mỗi bảng.
@@ -91,7 +91,10 @@ const columns: AppTableColumn<InventoryRow>[] = [
 ## Buttons, menus và dialogs
 
 - **`AppButton`** ([source](../../src/components/app-button.tsx)) — dùng cho mọi nút trong giao diện. `variant` nhận `primary`, `secondary`, `ghost`, `danger`, `default`; `iconLeft` và `iconRight` đặt icon hai bên nội dung. Component có trạng thái hover, active, focus-visible và disabled. Dùng `type="button"` cho nút không gửi form; nút chỉ có icon cần `aria-label`. Không tạo nút HTML hoặc kiểu nút riêng trong màn hình.
-- **`ConfirmDialog`** ([source](../../src/components/confirm-dialog.tsx)) — hộp xác nhận truy cập được với `role="alertdialog"`, nhãn và mô tả liên kết; nhận request và callback hủy/xác nhận.
+- **`AppSelect`** ([source](../../src/components/app-select.tsx)) — bộ chọn đơn/nhiều lựa chọn, gắn nhãn bằng `ariaLabel`; chip và lựa chọn nhiều dòng phải xuống hàng nếu chật.
+- **`AppPagination`** ([source](../../src/components/app-pagination.tsx)) — dùng cho mọi trang danh sách. Hiển thị khoảng kết quả và tổng, thông báo đổi trang qua `aria-live`, rồi tắt nút ở hai đầu; trang bắt đầu từ 0.
+- **`FilterPanel`** ([source](../../src/components/filter-panel.tsx)) — khung lọc bên trái có heading HTML thực và tên landmark. Nội dung lọc thuộc trang.
+- **`ConfirmDialog`** ([source](../../src/components/confirm-dialog.tsx)) — hộp xác nhận `role="alertdialog"` có nhãn và mô tả liên kết; đưa focus vào hộp thoại, giữ bàn phím trong hộp, đóng bằng Escape và trả focus về nút mở.
 - **Modal nghiệp vụ** — các màn hình hiện tự ghép `.modal-backdrop`, `.modal` và `.modal-title` cho form/chi tiết đặc thù. Giữ xử lý đóng, focus và nội dung trong component sở hữu nghiệp vụ; chuyển sang component dùng chung khi có ít nhất hai luồng chung ổn định.
 - **Action menu** — `DataTable` hiển thị tối đa hai thao tác trực tiếp; nhiều thao tác hơn sẽ được gom vào menu, có đóng bằng Escape hoặc bấm ngoài.
 - **Toasts** — thông báo thành công/lỗi dùng `react-toastify` (`toast.success`, `toast.error`) sau thao tác nghiệp vụ; lỗi cần sửa tại form vẫn nên hiển thị cạnh form.
@@ -99,6 +102,7 @@ const columns: AppTableColumn<InventoryRow>[] = [
 ## App shell và màn hình
 
 - **`AppFrame`** ([source](../../src/components/app-frame.tsx)) — khung điều hướng, trạng thái đăng nhập và lọc mục menu theo quyền. Trên `/pos`, `PosOrderTabs` dùng `PosOrderTabsProvider` để giữ từng hóa đơn độc lập và lưu bản nháp theo tài khoản vào `localStorage` sau 2 giây không có thay đổi.
+- `AppFrame` cung cấp lối tắt bàn phím đến nội dung chính và menu điều hướng mở bằng phím mũi tên.
 - **`AppProviders`** — provider cache và kéo thả bao quanh ứng dụng.
 - `PointOfSale`, `ProductManagement`, `PurchaseManagement`, `OrdersManagement`, `CustomerManagement`, `AccountManagement`, `AccountSettings`, `PriceListManagement`, và `RoleManagement` là các màn hình nghiệp vụ. Giữ truy cập dữ liệu, quyền, và quy tắc lưu trong màn hình hoặc module nghiệp vụ tương ứng; chỉ trích xuất UI khi hành vi thực sự dùng chung.
 

@@ -64,7 +64,7 @@
   background: var(--primary-subtle);
   color: var(--primary);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   line-height: 1.4;
   vertical-align: middle;
 }

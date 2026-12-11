@@ -28,7 +28,7 @@ import { AppSelect } from "@/components/app-select";
 import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
-import { FaTable } from "react-icons/fa6";
+import { Columns3 } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -527,7 +527,9 @@ export function ProductManagement({
                 count: total,
               };
             },
-            { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
+            {
+              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
+            },
           ),
           fetchCachedQuery(
             queryClient,
@@ -566,7 +568,9 @@ export function ProductManagement({
                 inventory_capital: number | null;
               };
             },
-            { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
+            {
+              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
+            },
           ),
           fetchCachedQuery(
             queryClient,
@@ -654,20 +658,20 @@ export function ProductManagement({
       supabase,
       ["product-detail-modal", detailProductId, canViewCost],
       async () => {
-          const result = await supabase
-            .from("products")
-            .select(
-              "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
-                (canViewCost ? ",product_costs(cost)" : ""),
-            )
-            .eq("id", detailProductId)
-            .maybeSingle();
-          if (result.error) throw result.error;
-          if (!result.data) return null;
-          const [product] = await attachProductBundleItems(supabase, [
-            result.data as unknown as Product,
-          ]);
-          return product ?? null;
+        const result = await supabase
+          .from("products")
+          .select(
+            "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+              (canViewCost ? ",product_costs(cost)" : ""),
+          )
+          .eq("id", detailProductId)
+          .maybeSingle();
+        if (result.error) throw result.error;
+        if (!result.data) return null;
+        const [product] = await attachProductBundleItems(supabase, [
+          result.data as unknown as Product,
+        ]);
+        return product ?? null;
       },
       { domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"] },
     )
@@ -1855,7 +1859,11 @@ export function ProductManagement({
               if (result.error) throw result.error;
               return result.data;
             },
-            { domains: canViewCost ? ["catalog", "catalog_costs", "orders"] : ["catalog", "orders"] },
+            {
+              domains: canViewCost
+                ? ["catalog", "catalog_costs", "orders"]
+                : ["catalog", "orders"],
+            },
           ),
           loadAllFilteredProducts(),
         ]);
@@ -2129,7 +2137,7 @@ export function ProductManagement({
                     <AppButton
                       variant="default"
                       type="button"
-                      iconLeft={<FaTable />}
+                      iconLeft={<Columns3 size={16} />}
                       className="column-menu-trigger"
                       aria-label="Hiện cột"
                       aria-expanded={columnMenuOpen}

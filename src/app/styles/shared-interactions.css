@@ -73,15 +73,15 @@ select:not(:disabled),
   display: grid; gap: 6px; width: min(840px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px); overflow: auto; padding: 10px;
   border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  color: var(--text-primary); box-shadow: var(--shadow-card); font-family: var(--font-family); font-size: 13px;
+  color: var(--text-primary); box-shadow: var(--shadow-card); font-family: var(--font-family); font-size: var(--font-size-sm);
 }
 .date-range-preset-list { display: flex; flex-wrap: wrap; gap: 3px; }
 .date-range-preset-list button, .date-range-actions button { min-height: 28px; padding: 3px 5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-primary); font-size: 11px; white-space: nowrap; }
 .date-range-mobile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.date-range-mobile-fields label { display: grid; gap: 4px; min-width: 0; color: var(--text-muted); font-size: 12px; }
-.date-range-mobile-fields input { width: 100%; min-width: 0; padding: 6px; font: inherit; font-size: 13px; }
+.date-range-mobile-fields label { display: grid; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--font-size-control); }
+.date-range-mobile-fields input { width: 100%; min-width: 0; padding: 6px; font: inherit; font-size: var(--font-size-sm); }
 .date-range-custom-footer, .date-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.rdp-root.date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 30px; --rdp-day-height: 30px; --rdp-day_button-width: 28px; --rdp-day_button-height: 28px; --rdp-day_button-border-radius: 8px; --rdp-nav-height: 30px; width: 100%; margin: 0 auto; font-size: 13px; }
+.rdp-root.date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 30px; --rdp-day-height: 30px; --rdp-day_button-width: 28px; --rdp-day_button-height: 28px; --rdp-day_button-border-radius: 8px; --rdp-nav-height: 30px; width: 100%; margin: 0 auto; font-size: var(--font-size-sm); }
 .rdp-root.date-range-day-picker .rdp-day_button { width: 28px; height: 28px; padding: 0; border-radius: 8px; }
 .date-range-day-picker .rdp-months { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-start; gap: 12px; }
 .date-range-day-picker .rdp-month { flex: 0 0 calc(50% - 6px); width: calc(50% - 6px); min-width: 0; }
@@ -89,125 +89,11 @@ select:not(:disabled),
 .date-range-day-picker .rdp-month_grid th,
 .date-range-day-picker .rdp-month_grid td { min-width: 0; padding: 0; }
 .date-range-day-picker .rdp-day { width: auto; height: 30px; }
-.date-range-day-picker .rdp-selected { font-size: 14px; }
+.date-range-day-picker .rdp-selected { font-size: var(--font-size-base); }
 .date-range-day-picker .rdp-month_caption { height: 32px; font-size: 15px; }
 .date-range-day-picker .rdp-weekday { font-size: 10px; }
 .date-range-actions { justify-content: flex-end; }
 .date-range-actions button:disabled { opacity: .5; }
-.daterangepicker.opensleft::before,
-.daterangepicker.opensleft::after,
-.daterangepicker.opensright::before,
-.daterangepicker.opensright::after {
-  left: var(--date-range-arrow-left) !important;
-  right: auto !important;
-}
-.daterangepicker table {
-  width: auto;
-  min-width: 0;
-  table-layout: auto;
-}
-.daterangepicker th {
-  padding: 8px 0;
-  border-bottom: 0;
-  text-align: center;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.daterangepicker td {
-  padding: 0;
-  border-bottom: 0;
-}
-.daterangepicker .calendar-table {
-  border: 0 !important;
-  background: var(--surface) !important;
-}
-.daterangepicker select.monthselect:not(:disabled),
-.daterangepicker select.yearselect:not(:disabled) {
-  height: 30px;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-family: var(--font-family);
-  font-size: 12px;
-  cursor: pointer;
-}
-.daterangepicker .calendar-table th.month {
-  white-space: nowrap;
-}
-.daterangepicker select.monthselect {
-  width: auto;
-  min-width: 108px;
-}
-.daterangepicker select.yearselect {
-  width: auto;
-  min-width: 78px;
-}
-.daterangepicker select.monthselect:hover,
-.daterangepicker select.yearselect:hover {
-  border-color: var(--primary);
-}
-.daterangepicker td.off,
-.daterangepicker td.off.in-range,
-.daterangepicker td.off.start-date,
-.daterangepicker td.off.end-date {
-  opacity: 0.4;
-}
-.daterangepicker .calendar-table th.available,
-.daterangepicker .calendar-table td.available,
-.daterangepicker .ranges li,
-.daterangepicker .drp-buttons .btn {
-  cursor: pointer;
-}
-.daterangepicker td.disabled,
-.daterangepicker th.disabled,
-.daterangepicker .calendar-time select.disabled {
-  cursor: not-allowed;
-}
-.daterangepicker td,
-.daterangepicker th {
-  font-size: 12px !important;
-}
-.daterangepicker td.active,
-.daterangepicker td.active:hover,
-.daterangepicker .ranges li.active {
-  background: var(--primary) !important;
-  color: var(--surface) !important;
-}
-.daterangepicker td.in-range {
-  background: var(--primary-subtle) !important;
-  color: var(--text-primary) !important;
-}
-.daterangepicker .drp-buttons {
-  display: flex !important;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  border-top: 1px solid var(--border-subtle) !important;
-}
-.daterangepicker .drp-buttons .drp-selected {
-  font-size: 10px;
-}
-.daterangepicker .drp-buttons .btn {
-  min-height: 30px;
-  margin: 0 !important;
-  border-radius: 6px;
-}
-.daterangepicker .drp-buttons .cancelBtn {
-  order: 0;
-}
-.daterangepicker .drp-buttons .applyBtn {
-  order: 1;
-}
-.daterangepicker .drp-buttons .applyBtn {
-  background: var(--primary);
-  border-color: var(--primary);
-}
-.daterangepicker .drp-buttons .cancelBtn {
-  background: var(--surface-subtle);
-  color: var(--text-primary);
-}
 .date-range-field {
   min-width: 200px;
 }
@@ -225,7 +111,7 @@ select:not(:disabled),
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-card);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 .Toastify__toast--success {
   color: var(--success);
@@ -256,12 +142,12 @@ select:not(:disabled),
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .stock-tab.active {
   border-bottom-color: var(--primary);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 .product-expanded {
   padding: 14px 16px 17px;
@@ -302,7 +188,7 @@ select:not(:disabled),
   justify-content: space-between;
   padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 @media (max-width: 720px) {
   .purchase-line {

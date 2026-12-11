@@ -282,13 +282,13 @@
 .btn-draft-print {
   min-height: 50px;
   border: 1px solid var(--border);
-  background: var(--surface-muted, #f1f2f4);
+  background: var(--surface-muted);
   color: var(--text-secondary);
   font-size: var(--font-size-md);
   font-weight: var(--weight-medium);
 }
 .btn-draft-print:hover:not(:disabled) {
-  background: var(--surface-hover, #e8eaed);
+  background: var(--surface-hover);
 }
 .btn-pay {
   background: var(--primary);
@@ -299,7 +299,7 @@
   color: var(--surface);
 }
 .notice {
-  font-size: 12px;
+  font-size: var(--font-size-control);
   color: var(--warning);
   background: var(--warning-subtle);
   border-radius: 7px;
@@ -360,7 +360,7 @@
   align-items: flex-start;
   gap: 9px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .permission-option > input[type="checkbox"] {
   flex: none;
@@ -435,7 +435,7 @@
 }
 .data-export-title p {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 .data-export-scroll {
   min-height: 0;
@@ -468,7 +468,7 @@
 }
 .data-export-section-title h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 .data-export-section-title span {
   padding: 2px 5px;
@@ -491,7 +491,7 @@
   gap: 9px;
   padding: 5px 2px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
   cursor: pointer;
 }
 .data-export-field input[type="checkbox"] {

@@ -305,19 +305,19 @@ export default function SalesAnalysisPage() {
                       <Bar
                         dataKey="amount"
                         name="Lợi nhuận"
-                        fill="var(--chart-blue, #0b71f4)"
+                        fill="var(--chart-blue)"
                         radius={[1, 1, 0, 0]}
                       />
                       <Bar
                         dataKey="revenue"
                         name="Doanh thu"
-                        fill="var(--chart-green, #00b846)"
+                        fill="var(--chart-green)"
                         radius={[1, 1, 0, 0]}
                       />
                       <Bar
                         dataKey="cost"
                         name="Giá vốn"
-                        fill="var(--chart-yellow, #ffb900)"
+                        fill="var(--chart-yellow)"
                         radius={[1, 1, 0, 0]}
                       />
                     </>
@@ -325,7 +325,7 @@ export default function SalesAnalysisPage() {
                     <Bar
                       dataKey="amount"
                       name={metricTitle(metric)}
-                      fill="var(--chart-blue, var(--primary))"
+                      fill="var(--chart-blue)"
                       radius={[1, 1, 0, 0]}
                     />
                   )}

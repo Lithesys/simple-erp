@@ -1,37 +1,41 @@
 /* Single source of truth. See docs/design-system.md before adding tokens. */
 :root {
   color-scheme: light;
-  --font-family: var(--font-roboto), "Roboto", Helvetica, Arial, sans-serif;
-  --font-size-xs: 10px;
-  --font-size-sm: 12px;
-  --font-size-base: 12px;
+  --font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-control: 13px;
   --font-size-md: 16px;
-  --font-size-lg: 18px;
-  --line-height: 1.2;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  --line-height: 1.4;
+  --font-family-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
   --weight-regular: 400;
   --weight-medium: 500;
+  --weight-semibold: 600;
   --weight-bold: 700;
 
-  --primary: #0070f4;
+  --primary: #0066cc;
   --secondary: #677484;
   --text-primary: #15171a;
   --text-secondary: #525d6a;
   --text-icon: #292e35;
   --surface: #ffffff;
   --surface-subtle: #f7f8f9;
-  --background: #f0f1f3;
-  --background-end: #e8eaed;
-  --page-fill: #f5f6f8;
+  --background: #f2f4f7;
+  --background-end: #edf0f4;
+  --page-fill: #f6f7f9;
   --header-fill: #e4f2ff;
-  --admin-nav: #0875e1;
-  --admin-nav-active: #075bb0;
+  --admin-nav: #075bb0;
+  --admin-nav-active: #064889;
 
   /* Project extensions, not measured KiotViet states. */
-  --primary-hover: #005dc9;
+  --primary-hover: #0057b8;
   --secondary-hover: #525d6a;
-  --primary-subtle: #eaf2ff;
-  --border: #dbe1e7;
-  --border-subtle: #eef0f3;
+  --primary-subtle: #eaf2fc;
+  --border: #d8dee7;
+  --border-subtle: #e9edf2;
   --danger: #b64141;
   --danger-subtle: #fff5f4;
   --danger-border: #f2d5d2;
@@ -39,6 +43,16 @@
   --success-subtle: #eaf6ef;
   --warning: #85581e;
   --warning-subtle: #fff4dd;
+  --chart-blue: var(--primary);
+  --chart-green: var(--success);
+  --chart-yellow: var(--warning);
+  --text-muted: var(--text-secondary);
+  --surface-raised: var(--surface);
+  --surface-muted: var(--surface-subtle);
+  --surface-hover: #e8eaed;
+  --border-color: var(--border);
+  --primary-strong: var(--primary-hover);
+  --primary-border: var(--primary);
   --surface-overlay: #ffffff24;
   --overlay: #10192366;
   --focus-ring: #0070f426;
@@ -47,9 +61,12 @@
   --opacity-disabled: 0.5;
 
   --radius-input: 5px;
+  --radius-sm: var(--radius-input);
   --radius-button: 8px;
+  --radius-md: var(--radius-button);
   --radius-lg: 10px;
   --radius-panel-subtle: 12px;
+  --radius-card: var(--radius-panel-subtle);
   --radius-mobile-card: 16px;
   --radius-mobile-sheet: 20px;
   --radius-round: 999px;
@@ -61,7 +78,8 @@
   --space-6: 24px;
   --form-label-gap: 4px;
   --form-field-gap: 6px;
-  --shadow-card: 0 4px 10px rgb(0 0 0 / 8%);
+  --shadow-card: 0 2px 8px rgb(15 23 42 / 7%);
+  --shadow-modal: 0 16px 40px rgb(16 25 35 / 18%);
   --shadow-search: 0 0 4px rgb(0 0 0 / 25%);
   --shadow-focus: 0 0 0 3px var(--focus-ring);
   --shadow-mobile-nav: 0 -4px 18px rgb(0 0 0 / 6%);
@@ -72,7 +90,8 @@
   --filter-panel-width: 264px;
   --table-row-height: 44px;
   --control-height-compact: 34px;
-  --control-height-touch: 40px;
+  --control-height-touch: 44px;
+  --motion-fast: 140ms;
   --mobile-nav-height: 68px;
 
   /* Layer order: navigation chrome, modals, modal popovers, route feedback. */

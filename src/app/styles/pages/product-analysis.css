@@ -13,7 +13,7 @@
 .product-analysis-section-heading p {
   margin: 4px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-date-range {
@@ -22,7 +22,7 @@
 
 .product-analysis-inline-note {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-kpis {
@@ -47,7 +47,7 @@
 
 .product-analysis-kpi span {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-kpi strong {
@@ -82,7 +82,7 @@
 
 .product-analysis-widget-error {
   margin: 8px 16px 0;
-  color: var(--danger, #c43d3d);
+  color: var(--danger);
 }
 
 .product-analysis-sparkline {
@@ -131,7 +131,7 @@
 .product-analysis-section-heading h2 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 16px;
+  font-size: var(--font-size-md);
   font-weight: var(--weight-semibold);
 }
 
@@ -153,12 +153,12 @@
   padding: 14px;
   color: var(--text-secondary);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-empty-state strong {
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--font-size-sm);
 }
 
 .product-analysis-card {
@@ -186,7 +186,7 @@
 .product-analysis-metric-tabs .app-button {
   min-height: 32px;
   padding-inline: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-toolbar {
@@ -268,7 +268,7 @@
 .product-analysis-table-footer {
   padding: 9px 16px 13px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--font-size-control);
 }
 
 .product-analysis-footer-actions {

@@ -17,7 +17,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { FaTable } from "react-icons/fa6";
+import { Columns3 } from "lucide-react";
 import { MoreHorizontal } from "lucide-react";
 import { MobileSortControl } from "@/components/mobile-sort-control";
 
@@ -298,7 +298,7 @@ export function DataTable<T>({
           <AppButton
             variant="default"
             type="button"
-            iconLeft={<FaTable />}
+            iconLeft={<Columns3 size={16} />}
             className="column-menu-trigger"
             aria-label="Hiện cột"
             aria-expanded={columnMenu}

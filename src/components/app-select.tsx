@@ -34,8 +34,8 @@ const styles: StylesConfig<
 > = {
   control: (base, state) => ({
     ...base,
-    minHeight: 32,
-    fontSize: 12,
+    minHeight: "var(--control-height-compact)",
+    fontSize: "var(--font-size-control)",
     borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
     borderRadius: "var(--radius-input)",
     backgroundColor: state.isDisabled
@@ -50,23 +50,38 @@ const styles: StylesConfig<
   }),
   valueContainer: (base) => ({
     ...base,
-    minHeight: 30,
+    minHeight: "calc(var(--control-height-compact) - 2px)",
     height: "auto",
     padding: "2px 9px",
-    fontSize: 12,
+    fontSize: "var(--font-size-control)",
   }),
-  input: (base) => ({ ...base, margin: 0, padding: 0, fontSize: 12 }),
+  input: (base) => ({ ...base, margin: 0, padding: 0, fontSize: "inherit" }),
   singleValue: (base) => ({
     ...base,
     color: "var(--text-primary)",
-    fontSize: 12,
+    fontSize: "inherit",
   }),
   placeholder: (base) => ({
     ...base,
     color: "var(--text-secondary)",
-    fontSize: 12,
+    fontSize: "inherit",
   }),
-  indicatorsContainer: (base) => ({ ...base, minHeight: 30 }),
+  indicatorsContainer: (base) => ({
+    ...base,
+    minHeight: "calc(var(--control-height-compact) - 2px)",
+  }),
+  multiValue: (base) => ({
+    ...base,
+    maxWidth: "100%",
+    backgroundColor: "var(--primary-subtle)",
+  }),
+  multiValueLabel: (base) => ({
+    ...base,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    color: "var(--text-primary)",
+    fontSize: "inherit",
+  }),
   indicatorSeparator: () => ({ display: "none" }),
   dropdownIndicator: (base) => ({
     ...base,
@@ -94,10 +109,12 @@ const styles: StylesConfig<
     const primaryAction = state.data.appearance === "primary";
     return {
       ...base,
-      minHeight: 32,
+      minHeight: "var(--control-height-compact)",
       padding: "7px 9px",
       borderRadius: 5,
-      fontSize: 12,
+      fontSize: "var(--font-size-control)",
+      whiteSpace: "normal",
+      overflowWrap: "anywhere",
       fontWeight: primaryAction ? "var(--weight-semibold)" : base.fontWeight,
       color: primaryAction
         ? "var(--surface)"
@@ -177,7 +194,7 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       inputId={id ?? generatedId}
       instanceId={id ?? generatedId}
       aria-label={ariaLabel}
-      className="app-select"
+      className={`app-select${isMulti ? " app-select--multi" : ""}`}
       classNamePrefix="app-select"
       options={options}
       value={selected}
@@ -199,6 +216,8 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
             )
       }
       placeholder={placeholder}
+      noOptionsMessage={() => "Không có kết quả phù hợp"}
+      loadingMessage={() => "Đang tải…"}
       isDisabled={isDisabled}
       isClearable={isClearable}
       isSearchable={isSearchable}

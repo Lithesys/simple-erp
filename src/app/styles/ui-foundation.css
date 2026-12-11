@@ -1,0 +1,166 @@
+/* Shared screen presentation. Receipt typography belongs to print styles. */
+@media screen {
+  :where(h1, h2, h3, h4) {
+    line-height: 1.3;
+    text-wrap: balance;
+  }
+  :where(p, li, dd) {
+    line-height: 1.5;
+  }
+  :where(.field, input, select, textarea)::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+  }
+  .field,
+  .btn,
+  .primary-nav-link,
+  .table-tools-summary,
+  .column-menu label {
+    font-size: var(--font-size-control);
+  }
+  .page-heading h1 {
+    font-size: var(--font-size-lg);
+    font-weight: var(--weight-semibold);
+    letter-spacing: -0.02em;
+  }
+  .page-heading {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .filter-panel-title h2 {
+    margin: 0;
+    font: inherit;
+  }
+  .filter-panel-title > span {
+    display: inline-flex;
+  }
+  .app-table-toolbar {
+    flex-wrap: wrap;
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .app-table-toolbar-start,
+  .app-table-toolbar-tools,
+  .data-table-tools-actions {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .app-table-title {
+    font-weight: var(--weight-semibold);
+  }
+  :where(.table-wrap, .app-table-shell) {
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+  }
+  .pagination {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .pagination-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    font-variant-numeric: tabular-nums;
+  }
+  .pagination-actions {
+    margin-left: auto;
+  }
+  .column-menu label {
+    min-height: var(--control-height-compact);
+    border-radius: var(--radius-input);
+    cursor: pointer;
+  }
+  .column-menu label:hover,
+  .column-menu label:focus-within {
+    background: var(--primary-subtle);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+  .topbar :where(button, a):focus-visible {
+    outline-color: var(--primary);
+  }
+  .primary-nav-link:focus-visible {
+    outline-color: var(--surface);
+  }
+  :where(button, a, input, select, textarea, [tabindex]) {
+    scroll-margin-block: var(--space-6);
+  }
+  .skip-link {
+    position: fixed;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: var(--z-route-progress);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-button);
+    color: var(--surface);
+    background: var(--primary);
+    transform: translateY(-160%);
+  }
+  .skip-link:focus {
+    transform: none;
+  }
+  .auth-card .auth-brand {
+    margin-bottom: var(--space-6);
+    color: var(--primary);
+  }
+  .auth-card .auth-brand .brand-mark {
+    color: var(--surface);
+    background: var(--primary);
+  }
+  .auth-card h1 {
+    font-weight: var(--weight-semibold);
+  }
+  .auth-description {
+    margin: 0;
+  }
+  .auth-card .field,
+  .auth-card .auth-submit {
+    height: var(--control-height-touch);
+    min-height: var(--control-height-touch);
+  }
+  .auth-footnote {
+    margin: var(--space-5) 0 0;
+    font-size: var(--font-size-sm);
+  }
+  .auth-error {
+    color: var(--danger);
+    background: var(--danger-subtle);
+  }
+}
+@media screen and (max-width: 720px) {
+  .pagination-status {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    font-size: var(--font-size-sm);
+  }
+  .pagination-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pagination .btn,
+  .modal-title .btn,
+  .form-actions .btn,
+  .mobile-overlay-close,
+  .column-menu label {
+    min-height: var(--control-height-touch);
+  }
+  .app-select .app-select__control,
+  .app-select__menu .app-select__option {
+    min-height: var(--control-height-touch);
+  }
+  .app-select .app-select__value-container {
+    font-size: var(--font-size-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
