@@ -55,6 +55,16 @@ function formatRange(start: string, end: string) {
   return formattedStart || formattedEnd;
 }
 
+function formatDateLabel(date?: Date) {
+  return date
+    ? new Intl.DateTimeFormat("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }).format(date)
+    : "Chưa chọn";
+}
+
 export function DateRangeInput({
   start,
   end,
@@ -116,19 +126,39 @@ export function DateRangeInput({
     const updatePosition = () => {
       const rect = rootRef.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = Math.min(840, window.innerWidth - 24);
+      const width = Math.min(640, window.innerWidth - 24);
+      const popoverHeight =
+        document
+          .querySelector<HTMLElement>(".date-range-popover")
+          ?.getBoundingClientRect().height ?? 0;
       const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
-      setPopoverPosition({ top: rect.bottom + 6, left, right: "auto", transform: "none" });
+      const maxTop = Math.max(12, window.innerHeight - popoverHeight - 12);
+      const top = Math.max(12, Math.min(rect.bottom + 6, maxTop));
+      setPopoverPosition((current) => {
+        if (
+          current?.top === top &&
+          current.left === left &&
+          current.right === "auto" &&
+          current.transform === "none"
+        )
+          return current;
+        return { top, left, right: "auto", transform: "none" };
+      });
     };
 
     updatePosition();
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
+    const popover = document.querySelector<HTMLElement>(".date-range-popover");
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updatePosition);
+    if (popover) resizeObserver?.observe(popover);
     return () => {
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
+      resizeObserver?.disconnect();
     };
-  }, [open, popoverPlacement]);
+  }, [open, popoverPlacement, presets.length, mobile]);
 
   const initialRange = { from: parseDate(start), to: parseDate(end) };
   const apply = () => {
@@ -160,6 +190,17 @@ export function DateRangeInput({
 
   const popover = open && (
     <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
+      <div className="date-range-summary" aria-live="polite">
+        <span>
+          Từ ngày: <strong>{formatDateLabel(draft?.from)}</strong>
+        </span>
+        <span className="date-range-summary-separator" aria-hidden="true">
+          –
+        </span>
+        <span>
+          Đến ngày: <strong>{formatDateLabel(draft?.to)}</strong>
+        </span>
+      </div>
       {visiblePresets.length > 0 && (
         <div className="date-range-preset-list">
           {visiblePresets.map((preset) => (

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { History } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppPagination } from "@/components/app-pagination";
 import { AppInput } from "@/components/app-input";
@@ -709,6 +708,7 @@ export function ActivityHistoryManagement() {
             ) : (
               <DataTable
                 rows={rows}
+                refreshing={loading && rows.length > 0}
                 columns={columns}
                 rowKey={(row) => String(row.id)}
                 empty={
@@ -812,11 +812,6 @@ export function ActivityHistoryManagement() {
               setPage(nextPage + 1);
             }}
           />
-          {loading && rows.length > 0 && (
-            <div className="activity-history-refresh" role="status">
-              <History size={14} /> Đang cập nhật…
-            </div>
-          )}
         </section>
       </div>
     </>

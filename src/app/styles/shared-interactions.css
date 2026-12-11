@@ -73,29 +73,149 @@ select:not(:disabled),
   position: fixed;
   z-index: var(--z-modal-popover);
   top: 50%; left: 50%; transform: translate(-50%, -50%);
-  display: grid; gap: 6px; width: min(840px, calc(100vw - 24px)); max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 24px); overflow: auto; padding: 10px;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  color: var(--text-primary); box-shadow: var(--shadow-card); font-family: var(--font-family); font-size: var(--font-size-sm);
+  display: grid;
+  gap: 12px;
+  width: min(640px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-modal);
+  font-family: var(--font-family);
+  font-size: var(--font-size-sm);
 }
+.date-range-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  min-height: 22px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-control);
+  font-variant-numeric: tabular-nums;
+}
+.date-range-summary strong {
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+}
+.date-range-summary-separator { color: var(--text-secondary); }
 .date-range-preset-list { display: flex; flex-wrap: wrap; gap: 3px; }
-.date-range-preset-list button { min-height: var(--control-height-compact); padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-button); background: var(--surface); color: var(--text-primary); font-size: var(--font-size-control); white-space: nowrap; }
+.date-range-preset-list button {
+  min-height: var(--control-height-compact);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--font-size-control);
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+.date-range-preset-list button:hover {
+  border-color: var(--secondary);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
 .date-range-mobile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .date-range-mobile-fields label { display: grid; gap: 4px; min-width: 0; color: var(--text-muted); font-size: var(--font-size-control); }
 .date-range-mobile-fields input { width: 100%; min-width: 0; padding: 6px; font: inherit; font-size: var(--font-size-sm); }
 .date-range-custom-footer, .date-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.rdp-root.date-range-day-picker { --rdp-accent-color: var(--primary); --rdp-accent-background-color: var(--primary-subtle); --rdp-day-width: 30px; --rdp-day-height: 30px; --rdp-day_button-width: 28px; --rdp-day_button-height: 28px; --rdp-day_button-border-radius: 8px; --rdp-nav-height: 30px; width: 100%; margin: 0 auto; font-size: var(--font-size-sm); }
-.rdp-root.date-range-day-picker .rdp-day_button { width: 28px; height: 28px; padding: 0; border-radius: 8px; }
-.date-range-day-picker .rdp-months { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-start; gap: 12px; }
-.date-range-day-picker .rdp-month { flex: 0 0 calc(50% - 6px); width: calc(50% - 6px); min-width: 0; }
+.rdp-root.date-range-day-picker {
+  --rdp-accent-color: var(--secondary);
+  --rdp-accent-background-color: var(--primary-subtle);
+  --rdp-range_middle-background-color: var(--primary-subtle);
+  --rdp-day-width: 36px;
+  --rdp-day-height: 42px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-border-radius: 50%;
+  --rdp-nav-height: 36px;
+  --rdp-nav_button-height: 28px;
+  --rdp-nav_button-width: 28px;
+  --rdp-weekday-opacity: 1;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+.rdp-root.date-range-day-picker .rdp-day_button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.date-range-day-picker .rdp-months {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+.date-range-day-picker .rdp-month {
+  flex: 1 1 0;
+  width: calc(50% - 12px);
+  min-width: 0;
+}
 .date-range-day-picker .rdp-month_grid { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
 .date-range-day-picker .rdp-month_grid th,
 .date-range-day-picker .rdp-month_grid td { min-width: 0; padding: 0; }
-.date-range-day-picker .rdp-day { width: auto; height: 30px; }
-.date-range-day-picker .rdp-selected { font-size: var(--font-size-base); }
-.date-range-day-picker .rdp-month_caption { height: 32px; font-size: 15px; }
-.date-range-day-picker .rdp-weekday { font-size: 10px; }
-.date-range-actions { justify-content: flex-end; }
+.date-range-day-picker .rdp-day { width: auto; height: 42px; }
+.date-range-day-picker .rdp-selected { font-size: var(--font-size-sm); }
+.date-range-day-picker .rdp-month_caption {
+  height: 36px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--font-size-base);
+  font-weight: var(--weight-medium);
+}
+.date-range-day-picker .rdp-weekday {
+  color: var(--text-secondary);
+  font-size: var(--font-size-control);
+  font-weight: var(--weight-regular);
+}
+.date-range-day-picker .rdp-button_next,
+.date-range-day-picker .rdp-button_previous {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.date-range-day-picker .rdp-button_next:hover,
+.date-range-day-picker .rdp-button_previous:hover {
+  border-color: var(--secondary);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+.date-range-day-picker .rdp-chevron { fill: currentColor; }
+.date-range-day-picker .rdp-day_button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.date-range-day-picker .rdp-range_start .rdp-day_button,
+.date-range-day-picker .rdp-range_end .rdp-day_button {
+  background: var(--secondary);
+  color: var(--surface);
+}
+.date-range-day-picker .rdp-range_middle .rdp-day_button {
+  border-radius: 0;
+  color: var(--text-primary);
+}
+.date-range-actions {
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
 .date-range-actions button:disabled { opacity: .5; }
 .date-range-field {
   width: 100%;
@@ -126,7 +246,11 @@ select:not(:disabled),
 
 @media (max-width: 600px) {
   .dashboard-date-range-input { max-width: none; margin-left: 0; }
-  .date-range-popover--mobile { width: calc(100vw - 24px); padding: 8px; }
+  .date-range-popover--mobile {
+    width: calc(100vw - 24px);
+    padding: 12px;
+    border-radius: var(--radius-mobile-card);
+  }
   .date-range-popover--mobile .date-range-preset-list { flex-wrap: nowrap; overflow-x: auto; }
   .date-range-popover--mobile .rdp-root.date-range-day-picker { --rdp-day-width: min(36px, calc((100vw - 64px) / 7)); --rdp-day-height: 36px; --rdp-day_button-width: min(34px, calc((100vw - 68px) / 7)); --rdp-day_button-height: min(34px, calc((100vw - 68px) / 7)); }
   .date-range-popover--mobile .rdp-months,
