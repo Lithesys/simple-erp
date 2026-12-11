@@ -43,7 +43,7 @@ import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { createClient } from "@/lib/data/client";
 import { formatDateTime } from "@/lib/date";
 import { printPage } from "@/lib/print-page";
-import { formatQuantity, formatVnd } from "@/lib/format";
+import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import {
   ConfirmDialog,
@@ -156,7 +156,10 @@ export function StockCheckManagement({
   const [productFilterIds, setProductFilterIds] = useState<string[]>([]);
   const [filterProducts, setFilterProducts] = useState<StockCheckProduct[]>([]);
   const [filterProductsError, setFilterProductsError] = useState("");
-  const [dateRange, setDateRange] = useState({ from: "", to: "" });
+  const [dateRange, setDateRange] = useState(() => {
+    const today = todayLocal();
+    return { from: today, to: today };
+  });
   const [status, setStatus] = useState<"all" | StockCheckStatus>("all");
   const [sort, setSort] = useState<DataTableSort>(defaultSort);
   const [page, setPage] = useState(0);
@@ -186,7 +189,8 @@ export function StockCheckManagement({
   const [confirmAction, setConfirmAction] = useState<
     (() => Promise<void>) | null
   >(null);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const formRef = useRef<HTMLFormElement>(null);
   const openedStockCheckId = useRef<string | null>(null);
   const selectedProductQuery = useMemo(() => {
@@ -241,6 +245,7 @@ export function StockCheckManagement({
       finishInitialLoad();
       return;
     }
+    startLoading();
     try {
       const hasProductFilters = productFilterIds.length > 0;
       const hasTextFilter = Boolean(debouncedQuery.trim());
@@ -302,6 +307,7 @@ export function StockCheckManagement({
     status,
     sort,
     supabase,
+    startLoading,
     finishInitialLoad,
   ]);
 
@@ -1072,6 +1078,7 @@ export function StockCheckManagement({
             />
             <div className="stock-check-table-wrap">
               <DataTable
+                refreshing={refreshing}
                 rows={pageRows}
                 columns={columns}
                 rowKey={(row) => row.id}

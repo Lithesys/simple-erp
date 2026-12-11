@@ -24,6 +24,7 @@ import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
+import { TableLoadingStatus } from "@/components/app-table";
 import {
   DataExportFieldModal,
   DataExportMenu,
@@ -80,7 +81,8 @@ export function CustomerManagement({
   const [detailExportOpen, setDetailExportOpen] = useState(false);
   const [exportError, setExportError] = useState("");
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -141,6 +143,7 @@ export function CustomerManagement({
   }
   useEffect(() => {
     let active = true;
+    startLoading();
     const timer = window.setTimeout(async () => {
       try {
         const data = await fetchCachedQuery(
@@ -183,6 +186,7 @@ export function CustomerManagement({
     supabase,
     queryClient,
     debouncedQuery,
+    startLoading,
     finishInitialLoad,
     page,
     revision,
@@ -480,6 +484,7 @@ export function CustomerManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list customer-mobile-list">
+                  {refreshing && <TableLoadingStatus />}
                   <MobileTableToolbarMetrics
                     metrics={[{ label: "Tổng khách hàng", value: total }]}
                   />
@@ -545,6 +550,7 @@ export function CustomerManagement({
               )}
               <div className="desktop-record-table">
                 <DataTable
+                  refreshing={refreshing}
                   storageKey="customers"
                   onVisibleColumnsChange={setVisibleColumnKeys}
                   serverSort={{

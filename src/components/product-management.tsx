@@ -348,9 +348,9 @@ export function ProductManagement({
     count: 0,
     quantityChange: 0,
   });
-  const [movementDateRange, setMovementDateRange] = useState({
-    from: "",
-    to: "",
+  const [movementDateRange, setMovementDateRange] = useState(() => {
+    const today = todayLocal();
+    return { from: today, to: today };
   });
   const [movementPage, setMovementPage] = useState(1);
   const [historyBusy, setHistoryBusy] = useState(false);
@@ -380,7 +380,8 @@ export function ProductManagement({
   const exportValues = exportForm.watch();
   const { kind: exportKind, from: exportFrom, to: exportTo } = exportValues;
   const [exportBusy, setExportBusy] = useState(false);
-  const { loading, finishInitialLoad } = useInitialTableLoading();
+  const { loading, refreshing, startLoading, finishInitialLoad } =
+    useInitialTableLoading();
   const [hiddenColumns, setHiddenColumns] = usePreference<string[]>(
     "products.hiddenColumns",
     [],
@@ -434,6 +435,7 @@ export function ProductManagement({
     ]);
 
   const load = useCallback(async () => {
+    startLoading();
     const params = new URLSearchParams(window.location.search);
     const initialPage = Math.max(1, Number(params.get("page")) || 1);
     const initialSize = [20, 50, 100].includes(Number(params.get("size")))
@@ -615,7 +617,14 @@ export function ProductManagement({
       setError(message);
     }
     finishInitialLoad();
-  }, [canViewCost, finishInitialLoad, queryClient, setSort, supabase]);
+  }, [
+    canViewCost,
+    finishInitialLoad,
+    queryClient,
+    setSort,
+    startLoading,
+    supabase,
+  ]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -2109,6 +2118,7 @@ export function ProductManagement({
               />
               <AppTable
                 className="product-list-mobile-table"
+                refreshing={refreshing}
                 toolbarSummary={
                   <div className="product-table-tools-summary">
                     <span>

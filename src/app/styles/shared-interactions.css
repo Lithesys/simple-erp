@@ -65,7 +65,10 @@ select:not(:disabled),
   background: var(--surface);
 }
 
-.date-range-input { position: relative; }
+.date-range-input { position: relative; display: block; width: 100%; min-width: 0; }
+.date-range-input > .date-range-field { box-sizing: border-box; width: 100%; min-width: 0; }
+.dashboard-date-range-input { max-width: 220px; margin-left: auto; }
+.product-analysis-date-range-input { width: min(100%, 280px); }
 .date-range-popover {
   position: fixed;
   z-index: var(--z-modal-popover);
@@ -95,7 +98,8 @@ select:not(:disabled),
 .date-range-actions { justify-content: flex-end; }
 .date-range-actions button:disabled { opacity: .5; }
 .date-range-field {
-  min-width: 200px;
+  width: 100%;
+  min-width: 0;
 }
 .dashboard-date-range-field {
   max-width: 220px;
@@ -121,6 +125,7 @@ select:not(:disabled),
 }
 
 @media (max-width: 600px) {
+  .dashboard-date-range-input { max-width: none; margin-left: 0; }
   .date-range-popover--mobile { width: calc(100vw - 24px); padding: 8px; }
   .date-range-popover--mobile .date-range-preset-list { flex-wrap: nowrap; overflow-x: auto; }
   .date-range-popover--mobile .rdp-root.date-range-day-picker { --rdp-day-width: min(36px, calc((100vw - 64px) / 7)); --rdp-day-height: 36px; --rdp-day_button-width: min(34px, calc((100vw - 68px) / 7)); --rdp-day_button-height: min(34px, calc((100vw - 68px) / 7)); }

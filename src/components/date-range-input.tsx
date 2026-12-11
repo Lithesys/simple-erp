@@ -4,7 +4,7 @@ import { AppInput } from "@/components/app-input";
 import { AppButton } from "@/components/app-button";
 import type { DateRangePreset } from "@/lib/date-range-presets";
 import type { DateRange, DayPickerProps } from "react-day-picker";
-import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const LazyDayPicker = lazy(async () => {
@@ -28,6 +28,7 @@ type DateRangeInputProps = {
   placeholder?: string;
   ariaLabel: string;
   className?: string;
+  containerClassName?: string;
   calendarFooter?: { left: ReactNode; right: ReactNode };
   popoverPlacement?: "center" | "anchor";
 };
@@ -47,7 +48,11 @@ function formatRange(start: string, end: string) {
     const date = parseDate(value);
     return date ? new Intl.DateTimeFormat("vi-VN").format(date) : "";
   };
-  return start && end ? `${format(start)} – ${format(end)}` : "";
+  const formattedStart = format(start);
+  const formattedEnd = format(end);
+  if (formattedStart && formattedEnd)
+    return `${formattedStart} – ${formattedEnd}`;
+  return formattedStart || formattedEnd;
 }
 
 export function DateRangeInput({
@@ -57,8 +62,9 @@ export function DateRangeInput({
   placeholder = "Chọn khoảng thời gian",
   ariaLabel,
   className = "field date-range-field",
+  containerClassName,
   calendarFooter,
-  popoverPlacement = "center",
+  popoverPlacement = "anchor",
 }: DateRangeInputProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -104,7 +110,7 @@ export function DateRangeInput({
     };
   }, [open]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || popoverPlacement !== "anchor") return;
 
     const updatePosition = () => {
@@ -221,7 +227,10 @@ export function DateRangeInput({
   );
 
   return (
-    <div className="date-range-input" ref={rootRef}>
+    <div
+      className={`date-range-input${containerClassName ? ` ${containerClassName}` : ""}`}
+      ref={rootRef}
+    >
       <AppInput
         className={className}
         type="text"

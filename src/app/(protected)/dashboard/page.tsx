@@ -148,6 +148,7 @@ export default function DashboardPage() {
   const {
     data,
     isLoading: loading,
+    isFetching,
     error: queryError,
   } = useQuery({
     queryKey: ["dashboard", range.from, range.to, canViewProfit],
@@ -385,6 +386,7 @@ export default function DashboardPage() {
           start={range.from}
           end={range.to}
           className="field date-range-field dashboard-date-range-field"
+          containerClassName="dashboard-date-range-input"
           ariaLabel="Khoảng thời gian báo cáo"
           onChange={(from, to) => setRange({ from, to })}
         />
@@ -471,6 +473,7 @@ export default function DashboardPage() {
           </section>
           <section className="card table-wrap dashboard-products">
             <AppTable
+              refreshing={isFetching && Boolean(data)}
               heading={<h2>Hàng hoá bán chạy</h2>}
               tools={
                 <div className="dashboard-products-tools">
@@ -576,7 +579,11 @@ export default function DashboardPage() {
           <p className="dashboard-revenue-modal-range">
             {formatDate(range.from)} – {formatDate(range.to)}
           </p>
-          <AppTable className="dashboard-revenue-breakdown" striped={false}>
+          <AppTable
+            className="dashboard-revenue-breakdown"
+            striped={false}
+            refreshing={isFetching && Boolean(data)}
+          >
             <AppTable.Header
               columns={revenueMetricColumns}
               showTotalsRow={false}

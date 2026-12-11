@@ -149,6 +149,7 @@ export function DataTable<T>({
   isRowClickable,
   activeRowId,
   onVisibleColumnsChange,
+  refreshing = false,
 }: {
   rows: T[];
   columns: DataColumn<T>[];
@@ -169,6 +170,7 @@ export function DataTable<T>({
   isRowClickable?: (row: T) => boolean;
   activeRowId?: string | null;
   onVisibleColumnsChange?: (columnKeys: string[]) => void;
+  refreshing?: boolean;
 }) {
   const sort = serverSort.value;
   const [visible, setVisible] = useState(initialVisible);
@@ -283,6 +285,7 @@ export function DataTable<T>({
       heading={title}
       toolbarSummary={toolbarSummary}
       summary={summary}
+      refreshing={refreshing}
       tools={
         <div className="data-table-tools-actions">
           {tools}

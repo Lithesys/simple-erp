@@ -5,13 +5,20 @@ import { useCallback, useRef, useState } from "react";
 /** Keep table content mounted while background queries refresh it. */
 export function useInitialTableLoading() {
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const hasFinishedInitialLoad = useRef(false);
 
-  const finishInitialLoad = useCallback(() => {
-    if (hasFinishedInitialLoad.current) return;
-    hasFinishedInitialLoad.current = true;
-    setLoading(false);
+  const startLoading = useCallback(() => {
+    if (hasFinishedInitialLoad.current) setRefreshing(true);
   }, []);
 
-  return { loading, finishInitialLoad };
+  const finishInitialLoad = useCallback(() => {
+    if (!hasFinishedInitialLoad.current) {
+      hasFinishedInitialLoad.current = true;
+      setLoading(false);
+    }
+    setRefreshing(false);
+  }, []);
+
+  return { loading, refreshing, startLoading, finishInitialLoad };
 }
