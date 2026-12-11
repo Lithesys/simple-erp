@@ -94,12 +94,13 @@
   --motion-fast: 140ms;
   --mobile-nav-height: 68px;
 
-  /* Layer order: navigation chrome, modals, modal popovers, route feedback. */
+  /* Layer order: navigation, modals, popovers, page loading, route feedback. */
   --z-mobile-nav: 30;
   --z-mobile-menu-backdrop: 39;
   --z-mobile-menu: 40;
   --z-modal: 80;
   --z-modal-popover: 100;
+  --z-page-loading: 105;
   --z-route-transition: 110;
   --z-route-progress: 111;
 }

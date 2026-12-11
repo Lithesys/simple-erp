@@ -13,7 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { AppButton } from "@/components/app-button";
-import { TableLoadingStatus } from "@/components/app-table";
+import { TableRefreshLock } from "@/components/main-content-loading";
 import { AppSelect } from "@/components/app-select";
 import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -335,7 +335,7 @@ export default function SalesAnalysisPage() {
             </div>
           ) : chartRows.length && view === "report" ? (
             <div className="sales-analysis-report-wrap">
-              {chartQuery.isFetching && <TableLoadingStatus />}
+              {chartQuery.isFetching && <TableRefreshLock />}
               <table
                 className="app-table sales-analysis-report"
                 aria-busy={chartQuery.isFetching || undefined}

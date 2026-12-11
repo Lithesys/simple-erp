@@ -24,7 +24,7 @@ import { useDebounce } from "@/lib/debounce";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
-import { TableLoadingStatus } from "@/components/app-table";
+import { TableRefreshLock } from "@/components/main-content-loading";
 import {
   DataExportFieldModal,
   DataExportMenu,
@@ -484,7 +484,7 @@ export function CustomerManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list customer-mobile-list">
-                  {refreshing && <TableLoadingStatus />}
+                  {refreshing && <TableRefreshLock />}
                   <MobileTableToolbarMetrics
                     metrics={[{ label: "Tổng khách hàng", value: total }]}
                   />
