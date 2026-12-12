@@ -380,8 +380,12 @@ export function ProductManagement({
   const exportValues = exportForm.watch();
   const { kind: exportKind, from: exportFrom, to: exportTo } = exportValues;
   const [exportBusy, setExportBusy] = useState(false);
-  const { loading, refreshing, startLoading, finishInitialLoad } =
-    useInitialTableLoading();
+  const {
+    loading,
+    refreshing,
+    startLoading,
+    finishInitialLoad,
+  } = useInitialTableLoading();
   const [hiddenColumns, setHiddenColumns] = usePreference<string[]>(
     "products.hiddenColumns",
     [],

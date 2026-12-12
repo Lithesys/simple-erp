@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { History } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppPagination } from "@/components/app-pagination";
 import { AppInput } from "@/components/app-input";
@@ -720,6 +719,7 @@ export function ActivityHistoryManagement() {
                 }
                 storageKey="activity-history"
                 title="Lịch sử thao tác"
+                refreshing={loading && rows.length > 0}
                 toolbarSummary={
                   <span>
                     Tổng số lượt: <b>{total.toLocaleString("vi-VN")}</b>
@@ -812,11 +812,6 @@ export function ActivityHistoryManagement() {
               setPage(nextPage + 1);
             }}
           />
-          {loading && rows.length > 0 && (
-            <div className="activity-history-refresh" role="status">
-              <History size={14} /> Đang cập nhật…
-            </div>
-          )}
         </section>
       </div>
     </>

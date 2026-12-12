@@ -2,7 +2,8 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-import { AppTable, TableLoadingStatus } from "@/components/app-table";
+import { AppTable } from "@/components/app-table";
+import { TableRefreshLock } from "@/components/main-content-loading";
 import { AppPagination } from "@/components/app-pagination";
 import { mergeClassNames } from "@/lib/class-names";
 
@@ -1436,7 +1437,7 @@ export function PurchaseManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list purchase-mobile-list">
-                  {refreshing && <TableLoadingStatus />}
+                  {refreshing && <TableRefreshLock />}
                   <MobileTableToolbarMetrics
                     className="grid-cols-2"
                     metrics={[

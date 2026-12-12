@@ -53,7 +53,7 @@ import {
 import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
-import { TableLoadingStatus } from "@/components/app-table";
+import { TableRefreshLock } from "@/components/main-content-loading";
 import { usePreference } from "@/lib/preferences";
 import { useAutoPrintSetting } from "@/lib/system-settings";
 import { sortOrderItemsForDisplay } from "@/lib/order-item-order";
@@ -2129,7 +2129,7 @@ export function OrdersManagement({
             <section className="card table-wrap">
               {isMobileRoute && (
                 <div className="mobile-record-list order-mobile-list">
-                  {refreshing && <TableLoadingStatus />}
+                  {refreshing && <TableRefreshLock />}
                   <MobileTableToolbarMetrics
                     metrics={[
                       { label: "Tổng số đơn", value: summary.count },

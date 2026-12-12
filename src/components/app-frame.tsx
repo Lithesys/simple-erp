@@ -21,6 +21,13 @@ import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
 import { getMobileHref } from "@/lib/mobile-routes";
 import { mergeClassNames } from "@/lib/class-names";
 import { useStoreBrand } from "@/components/store-brand-provider";
+import { useRef } from "react";
+import {
+  MainContentLoadingOverlay,
+  MainContentLoadingProvider,
+  useMainContentLoadingRegistry,
+  useMainContentOverlayStyle,
+} from "@/components/main-content-loading";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const { pathname, isMobileRoute, desktopPathname } = useAppRoute();
@@ -56,6 +63,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     signOut,
   });
   useDocumentTitle(desktopPathname);
+  const mainContentRef = useRef<HTMLElement>(null);
+  const { isLoading: tableLoading, registerLoadingSource } =
+    useMainContentLoadingRegistry();
+  const loadingOverlayStyle = useMainContentOverlayStyle(
+    mainContentRef,
+    tableLoading,
+  );
 
   if (!access)
     return (
@@ -224,14 +238,20 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       )}
-      {isPos ? (
-        <div className="pos-content" inert={mobileMenuOpen || navigationPending}>
-          {children}
-        </div>
-      ) : (
-        <main className="main" inert={mobileMenuOpen || navigationPending}>
+      <MainContentLoadingProvider registerLoadingSource={registerLoadingSource}>
+        <main
+          id="main-content"
+          ref={mainContentRef}
+          tabIndex={-1}
+          className={isPos ? "pos-content" : "main"}
+          aria-busy={tableLoading || undefined}
+          inert={mobileMenuOpen || navigationPending || tableLoading}
+        >
           {children}
         </main>
+      </MainContentLoadingProvider>
+      {tableLoading && loadingOverlayStyle && (
+        <MainContentLoadingOverlay style={loadingOverlayStyle} />
       )}
       {isMobileRoute && navigationPending && (
         <>

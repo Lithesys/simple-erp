@@ -128,7 +128,7 @@ export function DateRangeInput({
         startDate: moment(initialStart, "YYYY-MM-DD"),
         endDate: moment(initialEnd, "YYYY-MM-DD"),
         autoUpdateInput: false,
-        showDropdowns: true,
+        showDropdowns: false,
         alwaysShowCalendars: true,
         linkedCalendars: false,
         ranges,
@@ -137,7 +137,7 @@ export function DateRangeInput({
         drops: "down",
         locale: {
           format: "DD/MM/YYYY",
-          separator: " – ",
+          separator: " - Đến ngày: ",
           applyLabel: "Áp dụng",
           cancelLabel: "Xóa",
           customRangeLabel: "Tùy chọn",

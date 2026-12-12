@@ -11,6 +11,7 @@ import { GripVertical } from "lucide-react";
 import { useDrag, useDrop } from "react-dnd";
 import { AppButton } from "@/components/app-button";
 import { mergeClassNames } from "@/lib/class-names";
+import { TableRefreshLock } from "@/components/main-content-loading";
 
 export type AppTableSort = {
   key: string;
@@ -50,15 +51,6 @@ export type AppTableRootProps = Omit<
   refreshing?: boolean;
 };
 
-export function TableLoadingStatus() {
-  return (
-    <div className="app-table-loading" role="status" aria-live="polite">
-      <span className="app-table-loading-indicator" aria-hidden="true" />
-      <span>Đang cập nhật dữ liệu…</span>
-    </div>
-  );
-}
-
 function AppTableRoot({
   heading,
   toolbarSummary,
@@ -92,7 +84,7 @@ function AppTableRoot({
           )}
         </div>
       )}
-      {refreshing && <TableLoadingStatus />}
+      {refreshing && <TableRefreshLock />}
       <table
         {...tableProps}
         aria-busy={refreshing || undefined}

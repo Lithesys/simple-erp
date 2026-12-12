@@ -386,7 +386,6 @@ export default function DashboardPage() {
           start={range.from}
           end={range.to}
           className="field date-range-field dashboard-date-range-field"
-          containerClassName="dashboard-date-range-input"
           ariaLabel="Khoảng thời gian báo cáo"
           onChange={(from, to) => setRange({ from, to })}
         />

@@ -249,8 +249,13 @@ export function DebtManagement({
     setError("");
   }
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<string[]>([]);
-  const { loading, refreshing, startLoading, finishInitialLoad } =
-    useInitialTableLoading();
+  const {
+    loading,
+    refreshing,
+    startLoading,
+    finishInitialLoad,
+    suppressNextRefresh,
+  } = useInitialTableLoading();
   const canList = canRead || canUpdate || canDelete;
   const summaryFiltersComplete = Boolean(filterCustomer.id && filterItem);
   const canViewRows = canList || (canReport && summaryFiltersComplete);
@@ -517,6 +522,7 @@ export function DebtManagement({
       delete next[item.id];
       return next;
     });
+    suppressNextRefresh();
     setRevision((current) => current + 1);
     toast.success("Đã cập nhật loại nợ.");
   }
@@ -626,6 +632,7 @@ export function DebtManagement({
     setViewingDebt((current) =>
       current?.id === id ? { ...current, ...values } : current,
     );
+    suppressNextRefresh();
     setRevision((current) => current + 1);
   }
 

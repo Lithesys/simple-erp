@@ -739,7 +739,6 @@ export default function ProductAnalysisPage() {
           start={range.from}
           end={range.to}
           className="field date-range-field product-analysis-date-range"
-          containerClassName="product-analysis-date-range-input"
           ariaLabel="Khoảng thời gian phân tích hàng hóa"
           onChange={(from, to) => {
             setRange({ from, to });
