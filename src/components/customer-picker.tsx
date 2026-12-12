@@ -312,7 +312,11 @@ export function CustomerPicker({
                   setOpen(true);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") setOpen(false);
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setOpen(false);
+                  }
                   if (event.key === "Enter") {
                     event.preventDefault();
                     if (open && rows[activeIndex]) {

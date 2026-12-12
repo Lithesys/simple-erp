@@ -67,8 +67,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   if (!access)
     return (
-      <div className="main">
-        <LoadingSkeleton rows={7} />
+      <div className="app-shell">
+        <main className="main">
+          <LoadingSkeleton rows={7} />
+        </main>
       </div>
     );
 

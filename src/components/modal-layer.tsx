@@ -53,7 +53,7 @@ function useModalLayer(open: boolean, onEscape?: () => void) {
       onEscape: () => onEscapeRef.current?.(),
     });
     if (activeLayers.length === 1)
-      window.addEventListener("keydown", closeTopModalOnEscape, true);
+      window.addEventListener("keydown", closeTopModalOnEscape);
     syncModalLayerOrder();
 
     return () => {
@@ -62,7 +62,7 @@ function useModalLayer(open: boolean, onEscape?: () => void) {
       );
       if (activeIndex !== -1) activeLayers.splice(activeIndex, 1);
       if (!activeLayers.length)
-        window.removeEventListener("keydown", closeTopModalOnEscape, true);
+        window.removeEventListener("keydown", closeTopModalOnEscape);
       element.style.removeProperty("z-index");
       element.removeAttribute("data-modal-layer");
       syncModalLayerOrder();

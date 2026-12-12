@@ -25,6 +25,16 @@ button {
 .app-shell {
   min-height: 100vh;
 }
+.app-shell:not(.pos-shell) {
+  display: flex;
+  flex-direction: column;
+}
+.app-shell:not(.pos-shell) > :is(.topbar, .primary-nav) {
+  flex: 0 0 auto;
+}
+.app-shell:not(.pos-shell) > :is(.main, #main-content) {
+  flex: 1 0 auto;
+}
 .mobile-route-transition-backdrop {
   position: fixed;
   inset: 0;

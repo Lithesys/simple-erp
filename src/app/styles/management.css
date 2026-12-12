@@ -147,23 +147,134 @@ body {
 .debt-results {
   min-width: 0;
 }
-.debt-quick-add-row td {
-  min-width: 118px;
-  padding: 8px;
-  background: var(--surface-subtle);
-  vertical-align: middle;
+.debt-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
-.debt-quick-add-row .app-select {
-  min-width: 170px;
+.debt-add-menu-wrap {
+  position: relative;
 }
-.debt-quick-add-row .pos-customer-picker {
-  min-width: 170px;
+.debt-add-menu {
+  position: absolute;
+  z-index: var(--z-modal-popover);
+  top: calc(100% + 5px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
-.debt-quick-add-note {
-  color: var(--text-secondary);
-  cursor: help;
-  font-size: var(--font-size-xs);
+.debt-add-menu .app-button {
+  justify-content: flex-start;
+  width: 100%;
+}
+.debt-type-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.debt-entry-modal {
+  width: min(620px, 100%);
+  max-height: min(90vh, 860px);
+  overflow: auto;
+}
+.debt-entry-modal--multi {
+  width: min(1020px, 100%);
+}
+.debt-entry-modal #debt-entry-add-row {
+  width: max-content;
+  min-width: max-content;
+  max-width: 100%;
+  flex-shrink: 0;
   white-space: nowrap;
+}
+.debt-entry-rows {
+  display: grid;
+  gap: 10px;
+}
+.debt-entry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--form-field-gap) 10px;
+}
+.debt-entry-modal--multi .debt-entry-row {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(150px, 0.65fr);
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  background: var(--surface-subtle);
+}
+.debt-entry-row-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+.debt-entry-customer {
+  grid-column: 1 / -1;
+}
+.debt-entry-modal--multi .debt-entry-customer {
+  grid-column: auto;
+}
+.debt-entry-modal--multi .debt-entry-quantity .field,
+.debt-entry-modal--multi .debt-entry-type .app-select {
+  width: 100%;
+}
+.debt-entry-date {
+  margin-top: 10px;
+}
+.debt-entry-actions {
+  margin-top: 16px;
+}
+.debt-history-heading {
+  margin: 18px 0 8px;
+  font-size: var(--font-size-base);
+}
+.debt-transaction-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.debt-transaction-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+  background: var(--surface-subtle);
+}
+.debt-transaction-copy {
+  display: grid;
+  gap: 2px;
+}
+.debt-transaction-copy span {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+.debt-transaction-plus {
+  color: var(--danger);
+}
+.debt-transaction-minus {
+  color: var(--success);
+}
+.debt-transaction-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
 }
 .customer-picker-input {
   display: block;
@@ -243,6 +354,23 @@ body {
   max-width: 100%;
 }
 @media (max-width: 720px) {
+  .debt-heading-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .debt-entry-modal--multi .debt-entry-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .debt-entry-modal--multi .debt-entry-customer {
+    grid-column: 1 / -1;
+  }
+  .debt-transaction-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .debt-transaction-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
   .permission-category {
     grid-template-columns: 1fr;
   }
