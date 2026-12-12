@@ -48,6 +48,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
+import {
+  shouldShowProductTableRefreshOverlay,
+  type ProductTableLoadReason,
+} from "@/lib/product-table-loading";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { DataColumn } from "@/components/data-table";
 import { MobileSortControl } from "@/components/mobile-sort-control";
@@ -434,204 +438,214 @@ export function ProductManagement({
       }),
     ]);
 
-  const load = useCallback(async () => {
-    startLoading();
-    const params = new URLSearchParams(window.location.search);
-    const initialPage = Math.max(1, Number(params.get("page")) || 1);
-    const initialSize = [20, 50, 100].includes(Number(params.get("size")))
-      ? Number(params.get("size"))
-      : 20;
-    const initialSearch = params.get("q") || "";
-    const initialStockFilter = (
-      ["all", "in-stock", "out-of-stock"].includes(params.get("stock") || "")
-        ? params.get("stock")
-        : "all"
-    ) as "all" | "in-stock" | "out-of-stock";
-    const initialBusinessStatusFilter = (
-      ["active", "inactive", "all"].includes(params.get("status") || "")
-        ? params.get("status")
-        : "active"
-    ) as ProductStatusFilter;
-    const sortableFields = ["sku", "name", "unit", "stock"] as const;
-    const requestedSort = params.get("sort");
-    const initialSort =
-      requestedSort &&
-      sortableFields.includes(requestedSort as (typeof sortableFields)[number])
-        ? {
-            key: requestedSort,
-            direction:
-              params.get("dir") === "desc"
-                ? ("desc" as const)
-                : ("asc" as const),
-          }
-        : { key: "name", direction: "asc" as const };
-    setPage(initialPage);
-    setSize(initialSize);
-    setSearch(initialSearch);
-    setStockFilter(initialStockFilter);
-    setBusinessStatusFilter(initialBusinessStatusFilter);
-    setSort(initialSort);
-    try {
-      const [productsResult, listsResult, summaryResult, componentsResult] =
-        await Promise.all([
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            [
-              "products",
-              initialPage,
-              initialSize,
-              initialSearch,
-              initialStockFilter,
-              initialBusinessStatusFilter,
-              initialSort?.key,
-              initialSort?.direction,
-              canViewCost,
-            ],
-            async () => {
-              const pageResult = await supabase.rpc("get_products_page", {
-                p_query: initialSearch,
-                p_stock_filter: initialStockFilter,
-                p_page: initialPage,
-                p_page_size: initialSize,
-                p_sort: initialSort?.key || "name",
-                p_direction: initialSort?.direction || "asc",
-                p_status_filter: initialBusinessStatusFilter,
-              });
-              if (pageResult.error) throw pageResult.error;
-              const ids = (pageResult.data?.ids || []) as string[];
-              const total = Number(pageResult.data?.total || 0);
-              if (!ids.length) return { data: [], count: total };
+  const load = useCallback(
+    async (reason: ProductTableLoadReason = "user-request") => {
+      if (shouldShowProductTableRefreshOverlay(reason)) startLoading();
+      const params = new URLSearchParams(window.location.search);
+      const initialPage = Math.max(1, Number(params.get("page")) || 1);
+      const initialSize = [20, 50, 100].includes(Number(params.get("size")))
+        ? Number(params.get("size"))
+        : 20;
+      const initialSearch = params.get("q") || "";
+      const initialStockFilter = (
+        ["all", "in-stock", "out-of-stock"].includes(params.get("stock") || "")
+          ? params.get("stock")
+          : "all"
+      ) as "all" | "in-stock" | "out-of-stock";
+      const initialBusinessStatusFilter = (
+        ["active", "inactive", "all"].includes(params.get("status") || "")
+          ? params.get("status")
+          : "active"
+      ) as ProductStatusFilter;
+      const sortableFields = ["sku", "name", "unit", "stock"] as const;
+      const requestedSort = params.get("sort");
+      const initialSort =
+        requestedSort &&
+        sortableFields.includes(
+          requestedSort as (typeof sortableFields)[number],
+        )
+          ? {
+              key: requestedSort,
+              direction:
+                params.get("dir") === "desc"
+                  ? ("desc" as const)
+                  : ("asc" as const),
+            }
+          : { key: "name", direction: "asc" as const };
+      setPage(initialPage);
+      setSize(initialSize);
+      setSearch(initialSearch);
+      setStockFilter(initialStockFilter);
+      setBusinessStatusFilter(initialBusinessStatusFilter);
+      setSort(initialSort);
+      try {
+        const [productsResult, listsResult, summaryResult, componentsResult] =
+          await Promise.all([
+            fetchCachedQuery(
+              queryClient,
+              supabase,
+              [
+                "products",
+                initialPage,
+                initialSize,
+                initialSearch,
+                initialStockFilter,
+                initialBusinessStatusFilter,
+                initialSort?.key,
+                initialSort?.direction,
+                canViewCost,
+              ],
+              async () => {
+                const pageResult = await supabase.rpc("get_products_page", {
+                  p_query: initialSearch,
+                  p_stock_filter: initialStockFilter,
+                  p_page: initialPage,
+                  p_page_size: initialSize,
+                  p_sort: initialSort?.key || "name",
+                  p_direction: initialSort?.direction || "asc",
+                  p_status_filter: initialBusinessStatusFilter,
+                });
+                if (pageResult.error) throw pageResult.error;
+                const ids = (pageResult.data?.ids || []) as string[];
+                const total = Number(pageResult.data?.total || 0);
+                if (!ids.length) return { data: [], count: total };
 
-              const productResult = await supabase
-                .from("products")
-                .select(
-                  "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
-                    (canViewCost ? ",product_costs(cost)" : ""),
-                )
-                .in("id", ids);
-              if (productResult.error) throw productResult.error;
-              const byId = new Map<string, { id: string }>(
-                ((productResult.data || []) as { id: string }[]).map(
-                  (product) => [product.id, product],
-                ),
-              );
-              const pageProducts = ids
-                .map((id) => byId.get(id))
-                .filter(
-                  (product): product is { id: string } => product !== undefined,
-                );
-              return {
-                data: await attachProductBundleItems(
-                  supabase,
-                  pageProducts as unknown as Product[],
-                ),
-                count: total,
-              };
-            },
-            {
-              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
-            },
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["active-price-lists"],
-            async () => {
-              const result = await supabase
-                .from("price_lists")
-                .select("id,name,is_default,is_active")
-                .eq("is_active", true)
-                .order("name");
-              if (result.error) throw result.error;
-              return result.data;
-            },
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            [
-              "products-summary",
-              initialSearch,
-              initialStockFilter,
-              initialBusinessStatusFilter,
-              canViewCost,
-            ],
-            async () => {
-              const result = await supabase.rpc("get_products_page_summary", {
-                p_query: initialSearch,
-                p_stock_filter: initialStockFilter,
-                p_status_filter: initialBusinessStatusFilter,
-              });
-              if (result.error) throw result.error;
-              return result.data as {
-                count: number;
-                stock_total: number;
-                inventory_capital: number | null;
-              };
-            },
-            {
-              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
-            },
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["combo-component-options"],
-            async () => {
-              const all: Product[] = [];
-              for (let offset = 0; ; offset += 500) {
-                const result = await supabase
+                const productResult = await supabase
                   .from("products")
-                  .select("id,sku,name,unit,stock,kind,is_active")
+                  .select(
+                    "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+                      (canViewCost ? ",product_costs(cost)" : ""),
+                  )
+                  .in("id", ids);
+                if (productResult.error) throw productResult.error;
+                const byId = new Map<string, { id: string }>(
+                  ((productResult.data || []) as { id: string }[]).map(
+                    (product) => [product.id, product],
+                  ),
+                );
+                const pageProducts = ids
+                  .map((id) => byId.get(id))
+                  .filter(
+                    (product): product is { id: string } =>
+                      product !== undefined,
+                  );
+                return {
+                  data: await attachProductBundleItems(
+                    supabase,
+                    pageProducts as unknown as Product[],
+                  ),
+                  count: total,
+                };
+              },
+              {
+                domains: canViewCost
+                  ? ["catalog", "catalog_costs"]
+                  : ["catalog"],
+              },
+            ),
+            fetchCachedQuery(
+              queryClient,
+              supabase,
+              ["active-price-lists"],
+              async () => {
+                const result = await supabase
+                  .from("price_lists")
+                  .select("id,name,is_default,is_active")
                   .eq("is_active", true)
-                  .eq("kind", "product")
-                  .order("name")
-                  .range(offset, offset + 499);
+                  .order("name");
                 if (result.error) throw result.error;
-                const batch = (result.data ?? []) as unknown as Product[];
-                all.push(...batch);
-                if (batch.length < 500) return all;
-              }
-            },
-          ),
-        ]);
-      setRows((productsResult.data ?? []) as unknown as Product[]);
-      setTotal(Number(summaryResult.count ?? productsResult.count ?? 0));
-      setApiTotals({
-        stockTotal: Number(summaryResult.stock_total || 0),
-        inventoryCapital: Number(summaryResult.inventory_capital || 0),
-      });
-      setLists((listsResult ?? []) as PriceList[]);
-      setComponentOptions((componentsResult ?? []) as Product[]);
-    } catch (caught) {
-      const message =
-        caught instanceof Error
-          ? caught.message
-          : caught &&
-              typeof caught === "object" &&
-              "message" in caught &&
-              typeof caught.message === "string"
+                return result.data;
+              },
+            ),
+            fetchCachedQuery(
+              queryClient,
+              supabase,
+              [
+                "products-summary",
+                initialSearch,
+                initialStockFilter,
+                initialBusinessStatusFilter,
+                canViewCost,
+              ],
+              async () => {
+                const result = await supabase.rpc("get_products_page_summary", {
+                  p_query: initialSearch,
+                  p_stock_filter: initialStockFilter,
+                  p_status_filter: initialBusinessStatusFilter,
+                });
+                if (result.error) throw result.error;
+                return result.data as {
+                  count: number;
+                  stock_total: number;
+                  inventory_capital: number | null;
+                };
+              },
+              {
+                domains: canViewCost
+                  ? ["catalog", "catalog_costs"]
+                  : ["catalog"],
+              },
+            ),
+            fetchCachedQuery(
+              queryClient,
+              supabase,
+              ["combo-component-options"],
+              async () => {
+                const all: Product[] = [];
+                for (let offset = 0; ; offset += 500) {
+                  const result = await supabase
+                    .from("products")
+                    .select("id,sku,name,unit,stock,kind,is_active")
+                    .eq("is_active", true)
+                    .eq("kind", "product")
+                    .order("name")
+                    .range(offset, offset + 499);
+                  if (result.error) throw result.error;
+                  const batch = (result.data ?? []) as unknown as Product[];
+                  all.push(...batch);
+                  if (batch.length < 500) return all;
+                }
+              },
+            ),
+          ]);
+        setRows((productsResult.data ?? []) as unknown as Product[]);
+        setTotal(Number(summaryResult.count ?? productsResult.count ?? 0));
+        setApiTotals({
+          stockTotal: Number(summaryResult.stock_total || 0),
+          inventoryCapital: Number(summaryResult.inventory_capital || 0),
+        });
+        setLists((listsResult ?? []) as PriceList[]);
+        setComponentOptions((componentsResult ?? []) as Product[]);
+      } catch (caught) {
+        const message =
+          caught instanceof Error
             ? caught.message
-            : "Không tải được hàng hóa.";
-      setError(message);
-    }
-    finishInitialLoad();
-  }, [
-    canViewCost,
-    finishInitialLoad,
-    queryClient,
-    setSort,
-    startLoading,
-    supabase,
-  ]);
+            : caught &&
+                typeof caught === "object" &&
+                "message" in caught &&
+                typeof caught.message === "string"
+              ? caught.message
+              : "Không tải được hàng hóa.";
+        setError(message);
+      }
+      finishInitialLoad();
+    },
+    [
+      canViewCost,
+      finishInitialLoad,
+      queryClient,
+      setSort,
+      startLoading,
+      supabase,
+    ],
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load();
+      void load("background-sync");
     }, 0);
     const syncFromUrl = () => {
-      void load();
+      void load("user-request");
     };
     window.addEventListener("popstate", syncFromUrl);
     return () => {
@@ -770,7 +784,7 @@ export function ProductManagement({
       productManagementListHref(isMobileRoute, params, window.location.hash),
     );
     window.setTimeout(() => {
-      void load();
+      void load("user-request");
     }, 0);
   }
 

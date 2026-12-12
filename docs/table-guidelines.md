@@ -37,6 +37,7 @@ Tài liệu này là nguồn hướng dẫn bắt buộc cho mọi thay đổi t
 
 - Dùng `LoadingSkeleton` cho lần tải đầu khi chưa có dữ liệu để hiển thị.
 - Khi lọc, sắp xếp hoặc tải lại sau khi đã có dữ liệu, giữ nguyên các dòng hiện tại và truyền `refreshing` cho `DataTable`/`AppTable`. Component chung hiển thị trạng thái cập nhật có thể truy cập và đánh dấu bảng `aria-busy`.
+- Chỉ dùng overlay khóa vùng nội dung cho yêu cầu do người dùng chủ động như lọc, sắp xếp, đổi trang hoặc tải lại. Với sửa nhanh đã có trạng thái lưu ở ô/hàng, giữ thao tác cục bộ đó và làm mới cache nền mà không khóa cả trang.
 - Nếu màn hình thay danh sách desktop bằng thẻ riêng trên mobile, hiển thị `TableLoadingStatus` trong danh sách thẻ khi đang cập nhật.
 - Không dùng trạng thái refresh để thay thế bảng đang có bằng skeleton; chỉ thay nội dung khi thực sự chưa có dữ liệu ban đầu.
 
