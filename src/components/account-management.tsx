@@ -104,6 +104,7 @@ export function AccountManagement() {
   const { loading, refreshing, startLoading, finishInitialLoad } =
     useInitialTableLoading();
   const [query, setQuery] = usePreference("accounts.search", "");
+  const [queryDraft, setQueryDraft] = useState<string | null>(null);
   const debouncedQuery = useDebounce(query);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
@@ -304,8 +305,13 @@ export function AccountManagement() {
             showSearchIcon={false}
             aria-label="Tìm tài khoản"
             placeholder="Email hoặc tên hiển thị"
-            value={query}
-            onChange={setQuery}
+            value={queryDraft ?? query}
+            onChange={setQueryDraft}
+            onSubmit={(value) => {
+              setQuery(value.trim());
+              setQueryDraft(null);
+              setPage(1);
+            }}
           />
         </aside>
         <div>

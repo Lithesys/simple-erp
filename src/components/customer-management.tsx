@@ -57,6 +57,7 @@ export function CustomerManagement({
   const customerDataRevision = useQueryDomainRevision("customers");
   const [rows, setRows] = useState<Customer[]>([]);
   const [query, setQuery] = usePreference("customers.search", "");
+  const [queryDraft, setQueryDraft] = useState<string | null>(null);
   const debouncedQuery = useDebounce(query);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
     null,
@@ -465,9 +466,13 @@ export function CustomerManagement({
             showSearchIcon={false}
             aria-label="Tìm khách hàng"
             placeholder="Tên, số điện thoại hoặc địa chỉ"
-            value={query}
+            value={queryDraft ?? query}
             onChange={(value) => {
-              setQuery(value);
+              setQueryDraft(value);
+            }}
+            onSubmit={(value) => {
+              setQuery(value.trim());
+              setQueryDraft(null);
               setPage(0);
             }}
           />

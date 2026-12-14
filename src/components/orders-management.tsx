@@ -246,6 +246,8 @@ export function OrdersManagement({
   const [draftFilters, setDraftFilters] = useState<OrderFilters>(() =>
     defaultOrderFilters(),
   );
+  const [invoiceSearchDraft, setInvoiceSearchDraft] = useState("");
+  const invoiceSearchDraftDirtyRef = useRef(false);
   const filterApplyTimerRef = useRef<number | null>(null);
   const filterDraftRevisionRef = useRef(0);
   const loadRequestIdRef = useRef(0);
@@ -603,6 +605,8 @@ export function OrdersManagement({
       if (draftRevisionAtStart === filterDraftRevisionRef.current) {
         setDraftFilters(urlFilters);
         setDraftContact({ name: urlFilters.customer, phone: "", address: "" });
+        if (!invoiceSearchDraftDirtyRef.current)
+          setInvoiceSearchDraft(urlFilters.invoice);
       }
       finishInitialLoad();
       const next = new URLSearchParams();
@@ -686,6 +690,8 @@ export function OrdersManagement({
         fromTime: readTimeParam(params, "fromTime"),
         toTime: readTimeParam(params, "toTime"),
       };
+      invoiceSearchDraftDirtyRef.current = false;
+      setInvoiceSearchDraft(urlFilters.invoice);
       const requestedMetricColumn = params.get("metricColumn");
       setFocusedMetricColumn(
         !isMobileRoute &&
@@ -1405,6 +1411,8 @@ export function OrdersManagement({
       filterApplyTimerRef.current = null;
     }
     setDraftFilters(defaults);
+    invoiceSearchDraftDirtyRef.current = false;
+    setInvoiceSearchDraft("");
     setDraftContact({ name: "", phone: "", address: "" });
     setProductSearch("");
     setProductPickerOpen(false);
@@ -1933,20 +1941,31 @@ export function OrdersManagement({
             aria-label="Lọc đơn hàng"
           >
             <div className="orders-filter-grid">
-              <label className="form-label">
-                Theo mã hóa đơn
+              <form
+                className="form-label"
+                role="search"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const invoice = invoiceSearchDraft.trim();
+                  invoiceSearchDraftDirtyRef.current = false;
+                  setInvoiceSearchDraft(invoice);
+                  scheduleFilterApply({ ...draftFilters, invoice });
+                }}
+              >
+                <label htmlFor="orders-invoice-search">Theo mã hóa đơn</label>
                 <AppInput
+                  id="orders-invoice-search"
                   className="field"
+                  type="search"
                   placeholder="Theo mã hóa đơn"
-                  value={draftFilters.invoice}
-                  onChange={(event) =>
-                    scheduleFilterApply({
-                      ...draftFilters,
-                      invoice: event.target.value,
-                    })
-                  }
+                  value={invoiceSearchDraft}
+                  onChange={(event) => {
+                    filterDraftRevisionRef.current += 1;
+                    invoiceSearchDraftDirtyRef.current = true;
+                    setInvoiceSearchDraft(event.target.value);
+                  }}
                 />
-              </label>
+              </form>
               <div
                 ref={productFilterRef}
                 className="form-label orders-product-filter"

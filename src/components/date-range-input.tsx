@@ -2,9 +2,25 @@
 
 import { AppInput } from "@/components/app-input";
 import { AppButton } from "@/components/app-button";
+import { AppSelect } from "@/components/app-select";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { DateRangePreset } from "@/lib/date-range-presets";
+import {
+  canNavigateDateRangeCalendarMonth,
+  getDateRangeCalendarYears,
+  getInitialDateRangeCalendarMonths,
+} from "@/lib/date-range-calendar-navigation";
 import type { DateRange, DayPickerProps } from "react-day-picker";
-import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  Suspense,
+  lazy,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 const LazyDayPicker = lazy(async () => {
@@ -17,8 +33,26 @@ const LazyDayPicker = lazy(async () => {
   };
 });
 
+const MONTH_NAMES = [
+  "Tháng Một",
+  "Tháng Hai",
+  "Tháng Ba",
+  "Tháng Tư",
+  "Tháng Năm",
+  "Tháng Sáu",
+  "Tháng Bảy",
+  "Tháng Tám",
+  "Tháng Chín",
+  "Tháng Mười",
+  "Tháng Mười Một",
+  "Tháng Mười Hai",
+] as const;
+
 function shouldUseNativeDateInputs() {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 600px), (pointer: coarse)").matches;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 600px), (pointer: coarse)").matches
+  );
 }
 
 type DateRangeInputProps = {
@@ -79,6 +113,9 @@ export function DateRangeInput({
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
+  const [calendarMonths, setCalendarMonths] = useState(() =>
+    getInitialDateRangeCalendarMonths(parseDate(start) ?? new Date()),
+  );
   const [mobile, setMobile] = useState(shouldUseNativeDateInputs);
   const [presets, setPresets] = useState<DateRangePreset[]>([]);
   const [popoverPosition, setPopoverPosition] = useState<CSSProperties>();
@@ -88,8 +125,12 @@ export function DateRangeInput({
 
     let cancelled = false;
     const loadPresets = mobile
-      ? import("@/lib/date-range-gregorian-presets").then(({ getGregorianDateRangePresets }) => getGregorianDateRangePresets())
-      : import("@/lib/date-range-presets").then(({ getDateRangePresets }) => getDateRangePresets());
+      ? import("@/lib/date-range-gregorian-presets").then(
+          ({ getGregorianDateRangePresets }) => getGregorianDateRangePresets(),
+        )
+      : import("@/lib/date-range-presets").then(({ getDateRangePresets }) =>
+          getDateRangePresets(),
+        );
     void loadPresets.then((nextPresets) => {
       if (!cancelled) setPresets(nextPresets);
     });
@@ -109,9 +150,15 @@ export function DateRangeInput({
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node) && !(event.target as Element)?.closest?.(".date-range-popover")) setOpen(false);
+      if (
+        !rootRef.current?.contains(event.target as Node) &&
+        !(event.target as Element)?.closest?.(".date-range-popover")
+      )
+        setOpen(false);
     };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => {
@@ -131,7 +178,10 @@ export function DateRangeInput({
         document
           .querySelector<HTMLElement>(".date-range-popover")
           ?.getBoundingClientRect().height ?? 0;
-      const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
+      const left = Math.min(
+        Math.max(12, rect.left),
+        window.innerWidth - width - 12,
+      );
       const maxTop = Math.max(12, window.innerHeight - popoverHeight - 12);
       const top = Math.max(12, Math.min(rect.bottom + 6, maxTop));
       setPopoverPosition((current) => {
@@ -151,7 +201,9 @@ export function DateRangeInput({
     window.addEventListener("scroll", updatePosition, true);
     const popover = document.querySelector<HTMLElement>(".date-range-popover");
     const resizeObserver =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updatePosition);
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(updatePosition);
     if (popover) resizeObserver?.observe(popover);
     return () => {
       window.removeEventListener("resize", updatePosition);
@@ -160,7 +212,20 @@ export function DateRangeInput({
     };
   }, [open, popoverPlacement, presets.length, mobile]);
 
-  const initialRange = { from: parseDate(start), to: parseDate(end) };
+  const calendarYears = getDateRangeCalendarYears();
+  const calendarYearOptions = calendarYears.map((year) => ({
+    value: String(year),
+    label: String(year),
+  }));
+  const openPicker = () => {
+    if (open) return;
+    const nextRange = { from: parseDate(start), to: parseDate(end) };
+    setDraft(nextRange);
+    setCalendarMonths(
+      getInitialDateRangeCalendarMonths(nextRange.from ?? new Date()),
+    );
+    setOpen(true);
+  };
   const apply = () => {
     if (!draft?.from || !draft.to || draft.from > draft.to) return;
     onChange(toIso(draft.from), toIso(draft.to));
@@ -176,7 +241,8 @@ export function DateRangeInput({
   const updateDraftEnd = (value: string) => {
     const to = parseDate(value);
     setDraft((current) => ({
-      from: to && current?.from && to < current.from ? undefined : current?.from,
+      from:
+        to && current?.from && to < current.from ? undefined : current?.from,
       to,
     }));
   };
@@ -189,7 +255,12 @@ export function DateRangeInput({
     : presets;
 
   const popover = open && (
-    <div className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`} style={popoverPlacement === "anchor" ? popoverPosition : undefined} role="dialog" aria-label={ariaLabel}>
+    <div
+      className={`date-range-popover${mobile ? " date-range-popover--mobile" : ""}`}
+      style={popoverPlacement === "anchor" ? popoverPosition : undefined}
+      role="dialog"
+      aria-label={ariaLabel}
+    >
       <div className="date-range-summary" aria-live="polite">
         <span>
           Từ ngày: <strong>{formatDateLabel(draft?.from)}</strong>
@@ -204,7 +275,13 @@ export function DateRangeInput({
       {visiblePresets.length > 0 && (
         <div className="date-range-preset-list">
           {visiblePresets.map((preset) => (
-            <button key={preset.label} type="button" onClick={() => choosePreset(preset)}>{preset.label}</button>
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => choosePreset(preset)}
+            >
+              {preset.label}
+            </button>
           ))}
         </div>
       )}
@@ -230,20 +307,125 @@ export function DateRangeInput({
           </label>
         </div>
       ) : (
-        <Suspense fallback={<div className="date-range-calendar-loading">Đang mở lịch…</div>}>
-          <LazyDayPicker
-            mode="range"
-            weekStartsOn={1}
-            numberOfMonths={2}
-            selected={draft}
-            onSelect={setDraft}
-            resetOnSelect
-            defaultMonth={initialRange.from ?? new Date()}
-            className="date-range-day-picker"
-          />
+        <Suspense
+          fallback={
+            <div className="date-range-calendar-loading">Đang mở lịch…</div>
+          }
+        >
+          <div className="date-range-calendars">
+            {(
+              [
+                { side: "left", month: calendarMonths.left },
+                { side: "right", month: calendarMonths.right },
+              ] as const
+            ).map(({ side, month }) => {
+              const monthName = MONTH_NAMES[month.getMonth()];
+              const monthTitle = `${monthName} ${month.getFullYear()}`;
+              const setMonth = (nextMonth: Date) =>
+                setCalendarMonths((current) => ({
+                  ...current,
+                  [side]: nextMonth,
+                }));
+
+              return (
+                <section
+                  key={side}
+                  className="date-range-calendar-panel"
+                  aria-labelledby={`date-range-month-${side}`}
+                >
+                  <div className="date-range-month-heading">
+                    <h2
+                      id={`date-range-month-${side}`}
+                      className="date-range-month-title"
+                    >
+                      {monthName}
+                    </h2>
+                    <div className="date-range-month-year-select">
+                      <AppSelect
+                        ariaLabel={`Chọn năm cho ${monthTitle}`}
+                        options={calendarYearOptions}
+                        value={String(month.getFullYear())}
+                        onChange={(value) => {
+                          const year = Number(value);
+                          if (!Number.isInteger(year)) return;
+                          setMonth(new Date(year, month.getMonth(), 1, 12));
+                        }}
+                        isSearchable={false}
+                        size="sm"
+                      />
+                    </div>
+                    <div className="date-range-month-navigation">
+                      <AppButton
+                        type="button"
+                        variant="secondary"
+                        iconOnly
+                        iconLeft={<ChevronLeft size={16} />}
+                        className="date-range-month-nav-button"
+                        aria-label={`Tháng trước (${monthTitle})`}
+                        disabled={!canNavigateDateRangeCalendarMonth(month, -1)}
+                        onClick={() => {
+                          if (!canNavigateDateRangeCalendarMonth(month, -1))
+                            return;
+                          setMonth(
+                            new Date(
+                              month.getFullYear(),
+                              month.getMonth() - 1,
+                              1,
+                              12,
+                            ),
+                          );
+                        }}
+                      />
+                      <AppButton
+                        type="button"
+                        variant="secondary"
+                        iconOnly
+                        iconLeft={<ChevronRight size={16} />}
+                        className="date-range-month-nav-button"
+                        aria-label={`Tháng sau (${monthTitle})`}
+                        disabled={!canNavigateDateRangeCalendarMonth(month, 1)}
+                        onClick={() => {
+                          if (!canNavigateDateRangeCalendarMonth(month, 1))
+                            return;
+                          setMonth(
+                            new Date(
+                              month.getFullYear(),
+                              month.getMonth() + 1,
+                              1,
+                              12,
+                            ),
+                          );
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <LazyDayPicker
+                    mode="range"
+                    weekStartsOn={1}
+                    numberOfMonths={1}
+                    selected={draft}
+                    onSelect={setDraft}
+                    resetOnSelect
+                    month={month}
+                    onMonthChange={setMonth}
+                    startMonth={new Date(calendarYears[0], 0, 1, 12)}
+                    endMonth={new Date(calendarYears.at(-1)!, 11, 1, 12)}
+                    hideNavigation
+                    showOutsideDays
+                    className="date-range-day-picker date-range-month-calendar"
+                  />
+                </section>
+              );
+            })}
+          </div>
         </Suspense>
       )}
-      {calendarFooter && <div className="date-range-custom-footer">{calendarFooter.left}{calendarFooter.right}</div>}
+      {calendarFooter && (
+        <div className="date-range-custom-footer">
+          {calendarFooter.left}
+          {calendarFooter.right}
+        </div>
+      )}
       <div className="date-range-actions">
         <AppButton
           type="button"
@@ -281,10 +463,13 @@ export function DateRangeInput({
         aria-haspopup="dialog"
         aria-expanded={open}
         value={formatRange(start, end)}
-        onFocus={() => { setDraft(initialRange); setOpen(true); }}
-        onClick={() => { setDraft(initialRange); setOpen(true); }}
+        onFocus={openPicker}
+        onClick={openPicker}
       />
-      {popover && (typeof document !== "undefined" ? createPortal(popover, document.body) : popover)}
+      {popover &&
+        (typeof document !== "undefined"
+          ? createPortal(popover, document.body)
+          : popover)}
     </div>
   );
 }

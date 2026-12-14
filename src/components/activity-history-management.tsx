@@ -445,7 +445,7 @@ export function ActivityHistoryManagement() {
       action: "",
     };
   });
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -478,14 +478,6 @@ export function ActivityHistoryManagement() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => setDebouncedQuery(filters.query.trim()),
-      300,
-    );
-    return () => window.clearTimeout(timer);
-  }, [filters.query]);
-
-  useEffect(() => {
     if (!authorized) return;
     let active = true;
     supabase
@@ -506,7 +498,7 @@ export function ActivityHistoryManagement() {
       {
         p_from: filters.from || null,
         p_to: filters.to || null,
-        p_query: debouncedQuery,
+        p_query: submittedQuery,
         p_employee: filters.employee || null,
         p_feature: filters.feature || null,
         p_action: filters.action || null,
@@ -529,7 +521,7 @@ export function ActivityHistoryManagement() {
     setLoading(false);
   }, [
     authorized,
-    debouncedQuery,
+    submittedQuery,
     filters.action,
     filters.employee,
     filters.feature,
@@ -548,6 +540,7 @@ export function ActivityHistoryManagement() {
 
   const changeFilter = (key: keyof Filters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
+    if (key === "query") return;
     setPage(1);
     setLoading(true);
   };
@@ -641,15 +634,29 @@ export function ActivityHistoryManagement() {
               onChange={changeDates}
             />
           </label>
-          <label className="form-label">
-            Tìm kiếm
+          <form
+            className="form-label"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const nextQuery = filters.query.trim();
+              if (nextQuery !== submittedQuery || page !== 1) {
+                setLoading(true);
+                setSubmittedQuery(nextQuery);
+              }
+              setPage(1);
+            }}
+          >
+            <label htmlFor="activity-history-search">Tìm kiếm</label>
             <AppInput
+              id="activity-history-search"
               className="field"
+              type="search"
               placeholder="Tính năng, nhân viên, chi tiết"
               value={filters.query}
               onChange={(event) => changeFilter("query", event.target.value)}
             />
-          </label>
+          </form>
           <label className="form-label">
             Nhân viên
             <AppSelect
@@ -691,6 +698,7 @@ export function ActivityHistoryManagement() {
                 feature: "",
                 action: "",
               });
+              setSubmittedQuery("");
               setPage(1);
               setLoading(true);
             }}

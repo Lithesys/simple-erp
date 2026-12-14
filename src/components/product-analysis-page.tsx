@@ -481,7 +481,7 @@ export default function ProductAnalysisPage() {
   const [mode, setMode] = useState<AnalysisMode>("fast");
   const [metric, setMetric] = useState<AnalysisMetric>("quantity");
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [page, setPage] = useState(0);
   const [tableSort, setTableSort] = useState<DataTableSort>({
@@ -543,11 +543,6 @@ export default function ProductAnalysisPage() {
     });
   }, [queryClient, scope, userId]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
   const hasPageAccess = Boolean(
     access && canAccessPage("productAnalysis", access.permissions),
   );
@@ -600,14 +595,14 @@ export default function ProductAnalysisPage() {
   const selectedRankMetric: ProductAnalysisRankMetric = displayedMetric;
   const tableInput = useMemo(
     () => ({
-      query: debouncedQuery,
+      query: submittedQuery,
       metric: selectedRankMetric,
       direction: tableSort.direction,
       page,
       pageSize: PAGE_SIZE,
       showAll,
     }),
-    [debouncedQuery, page, selectedRankMetric, showAll, tableSort.direction],
+    [page, selectedRankMetric, showAll, submittedQuery, tableSort.direction],
   );
   const tableQuery = useProductAnalysisProductPage(
     supabase,
@@ -852,20 +847,28 @@ export default function ProductAnalysisPage() {
               </AppButton>
             )}
           </div>
-          <label className="product-analysis-search">
-            <span className="sr-only">Tìm hàng hóa</span>
+          <form
+            className="product-analysis-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSubmittedQuery(query.trim());
+              setPage(0);
+            }}
+          >
+            <label className="sr-only" htmlFor="product-analysis-search">
+              Tìm hàng hóa
+            </label>
             <AppInput
+              id="product-analysis-search"
               className="field"
               type="search"
               value={query}
               placeholder="Tìm hàng hóa"
               aria-label="Tìm hàng hóa"
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(0);
-              }}
+              onChange={(event) => setQuery(event.target.value)}
             />
-          </label>
+          </form>
         </div>
         {canViewProfit &&
           grossProfitPerUnitKpi.data?.total &&
@@ -940,14 +943,14 @@ export default function ProductAnalysisPage() {
         </div>
         <div className="product-analysis-table-footer">
           <span>
-            {debouncedQuery
+            {submittedQuery
               ? "Kết quả tìm kiếm"
               : showAll
                 ? "Toàn bộ hàng hóa"
                 : `Top ${formatQuantity(decileCount)} hàng hóa`}
           </span>
           <div className="product-analysis-footer-actions">
-            {!debouncedQuery && (
+            {!submittedQuery && (
               <AppButton
                 type="button"
                 variant="ghost"

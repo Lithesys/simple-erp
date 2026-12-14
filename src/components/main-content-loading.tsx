@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -19,23 +20,62 @@ const MainContentLoadingContext = createContext<RegisterLoadingSource | null>(
   null,
 );
 
-export function useMainContentLoadingRegistry() {
+export function useMainContentLoadingRegistry(
+  mainContentRef: RefObject<HTMLElement | null>,
+) {
   const [loadingSources, setLoadingSources] = useState<Set<string>>(
     () => new Set(),
   );
+  const loadingSourcesRef = useRef(loadingSources);
+  const focusTargetRef = useRef<HTMLElement | null>(null);
+  const wasLoadingRef = useRef(false);
 
   const registerLoadingSource = useCallback<RegisterLoadingSource>(
     (id, loading) => {
-      setLoadingSources((current) => {
-        if (current.has(id) === loading) return current;
-        const next = new Set(current);
-        if (loading) next.add(id);
-        else next.delete(id);
-        return next;
-      });
+      const current = loadingSourcesRef.current;
+      if (current.has(id) === loading) return;
+
+      const wasLoading = current.size > 0;
+      const next = new Set(current);
+      if (loading) next.add(id);
+      else next.delete(id);
+
+      if (!wasLoading && next.size > 0) {
+        const activeElement = document.activeElement;
+        focusTargetRef.current =
+          activeElement instanceof HTMLElement &&
+          mainContentRef.current?.contains(activeElement) &&
+          activeElement !== mainContentRef.current &&
+          activeElement.matches(
+            'input, textarea, select, button, a[href], [role="combobox"], [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+          )
+            ? activeElement
+            : null;
+      }
+
+      loadingSourcesRef.current = next;
+      setLoadingSources(next);
     },
-    [],
+    [mainContentRef],
   );
+
+  useLayoutEffect(() => {
+    const isLoading = loadingSources.size > 0;
+    if (wasLoadingRef.current && !isLoading) {
+      const focusTarget = focusTargetRef.current;
+      if (
+        focusTarget?.isConnected &&
+        mainContentRef.current?.contains(focusTarget) &&
+        !focusTarget.matches(":disabled") &&
+        !focusTarget.closest("[inert]") &&
+        document.activeElement !== focusTarget
+      ) {
+        focusTarget.focus({ preventScroll: true });
+      }
+      focusTargetRef.current = null;
+    }
+    wasLoadingRef.current = isLoading;
+  }, [loadingSources, mainContentRef]);
 
   return {
     isLoading: loadingSources.size > 0,

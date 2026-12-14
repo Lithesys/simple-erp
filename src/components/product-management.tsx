@@ -40,7 +40,6 @@ import {
 import { formatDateTime } from "@/lib/date";
 import { usePreference } from "@/lib/preferences";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { useDebounce } from "@/lib/debounce";
 import {
   ConfirmDialog,
   type ConfirmRequest,
@@ -322,7 +321,7 @@ export function ProductManagement({
     inventoryCapital: 0,
   });
   const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search);
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [stockFilter, setStockFilter] = useState<
     "all" | "in-stock" | "out-of-stock"
   >("all");
@@ -475,6 +474,7 @@ export function ProductManagement({
       setPage(initialPage);
       setSize(initialSize);
       setSearch(initialSearch);
+      setAppliedSearch(initialSearch);
       setStockFilter(initialStockFilter);
       setBusinessStatusFilter(initialBusinessStatusFilter);
       setSort(initialSort);
@@ -740,16 +740,10 @@ export function ProductManagement({
     window.addEventListener("pointerdown", closeAddMenu);
     return () => window.removeEventListener("pointerdown", closeAddMenu);
   }, [addMenuOpen]);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const current = params.get("q") || "";
-    if (!loading && debouncedSearch !== current)
-      updateUrl(1, size, debouncedSearch, stockFilter);
-  }, [debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
   function updateUrl(
     nextPage: number,
     nextSize = size,
-    nextSearch = search,
+    nextSearch = appliedSearch,
     nextStockFilter = stockFilter,
     nextSort = sort,
     nextBusinessStatusFilter = businessStatusFilter,
@@ -757,6 +751,7 @@ export function ProductManagement({
     setPage(nextPage);
     setSize(nextSize);
     setSearch(nextSearch);
+    setAppliedSearch(nextSearch);
     setStockFilter(nextStockFilter);
     setBusinessStatusFilter(nextBusinessStatusFilter);
     const params = new URLSearchParams(window.location.search);
@@ -1783,7 +1778,7 @@ export function ProductManagement({
     direction: "asc" | "desc";
   }) => {
     setSort(nextSort);
-    updateUrl(page, size, search, stockFilter, nextSort);
+    updateUrl(page, size, appliedSearch, stockFilter, nextSort);
   };
 
   const loadAllFilteredProducts = useStableCallback(async () => {
@@ -1791,7 +1786,7 @@ export function ProductManagement({
     let matchCount = 0;
     for (let pageNumber = 1; ; pageNumber += 1) {
       const result = await supabase.rpc("get_products_page", {
-        p_query: debouncedSearch,
+        p_query: appliedSearch,
         p_stock_filter: stockFilter,
         p_page: pageNumber,
         p_page_size: 100,
@@ -2026,7 +2021,13 @@ export function ProductManagement({
               placeholder="Tên hàng hóa"
               value={search}
               onChange={setSearch}
-              onClear={() => setSearch("")}
+              onSubmit={(value) =>
+                updateUrl(1, size, value.trim(), stockFilter)
+              }
+              onClear={() => {
+                setSearch("");
+                updateUrl(1, size, "", stockFilter);
+              }}
             />
           </div>
           <fieldset className="filter-group">
@@ -2036,7 +2037,7 @@ export function ProductManagement({
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "all"}
-                onChange={() => updateUrl(1, size, search, "all")}
+                onChange={() => updateUrl(1, size, appliedSearch, "all")}
               />
               Tất cả hàng hóa
             </label>
@@ -2045,7 +2046,7 @@ export function ProductManagement({
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "in-stock"}
-                onChange={() => updateUrl(1, size, search, "in-stock")}
+                onChange={() => updateUrl(1, size, appliedSearch, "in-stock")}
               />
               Còn hàng
             </label>
@@ -2054,7 +2055,9 @@ export function ProductManagement({
                 type="radio"
                 name="stock-filter"
                 checked={stockFilter === "out-of-stock"}
-                onChange={() => updateUrl(1, size, search, "out-of-stock")}
+                onChange={() =>
+                  updateUrl(1, size, appliedSearch, "out-of-stock")
+                }
               />
               Hết hàng
             </label>
@@ -2067,7 +2070,7 @@ export function ProductManagement({
                 name="product-status-filter"
                 checked={businessStatusFilter === "active"}
                 onChange={() =>
-                  updateUrl(1, size, search, stockFilter, sort, "active")
+                  updateUrl(1, size, appliedSearch, stockFilter, sort, "active")
                 }
               />
               Đang kinh doanh
@@ -2078,7 +2081,14 @@ export function ProductManagement({
                 name="product-status-filter"
                 checked={businessStatusFilter === "inactive"}
                 onChange={() =>
-                  updateUrl(1, size, search, stockFilter, sort, "inactive")
+                  updateUrl(
+                    1,
+                    size,
+                    appliedSearch,
+                    stockFilter,
+                    sort,
+                    "inactive",
+                  )
                 }
               />
               Ngừng kinh doanh
@@ -2089,7 +2099,7 @@ export function ProductManagement({
                 name="product-status-filter"
                 checked={businessStatusFilter === "all"}
                 onChange={() =>
-                  updateUrl(1, size, search, stockFilter, sort, "all")
+                  updateUrl(1, size, appliedSearch, stockFilter, sort, "all")
                 }
               />
               Tất cả trạng thái
@@ -2098,7 +2108,10 @@ export function ProductManagement({
           <AppButton
             variant="ghost"
             className="filter-reset filter-clear-button"
-            onClick={() => updateUrl(1, size, "", "all", sort, "active")}
+            onClick={() => {
+              setSearch("");
+              updateUrl(1, size, "", "all", sort, "active");
+            }}
           >
             Xóa bộ lọc
           </AppButton>

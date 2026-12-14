@@ -25,6 +25,7 @@ type AppSelectProps = {
   isSearchable?: boolean;
   showSearchIcon?: boolean;
   onSearchInputChange?: (value: string) => void;
+  size?: "sm";
 };
 
 const styles: StylesConfig<
@@ -34,7 +35,8 @@ const styles: StylesConfig<
 > = {
   control: (base, state) => ({
     ...base,
-    minHeight: "var(--control-height-compact)",
+    minHeight:
+      "var(--app-select-control-height, var(--control-height-compact))",
     fontSize: "var(--font-size-control)",
     borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
     borderRadius: "var(--radius-input)",
@@ -50,7 +52,8 @@ const styles: StylesConfig<
   }),
   valueContainer: (base) => ({
     ...base,
-    minHeight: "calc(var(--control-height-compact) - 2px)",
+    minHeight:
+      "calc(var(--app-select-control-height, var(--control-height-compact)) - 2px)",
     height: "auto",
     padding: "2px 9px",
     fontSize: "var(--font-size-control)",
@@ -68,7 +71,8 @@ const styles: StylesConfig<
   }),
   indicatorsContainer: (base) => ({
     ...base,
-    minHeight: "calc(var(--control-height-compact) - 2px)",
+    minHeight:
+      "calc(var(--app-select-control-height, var(--control-height-compact)) - 2px)",
   }),
   multiValue: (base) => ({
     ...base,
@@ -174,6 +178,7 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
     isSearchable = false,
     showSearchIcon = true,
     onSearchInputChange,
+    size,
     isMulti = false,
   } = props;
   const generatedId = useId();
@@ -194,7 +199,7 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       inputId={id ?? generatedId}
       instanceId={id ?? generatedId}
       aria-label={ariaLabel}
-      className={`app-select${isMulti ? " app-select--multi" : ""}`}
+      className={`app-select${isMulti ? " app-select--multi" : ""}${size === "sm" ? " app-select--sm" : ""}`}
       classNamePrefix="app-select"
       options={options}
       value={selected}

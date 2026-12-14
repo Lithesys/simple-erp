@@ -1,15 +1,19 @@
 "use client";
 
 import { forwardRef } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { mergeClassNames } from "@/lib/class-names";
 
-type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
+type Props = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "onChange" | "onSubmit"
+> & {
   value: string;
   onChange: (value: string) => void;
+  onSubmit?: (value: string) => void;
   onClear?: () => void;
   showSearchIcon?: boolean;
   endAdornment?: ReactNode;
@@ -20,6 +24,7 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
     {
       value,
       onChange,
+      onSubmit,
       onClear,
       showSearchIcon = true,
       endAdornment,
@@ -33,8 +38,8 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
       className,
     );
 
-    return (
-      <div className={classes || undefined}>
+    const controls = (
+      <>
         <AppInput
           {...props}
           ref={ref}
@@ -58,7 +63,24 @@ export const SearchInputField = forwardRef<HTMLInputElement, Props>(
             <X size={15} />
           </AppButton>
         )}
-      </div>
+      </>
     );
+
+    if (onSubmit) {
+      return (
+        <form
+          className={classes || undefined}
+          role="search"
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            onSubmit(value);
+          }}
+        >
+          {controls}
+        </form>
+      );
+    }
+
+    return <div className={classes || undefined}>{controls}</div>;
   },
 );

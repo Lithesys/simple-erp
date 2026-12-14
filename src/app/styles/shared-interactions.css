@@ -228,6 +228,65 @@ select:not(:disabled),
 .app-select {
   min-width: 0;
 }
+.app-select--sm {
+  --app-select-control-height: 30px;
+}
+.date-range-calendars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+.date-range-calendar-panel { min-width: 0; }
+.date-range-month-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.date-range-month-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+.date-range-month-year-select {
+  flex: 0 0 88px;
+  width: 88px;
+}
+.date-range-month-navigation {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-left: auto;
+}
+.date-range-popover .date-range-month-nav-button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: var(--border);
+  border-radius: var(--radius-button);
+}
+.date-range-month-calendar .rdp-months {
+  display: block;
+  width: 100%;
+}
+.date-range-month-calendar .rdp-month {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.date-range-month-calendar .rdp-month_caption {
+  display: none;
+}
 .Toastify__toast-container {
   font-family: var(--font-family);
 }

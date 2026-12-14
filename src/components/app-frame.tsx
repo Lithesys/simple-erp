@@ -59,7 +59,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   useDocumentTitle(desktopPathname);
   const mainContentRef = useRef<HTMLElement>(null);
   const { isLoading: tableLoading, registerLoadingSource } =
-    useMainContentLoadingRegistry();
+    useMainContentLoadingRegistry(mainContentRef);
   const loadingOverlayStyle = useMainContentOverlayStyle(
     mainContentRef,
     tableLoading,

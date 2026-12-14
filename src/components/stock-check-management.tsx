@@ -150,6 +150,7 @@ export function StockCheckManagement({
   const [rows, setRows] = useState<StockCheckRow[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState("");
+  const [queryDraft, setQueryDraft] = useState("");
   const debouncedQuery = useDebounce(query);
   const [productFilterQuery, setProductFilterQuery] = useState("");
   const debouncedProductFilterQuery = useDebounce(productFilterQuery);
@@ -479,6 +480,7 @@ export function StockCheckManagement({
   function updateQuery(value: string) {
     setPage(0);
     setQuery(value);
+    setQueryDraft(value);
   }
   function updateStatus(value: typeof status) {
     setPage(0);
@@ -997,17 +999,21 @@ export function StockCheckManagement({
                   ariaLabel="Lọc phiếu kiểm kho theo ngày"
                 />
               </label>
-              <label className="filter-group stock-check-filter-field">
-                <span>Mã phiếu, ghi chú hoặc người tạo</span>
+              <div className="filter-group stock-check-filter-field">
+                <label htmlFor="stock-check-search">
+                  Mã phiếu, ghi chú hoặc người tạo
+                </label>
                 <SearchInputField
-                  value={query}
-                  onChange={updateQuery}
+                  id="stock-check-search"
+                  value={queryDraft}
+                  onChange={setQueryDraft}
+                  onSubmit={(value) => updateQuery(value.trim())}
                   onClear={() => updateQuery("")}
                   placeholder="Nhập từ khóa tìm kiếm"
                   aria-label="Tìm theo mã phiếu, ghi chú hoặc người tạo"
                   showSearchIcon={false}
                 />
-              </label>
+              </div>
               <label className="filter-group stock-check-product-filter">
                 <span>Tìm hàng hóa</span>
                 <AppSelect

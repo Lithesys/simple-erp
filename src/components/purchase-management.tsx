@@ -1343,56 +1343,62 @@ export function PurchaseManagement({
                     </AppButton>
                   </div>
                   <div className="purchase-filter-grid">
-                    <label className="form-label">
-                      Theo mã đơn nhập
+                    <div className="form-label">
+                      <label htmlFor="purchase-order-search">
+                        Theo mã đơn nhập
+                      </label>
                       <SearchInputField
+                        id="purchase-order-search"
                         showSearchIcon={false}
                         aria-label="Tìm mã đơn nhập"
                         placeholder="Mã đơn nhập"
                         value={draftQuery}
-                        onChange={(value) => {
-                          setDraftQuery(value);
-                          schedulePurchaseFilterApply({
-                            query: value,
-                            productQuery: draftProductFilterQuery,
-                            statuses: draftStatusFilters,
-                          });
-                        }}
+                        onChange={setDraftQuery}
+                        onSubmit={(value) =>
+                          applyPurchaseFilterValues({
+                            query: value.trim(),
+                            productQuery,
+                            statuses: statusFilters,
+                          })
+                        }
                         onClear={() => {
                           setDraftQuery("");
-                          schedulePurchaseFilterApply({
+                          applyPurchaseFilterValues({
                             query: "",
-                            productQuery: draftProductFilterQuery,
-                            statuses: draftStatusFilters,
+                            productQuery,
+                            statuses: statusFilters,
                           });
                         }}
                       />
-                    </label>
-                    <label className="form-label">
-                      Theo tên, mã hàng hóa
+                    </div>
+                    <div className="form-label">
+                      <label htmlFor="purchase-product-search">
+                        Theo tên, mã hàng hóa
+                      </label>
                       <SearchInputField
+                        id="purchase-product-search"
                         showSearchIcon={false}
                         aria-label="Tìm hàng hóa trong đơn nhập"
                         placeholder="Tìm tên hoặc mã hàng hóa"
                         value={draftProductFilterQuery}
-                        onChange={(value) => {
-                          setDraftProductFilterQuery(value);
-                          schedulePurchaseFilterApply({
-                            query: draftQuery,
-                            productQuery: value,
-                            statuses: draftStatusFilters,
-                          });
-                        }}
+                        onChange={setDraftProductFilterQuery}
+                        onSubmit={(value) =>
+                          applyPurchaseFilterValues({
+                            query,
+                            productQuery: value.trim(),
+                            statuses: statusFilters,
+                          })
+                        }
                         onClear={() => {
                           setDraftProductFilterQuery("");
-                          schedulePurchaseFilterApply({
-                            query: draftQuery,
+                          applyPurchaseFilterValues({
+                            query,
                             productQuery: "",
-                            statuses: draftStatusFilters,
+                            statuses: statusFilters,
                           });
                         }}
                       />
-                    </label>
+                    </div>
                   </div>
                   <label className="form-label purchase-status-filter">
                     Trạng thái đơn nhập
@@ -1403,8 +1409,8 @@ export function PurchaseManagement({
                       onChange={(statuses) => {
                         setDraftStatusFilters(statuses);
                         schedulePurchaseFilterApply({
-                          query: draftQuery,
-                          productQuery: draftProductFilterQuery,
+                          query,
+                          productQuery,
                           statuses,
                         });
                       }}

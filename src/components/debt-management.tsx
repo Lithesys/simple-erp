@@ -129,6 +129,7 @@ export function DebtManagement({
   const [total, setTotal] = useState(0);
   const [totalQuantity, setTotalQuantity] = useState(0);
   const [query, setQuery] = useState("");
+  const [queryDraft, setQueryDraft] = useState("");
   const debouncedQuery = useDebounce(query);
   const [status, setStatus] = useState("all");
   const [dateRange, setDateRange, dateRangeReady] = usePreference<DateRange>(
@@ -1167,19 +1168,21 @@ export function DebtManagement({
               Số dư được tổng hợp theo từng khách hàng và loại nợ.
             </p>
           )}
-          <label className="form-label">
-            Tìm khoản nợ
+          <div className="form-label">
+            <label htmlFor="debt-search">Tìm khoản nợ</label>
             <SearchInputField
+              id="debt-search"
               showSearchIcon={false}
               aria-label="Tìm theo khách hàng hoặc loại nợ"
               placeholder="Khách hàng hoặc loại nợ"
-              value={query}
-              onChange={(value) => {
-                setQuery(value);
+              value={queryDraft}
+              onChange={setQueryDraft}
+              onSubmit={(value) => {
+                setQuery(value.trim());
                 setPage(0);
               }}
             />
-          </label>
+          </div>
           <label className="form-label">
             Trạng thái
             <AppSelect
