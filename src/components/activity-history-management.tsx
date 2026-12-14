@@ -12,6 +12,7 @@ import {
 } from "@/components/data-table";
 import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { StatusBadge } from "@/components/status-badge";
 import { createClient } from "@/lib/data/client";
 import { getUserPermissions } from "@/lib/auth";
 import { canAccessPage } from "@/lib/access-control";
@@ -146,6 +147,41 @@ function displayValue(value: unknown, key: string) {
   return String(value);
 }
 
+function ActivityStatusChange({
+  change,
+  className,
+}: {
+  change: ActivityHistoryChange;
+  className?: string;
+}) {
+  const hasBefore = change.before !== null && change.before !== undefined;
+  const hasAfter = change.after !== null && change.after !== undefined;
+  const changed = hasBefore && hasAfter && change.before !== change.after;
+  const value = hasAfter ? change.after : change.before;
+
+  return (
+    <span className={mergeClassNames("activity-status-change", className)}>
+      {changed ? (
+        <>
+          <StatusBadge status={String(change.before)}>
+            {displayValue(change.before, "status")}
+          </StatusBadge>
+          <span aria-hidden="true">→</span>
+          <StatusBadge status={String(change.after)}>
+            {displayValue(change.after, "status")}
+          </StatusBadge>
+        </>
+      ) : value === null || value === undefined ? (
+        "—"
+      ) : (
+        <StatusBadge status={String(value)}>
+          {displayValue(value, "status")}
+        </StatusBadge>
+      )}
+    </span>
+  );
+}
+
 function getActivityDetails(row: ActivityRow): ActivityDetail[] {
   if (row.details?.length) return row.details;
   if (!row.action) return [];
@@ -242,7 +278,7 @@ function ActivityDetailContent({
 
   if (presentation?.kind === "purchase") {
     const total = formatActivityChange(presentation.total, "total");
-    const status = formatActivityChange(presentation.status, "status");
+    const status = presentation.status;
     return (
       <section className="activity-details">
         <div className="activity-details-title">
@@ -259,7 +295,10 @@ function ActivityDetailContent({
               </strong>
             )}
             {status && (
-              <span className="activity-purchase-status">{status}</span>
+              <ActivityStatusChange
+                change={status}
+                className="activity-purchase-status"
+              />
             )}
           </div>
         </div>
@@ -365,7 +404,9 @@ function ActivityDetailContent({
             .map(([key, change]) => (
               <li key={key}>
                 <span>{fieldLabels[key] ?? key}</span>
-                {change.before !== null && change.before !== undefined ? (
+                {key === "status" ? (
+                  <ActivityStatusChange change={change} />
+                ) : change.before !== null && change.before !== undefined ? (
                   <span>
                     {displayValue(change.before, key)} →{" "}
                     {displayValue(change.after, key)}

@@ -2,6 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { StatusBadge } from "@/components/status-badge";
 import { AppTable } from "@/components/app-table";
 import { FilterPanel } from "@/components/filter-panel";
 import { mergeClassNames } from "@/lib/class-names";
@@ -2608,11 +2609,18 @@ export function ProductManagement({
                                                       movement.created_at,
                                                     )}
                                                   </time>
-                                                  <strong className="inventory-history-counterparty">
-                                                    {movement.is_cancelled
-                                                      ? "Đã huỷ"
-                                                      : movement.counterparty}
-                                                  </strong>
+                                                  {movement.is_cancelled ? (
+                                                    <StatusBadge
+                                                      status="cancelled"
+                                                      className="inventory-history-counterparty"
+                                                    >
+                                                      Đã hủy
+                                                    </StatusBadge>
+                                                  ) : (
+                                                    <strong className="inventory-history-counterparty">
+                                                      {movement.counterparty}
+                                                    </strong>
+                                                  )}
                                                 </div>
                                                 <div className="inventory-history-metrics">
                                                   <div className="inventory-history-change">

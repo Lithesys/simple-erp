@@ -25,10 +25,10 @@ import { DataTable, type DataTableSort } from "@/components/data-table";
 import { EntityDetailModal } from "@/components/entity-detail-modal";
 import { ModalLayer } from "@/components/modal-layer";
 import { useEntityDetailId } from "@/lib/use-entity-detail-id";
-import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { MobileSortControl } from "@/components/mobile-sort-control";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { SearchInputField } from "@/components/search-input-field";
+import { FilterPanel } from "@/components/filter-panel";
 import { AppSelect } from "@/components/app-select";
 import { NumberInputField } from "@/components/number-input-field";
 import {
@@ -57,6 +57,8 @@ import {
 import { createCsv, downloadCsvFile } from "@/lib/csv-export";
 import { useStableCallback } from "@/lib/use-stable-callback";
 import { productDetailsHrefForRoute } from "@/lib/management-navigation";
+import { useDebounce } from "@/lib/debounce";
+import { StatusBadge } from "@/components/status-badge";
 
 type PurchaseProduct = {
   id: string;
@@ -72,6 +74,8 @@ type PurchaseOrder = {
   purchased_at: string;
   created_at: string;
   received_at: string | null;
+  created_by_name: string | null;
+  received_by_name: string | null;
   status: "pending" | "received" | "cancelled";
   total?: number;
   product_search?: string;
@@ -116,6 +120,7 @@ type PurchaseAccess = {
 type PurchaseFilterValues = {
   query: string;
   productQuery: string;
+  employeeQuery: string;
   statuses: string[];
 };
 const defaultPurchaseSort: DataTableSort = {
@@ -179,31 +184,58 @@ export function PurchaseManagement({
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const { loading, refreshing, startLoading, finishInitialLoad } =
     useInitialTableLoading();
-  const [query, setQuery] = usePreference("purchases.search", "");
+  const [query, setQuery, queryReady] = usePreference("purchases.search", "");
   const [savedSort, setSort] = usePreference<DataTableSort | null>(
     "table.purchases.sort",
     defaultPurchaseSort,
   );
   const sort = savedSort ?? defaultPurchaseSort;
-  const [productFilterQuery, setProductFilterQuery] = usePreference(
-    "purchases.productSearch",
+  const [productFilterQuery, setProductFilterQuery, productFilterReady] =
+    usePreference("purchases.productSearch", "");
+  const [employeeQuery, setEmployeeQuery, employeeQueryReady] = usePreference(
+    "purchases.employeeSearch",
     "",
   );
-  const [statusFilters, setStatusFilters] = usePreference<string[]>(
-    "purchases.statuses",
-    ["pending", "received"],
-  );
+  const [statusFilters, setStatusFilters, statusFiltersReady] = usePreference<
+    string[]
+  >("purchases.statuses", ["pending", "received"]);
   const [createdAtRange, setCreatedAtRange, createdAtRangeReady] =
     usePreference("purchases.createdAtRange", todayPurchaseDateRange());
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const filterApplyTimerRef = useRef<number | null>(null);
   const [draftQuery, setDraftQuery] = useState(query);
   const [draftProductFilterQuery, setDraftProductFilterQuery] =
     useState(productFilterQuery);
+  const [draftEmployeeQuery, setDraftEmployeeQuery] =
+    useState(employeeQuery);
   const [draftStatusFilters, setDraftStatusFilters] = useState(statusFilters);
-  const filterRootRef = useRef<HTMLElement>(null);
-  const filterPanelRef = useRef<HTMLDivElement>(null);
+  const debouncedDraftQuery = useDebounce(draftQuery);
+  const debouncedDraftProductFilterQuery = useDebounce(draftProductFilterQuery);
+  const debouncedDraftEmployeeQuery = useDebounce(draftEmployeeQuery);
+  const purchaseFilterValuesRef = useRef({
+    applied: { query, productQuery: productFilterQuery, employeeQuery, statuses: statusFilters },
+    draft: {
+      query: draftQuery,
+      productQuery: draftProductFilterQuery,
+      employeeQuery: draftEmployeeQuery,
+      statuses: draftStatusFilters,
+    },
+  });
+  purchaseFilterValuesRef.current = {
+    applied: {
+      query,
+      productQuery: productFilterQuery,
+      employeeQuery,
+      statuses: statusFilters,
+    },
+    draft: {
+      query: draftQuery,
+      productQuery: draftProductFilterQuery,
+      employeeQuery: draftEmployeeQuery,
+      statuses: draftStatusFilters,
+    },
+  };
   const [urlFiltersReady, setUrlFiltersReady] = useState(false);
+  const initialDraftFiltersSyncedRef = useRef(false);
   const normalizedDateRangeRef = useRef(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(
@@ -230,22 +262,37 @@ export function PurchaseManagement({
     },
     [setCreatedAtRange],
   );
-  function applyPurchaseFilterValues(values: PurchaseFilterValues) {
-    setDraftQuery(values.query);
-    setDraftProductFilterQuery(values.productQuery);
-    setDraftStatusFilters(values.statuses);
-    setQuery(values.query);
-    setProductFilterQuery(values.productQuery);
-    setStatusFilters(values.statuses);
-    setPage(0);
-  }
+  const applyPurchaseFilterValues = useCallback(
+    (values: PurchaseFilterValues, syncDrafts = true) => {
+      if (syncDrafts) {
+        setDraftQuery(values.query);
+        setDraftProductFilterQuery(values.productQuery);
+        setDraftEmployeeQuery(values.employeeQuery);
+        setDraftStatusFilters(values.statuses);
+      }
+      setQuery(values.query);
+      setProductFilterQuery(values.productQuery);
+      setEmployeeQuery(values.employeeQuery);
+      setStatusFilters(values.statuses);
+      setPage(0);
+    },
+    [
+      setEmployeeQuery,
+      setProductFilterQuery,
+      setQuery,
+      setStatusFilters,
+    ],
+  );
 
   function schedulePurchaseFilterApply(values: PurchaseFilterValues) {
     if (filterApplyTimerRef.current !== null)
       window.clearTimeout(filterApplyTimerRef.current);
     filterApplyTimerRef.current = window.setTimeout(() => {
       filterApplyTimerRef.current = null;
-      applyPurchaseFilterValues(values);
+      applyPurchaseFilterValues({
+        ...purchaseFilterValuesRef.current.applied,
+        statuses: values.statuses,
+      });
     }, 300);
   }
 
@@ -257,6 +304,7 @@ export function PurchaseManagement({
     applyPurchaseFilterValues({
       query: "",
       productQuery: "",
+      employeeQuery: "",
       statuses: ["pending", "received"],
     });
     updateCreatedAtRange(todayPurchaseDateRange());
@@ -269,18 +317,6 @@ export function PurchaseManagement({
     },
     [setSort],
   );
-
-  const toggleFilters = useCallback(() => {
-    if (filtersOpen) {
-      setFiltersOpen(false);
-      return;
-    }
-
-    setDraftQuery(query);
-    setDraftProductFilterQuery(productFilterQuery);
-    setDraftStatusFilters(statusFilters);
-    setFiltersOpen(true);
-  }, [filtersOpen, productFilterQuery, query, statusFilters]);
 
   useEffect(
     () => () => {
@@ -299,24 +335,37 @@ export function PurchaseManagement({
           ? Math.floor(requestedPage)
           : 0,
       );
-      const hasPurchaseFilters = ["q", "product", "status", "from", "to"].some(
-        (key) => params.has(key),
-      );
+      const hasPurchaseFilters = [
+        "q",
+        "product",
+        "employee",
+        "status",
+        "from",
+        "to",
+      ].some((key) => params.has(key));
       if (hasPurchaseFilters || useDefaultsWhenEmpty) {
+        const nextQuery = params.get("q") || "";
+        const nextProductQuery = params.get("product") || "";
+        const nextEmployeeQuery = params.get("employee") || "";
         const statuses = params
           .getAll("status")
           .filter((status) =>
             ["pending", "received", "cancelled"].includes(status),
           );
-        setQuery(params.get("q") || "");
-        setProductFilterQuery(params.get("product") || "");
-        setStatusFilters(
+        const nextStatuses =
           params.get("status") === "all"
             ? []
             : statuses.length
               ? statuses
-              : ["pending", "received"],
-        );
+              : ["pending", "received"];
+        setQuery(nextQuery);
+        setProductFilterQuery(nextProductQuery);
+        setEmployeeQuery(nextEmployeeQuery);
+        setStatusFilters(nextStatuses);
+        setDraftQuery(nextQuery);
+        setDraftProductFilterQuery(nextProductQuery);
+        setDraftEmployeeQuery(nextEmployeeQuery);
+        setDraftStatusFilters(nextStatuses);
         const hasDateParams = params.has("from") || params.has("to");
         setCreatedAtRange(
           hasDateParams
@@ -336,7 +385,85 @@ export function PurchaseManagement({
       window.clearTimeout(readyTimer);
       window.removeEventListener("popstate", onPopState);
     };
-  }, [setCreatedAtRange, setProductFilterQuery, setQuery, setStatusFilters]);
+  }, [
+    setCreatedAtRange,
+    setEmployeeQuery,
+    setProductFilterQuery,
+    setQuery,
+    setStatusFilters,
+  ]);
+
+  useEffect(() => {
+    if (
+      !urlFiltersReady ||
+      !queryReady ||
+      !productFilterReady ||
+      !employeeQueryReady ||
+      !statusFiltersReady ||
+      initialDraftFiltersSyncedRef.current
+    )
+      return;
+    initialDraftFiltersSyncedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const hasUrlFilters = [
+      "q",
+      "product",
+      "employee",
+      "status",
+      "from",
+      "to",
+    ].some((key) => params.has(key));
+    if (hasUrlFilters) return;
+    setDraftQuery(query);
+    setDraftProductFilterQuery(productFilterQuery);
+    setDraftEmployeeQuery(employeeQuery);
+    setDraftStatusFilters(statusFilters);
+  }, [
+    employeeQuery,
+    employeeQueryReady,
+    productFilterQuery,
+    productFilterReady,
+    query,
+    queryReady,
+    setDraftEmployeeQuery,
+    setDraftProductFilterQuery,
+    setDraftQuery,
+    setDraftStatusFilters,
+    statusFilters,
+    statusFiltersReady,
+    urlFiltersReady,
+  ]);
+
+  useEffect(() => {
+    if (!isMobileRoute || !urlFiltersReady) return;
+    const current = purchaseFilterValuesRef.current;
+    const values = {
+      query: debouncedDraftQuery.trim(),
+      productQuery: debouncedDraftProductFilterQuery.trim(),
+      employeeQuery: debouncedDraftEmployeeQuery.trim(),
+      statuses: current.draft.statuses,
+    };
+    if (
+      values.query === current.applied.query &&
+      values.productQuery === current.applied.productQuery &&
+      values.employeeQuery === current.applied.employeeQuery &&
+      values.statuses.length === current.applied.statuses.length &&
+      values.statuses.every((status) => current.applied.statuses.includes(status))
+    )
+      return;
+    if (filterApplyTimerRef.current !== null) {
+      window.clearTimeout(filterApplyTimerRef.current);
+      filterApplyTimerRef.current = null;
+    }
+    applyPurchaseFilterValues(values, false);
+  }, [
+    debouncedDraftEmployeeQuery,
+    debouncedDraftProductFilterQuery,
+    debouncedDraftQuery,
+    isMobileRoute,
+    urlFiltersReady,
+    applyPurchaseFilterValues,
+  ]);
 
   useEffect(() => {
     if (
@@ -362,10 +489,19 @@ export function PurchaseManagement({
     if (!urlFiltersReady) return;
     const url = new URL(window.location.href);
     const params = url.searchParams;
-    for (const key of ["q", "product", "status", "from", "to", "page"])
+    for (const key of [
+      "q",
+      "product",
+      "employee",
+      "status",
+      "from",
+      "to",
+      "page",
+    ])
       params.delete(key);
     if (query) params.set("q", query);
     if (productFilterQuery) params.set("product", productFilterQuery);
+    if (employeeQuery) params.set("employee", employeeQuery);
     if (statusFilters.length)
       statusFilters.forEach((status) => params.append("status", status));
     else params.set("status", "all");
@@ -384,6 +520,7 @@ export function PurchaseManagement({
     }
   }, [
     createdAtRange,
+    employeeQuery,
     productFilterQuery,
     page,
     query,
@@ -393,7 +530,7 @@ export function PurchaseManagement({
 
   const fetchPurchaseOrdersPage = useCallback(
     async (offset: number, limit: number) => {
-      const result = await supabase.rpc("get_purchase_orders", {
+      const result = await supabase.rpc("get_purchase_orders_with_audit", {
         p_from: createdAtRange.from || null,
         p_to: createdAtRange.to || null,
         p_sort: sort.key,
@@ -403,6 +540,7 @@ export function PurchaseManagement({
         p_statuses: statusFilters,
         p_limit: limit,
         p_offset: offset,
+        p_employee_query: employeeQuery,
       });
       if (result.error) throw result.error;
       return (result.data || {
@@ -418,6 +556,7 @@ export function PurchaseManagement({
     [
       createdAtRange.from,
       createdAtRange.to,
+      employeeQuery,
       query,
       productFilterQuery,
       sort.direction,
@@ -480,6 +619,7 @@ export function PurchaseManagement({
                 createdAtRange.to,
                 query,
                 productFilterQuery,
+                employeeQuery,
                 statusFilters,
                 sort.key,
                 sort.direction,
@@ -535,6 +675,7 @@ export function PurchaseManagement({
     canViewCost,
     canListOrders,
     createdAtRange,
+    employeeQuery,
     query,
     productFilterQuery,
     statusFilters,
@@ -571,32 +712,6 @@ export function PurchaseManagement({
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  useEffect(() => {
-    if (!filtersOpen) return;
-    function closeFilter(event: PointerEvent) {
-      if (filterRootRef.current?.contains(event.target as Node)) return;
-      if (
-        event.target instanceof Element &&
-        (event.target.closest(".app-select-menu") ||
-          event.target.closest(".date-range-popover"))
-      )
-        return;
-      setFiltersOpen(false);
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setFiltersOpen(false);
-    }
-    window.addEventListener("pointerdown", closeFilter);
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeFilter);
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [filtersOpen]);
-  useDialogBehavior(isMobileRoute && filtersOpen, filterPanelRef, () =>
-    setFiltersOpen(false),
-  );
-
   const visibleOrders = orders;
   const purchaseExportColumns = [
     {
@@ -608,6 +723,23 @@ export function PurchaseManagement({
       key: "purchased_at",
       label: "Thời gian",
       read: (order: PurchaseOrder) => formatDateTime(order.purchased_at),
+    },
+    {
+      key: "created_by_name",
+      label: "Người tạo",
+      read: (order: PurchaseOrder) => order.created_by_name || "—",
+    },
+    {
+      key: "received_at",
+      label: "Thời gian duyệt",
+      read: (order: PurchaseOrder) =>
+        order.received_at ? formatDateTime(order.received_at) : "",
+    },
+    {
+      key: "received_by_name",
+      label: "Người duyệt",
+      read: (order: PurchaseOrder) =>
+        order.received_at ? order.received_by_name || "—" : "",
     },
     ...(canViewCost
       ? [
@@ -637,7 +769,9 @@ export function PurchaseManagement({
         { key: "purchase_no", label: "Mã đơn nhập" },
         { key: "purchased_at", label: "Thời gian nhập" },
         { key: "created_at", label: "Thời gian tạo" },
-        { key: "received_at", label: "Thời gian nhận hàng" },
+        { key: "created_by_name", label: "Người tạo" },
+        { key: "received_at", label: "Thời gian duyệt" },
+        { key: "received_by_name", label: "Người duyệt" },
         { key: "status", label: "Trạng thái" },
         ...(canViewCost ? [{ key: "total", label: "Tổng tiền nhập" }] : []),
       ],
@@ -731,9 +865,15 @@ export function PurchaseManagement({
               return formatDateTime(row.order.purchased_at);
             case "created_at":
               return formatDateTime(row.order.created_at);
+            case "created_by_name":
+              return row.order.created_by_name || "—";
             case "received_at":
               return row.order.received_at
                 ? formatDateTime(row.order.received_at)
+                : "";
+            case "received_by_name":
+              return row.order.received_at
+                ? row.order.received_by_name || "—"
                 : "";
             case "status":
               return row.order.status === "received"
@@ -988,16 +1128,15 @@ export function PurchaseManagement({
       try {
         let order = orders.find((row) => row.id === id);
         if (!order) {
-          const result = await supabase
-            .from("purchase_orders")
-            .select(
-              "id,purchase_no,purchased_at,created_at,received_at,status" +
-                (canViewCost ? ",total" : ""),
-            )
-            .eq("id", id)
-            .maybeSingle();
+          const result = await supabase.rpc("get_purchase_orders_with_audit", {
+            p_from: null,
+            p_to: null,
+            p_purchase_order_id: id,
+            p_limit: 1,
+          });
           if (result.error) throw result.error;
-          order = result.data ? (result.data as PurchaseOrder) : undefined;
+          const purchaseData = result.data as { rows?: PurchaseOrder[] } | null;
+          order = purchaseData?.rows?.[0];
         }
         if (!active || purchaseDetailRequestIdRef.current !== requestId) return;
         if (!order) {
@@ -1030,7 +1169,6 @@ export function PurchaseManagement({
     };
   }, [
     canRead,
-    canViewCost,
     detailModal,
     editingOrderId,
     openOrder,
@@ -1277,11 +1415,12 @@ export function PurchaseManagement({
       )}
       <div className="orders-workspace">
         {canListOrders && (
-          <aside
-            ref={filterRootRef}
-            className="product-filters card purchase-filters orders-filter"
+          <FilterPanel
+            ariaLabel="Bộ lọc đơn nhập"
+            heading="Bộ lọc"
+            icon={<SlidersHorizontal size={16} />}
+            className="purchase-filters orders-filter"
           >
-            <label className="filter-label">Tìm và lọc đơn nhập</label>
             <div className="orders-filter-date">
               <span>Ngày tạo phiếu</span>
               <DateRangeInput
@@ -1291,151 +1430,134 @@ export function PurchaseManagement({
                 onChange={(from, to) => updateCreatedAtRange({ from, to })}
               />
             </div>
-            <AppButton
-              variant="default"
-              type="button"
-              className="orders-filter-trigger"
-              aria-expanded={filtersOpen}
-              aria-controls="purchase-filter-panel"
-              onClick={toggleFilters}
-            >
-              <span>
-                {query ||
-                productFilterQuery ||
-                statusFilters.length !== 2 ||
-                statusFilters.includes("cancelled") ? (
-                  <span>Đang áp dụng bộ lọc</span>
-                ) : (
-                  <span>Tìm đơn nhập</span>
-                )}
-              </span>
-              <SlidersHorizontal size={18} aria-hidden="true" />
-            </AppButton>
-            {filtersOpen && (
-              <>
-                {isMobileRoute && (
-                  <div
-                    className="mobile-filter-scrim"
-                    aria-hidden="true"
-                    onMouseDown={() => setFiltersOpen(false)}
-                  />
-                )}
-                <div
-                  ref={filterPanelRef}
-                  id="purchase-filter-panel"
-                  className="orders-filter-panel purchase-filter-panel"
-                  role={isMobileRoute ? "dialog" : undefined}
-                  aria-modal={isMobileRoute ? true : undefined}
-                  aria-label="Tìm và lọc đơn nhập"
-                  data-mobile-filter-sheet={isMobileRoute ? "" : undefined}
-                  tabIndex={-1}
-                >
-                  <div className="mobile-filter-panel-heading">
-                    <strong>Tìm và lọc đơn nhập</strong>
-                    <AppButton
-                      variant="ghost"
-                      type="button"
-                      className="mobile-dialog-close"
-                      aria-label="Đóng bộ lọc"
-                      onClick={() => setFiltersOpen(false)}
-                    >
-                      <X size={18} />
-                    </AppButton>
-                  </div>
-                  <div className="purchase-filter-grid">
-                    <div className="form-label">
-                      <label htmlFor="purchase-order-search">
-                        Theo mã đơn nhập
-                      </label>
-                      <SearchInputField
-                        id="purchase-order-search"
-                        showSearchIcon={false}
-                        aria-label="Tìm mã đơn nhập"
-                        placeholder="Mã đơn nhập"
-                        value={draftQuery}
-                        onChange={setDraftQuery}
-                        onSubmit={(value) =>
-                          applyPurchaseFilterValues({
-                            query: value.trim(),
-                            productQuery,
-                            statuses: statusFilters,
-                          })
-                        }
-                        onClear={() => {
-                          setDraftQuery("");
-                          applyPurchaseFilterValues({
-                            query: "",
-                            productQuery,
-                            statuses: statusFilters,
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="form-label">
-                      <label htmlFor="purchase-product-search">
-                        Theo tên, mã hàng hóa
-                      </label>
-                      <SearchInputField
-                        id="purchase-product-search"
-                        showSearchIcon={false}
-                        aria-label="Tìm hàng hóa trong đơn nhập"
-                        placeholder="Tìm tên hoặc mã hàng hóa"
-                        value={draftProductFilterQuery}
-                        onChange={setDraftProductFilterQuery}
-                        onSubmit={(value) =>
-                          applyPurchaseFilterValues({
-                            query,
-                            productQuery: value.trim(),
-                            statuses: statusFilters,
-                          })
-                        }
-                        onClear={() => {
-                          setDraftProductFilterQuery("");
-                          applyPurchaseFilterValues({
-                            query,
-                            productQuery: "",
-                            statuses: statusFilters,
-                          });
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <label className="form-label purchase-status-filter">
-                    Trạng thái đơn nhập
-                    <AppSelect
-                      ariaLabel="Trạng thái đơn nhập"
-                      isMulti
-                      value={draftStatusFilters}
-                      onChange={(statuses) => {
-                        setDraftStatusFilters(statuses);
-                        schedulePurchaseFilterApply({
-                          query,
-                          productQuery,
-                          statuses,
-                        });
-                      }}
-                      options={[
-                        { value: "pending", label: "Đợi duyệt" },
-                        { value: "received", label: "Đã nhập hàng" },
-                        { value: "cancelled", label: "Đã hủy" },
-                      ]}
-                      placeholder="Tất cả trạng thái"
-                    />
+            <div className="purchase-filter-fields">
+              <div className="purchase-filter-grid">
+                <div className="form-label">
+                  <label htmlFor="purchase-order-search">
+                    Theo mã đơn nhập
                   </label>
-                  <div className="orders-filter-actions">
-                    <AppButton
-                      variant="ghost"
-                      type="button"
-                      className="filter-clear-button"
-                      onClick={clearPurchaseFilters}
-                    >
-                      Xóa bộ lọc
-                    </AppButton>
-                  </div>
+                  <SearchInputField
+                    id="purchase-order-search"
+                    showSearchIcon={false}
+                    aria-label="Tìm mã đơn nhập"
+                    placeholder="Mã đơn nhập"
+                    value={draftQuery}
+                    onChange={setDraftQuery}
+                    onSubmit={(value) =>
+                      applyPurchaseFilterValues({
+                        query: value.trim(),
+                        productQuery: productFilterQuery,
+                        employeeQuery,
+                        statuses: statusFilters,
+                      })
+                    }
+                    onClear={() => {
+                      setDraftQuery("");
+                      applyPurchaseFilterValues({
+                        query: "",
+                        productQuery: productFilterQuery,
+                        employeeQuery,
+                        statuses: statusFilters,
+                      });
+                    }}
+                  />
                 </div>
-              </>
-            )}
-          </aside>
+                <div className="form-label">
+                  <label htmlFor="purchase-product-search">
+                    Theo tên, mã hàng hóa
+                  </label>
+                  <SearchInputField
+                    id="purchase-product-search"
+                    showSearchIcon={false}
+                    aria-label="Tìm hàng hóa trong đơn nhập"
+                    placeholder="Tìm tên hoặc mã hàng hóa"
+                    value={draftProductFilterQuery}
+                    onChange={setDraftProductFilterQuery}
+                    onSubmit={(value) =>
+                      applyPurchaseFilterValues({
+                        query,
+                        productQuery: value.trim(),
+                        employeeQuery,
+                        statuses: statusFilters,
+                      })
+                    }
+                    onClear={() => {
+                      setDraftProductFilterQuery("");
+                      applyPurchaseFilterValues({
+                        query,
+                        productQuery: "",
+                        employeeQuery,
+                        statuses: statusFilters,
+                      });
+                    }}
+                  />
+                </div>
+                <div className="form-label">
+                  <label htmlFor="purchase-employee-search">
+                    Người tạo hoặc duyệt
+                  </label>
+                  <SearchInputField
+                    id="purchase-employee-search"
+                    showSearchIcon={false}
+                    aria-label="Lọc theo tên người tạo hoặc người duyệt đơn nhập"
+                    placeholder="Tìm theo tên nhân viên"
+                    value={draftEmployeeQuery}
+                    onChange={setDraftEmployeeQuery}
+                    onSubmit={(value) =>
+                      applyPurchaseFilterValues({
+                        query,
+                        productQuery: productFilterQuery,
+                        employeeQuery: value.trim(),
+                        statuses: statusFilters,
+                      })
+                    }
+                    onClear={() => {
+                      setDraftEmployeeQuery("");
+                      applyPurchaseFilterValues({
+                        query,
+                        productQuery: productFilterQuery,
+                        employeeQuery: "",
+                        statuses: statusFilters,
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+              <label className="form-label purchase-status-filter">
+                Trạng thái đơn nhập
+                <AppSelect
+                  ariaLabel="Trạng thái đơn nhập"
+                  isMulti
+                  value={draftStatusFilters}
+                  onChange={(statuses) => {
+                    setDraftStatusFilters(statuses);
+                    schedulePurchaseFilterApply({
+                      query,
+                      productQuery: productFilterQuery,
+                      employeeQuery,
+                      statuses,
+                    });
+                  }}
+                  options={[
+                    { value: "pending", label: "Đợi duyệt" },
+                    { value: "received", label: "Đã nhập hàng" },
+                    { value: "cancelled", label: "Đã hủy" },
+                  ]}
+                  placeholder="Tất cả trạng thái"
+                />
+              </label>
+              <div className="orders-filter-actions">
+                <AppButton
+                  variant="ghost"
+                  type="button"
+                  className="filter-clear-button"
+                  onClick={clearPurchaseFilters}
+                >
+                  Xóa bộ lọc
+                </AppButton>
+              </div>
+            </div>
+          </FilterPanel>
         )}
         {canListOrders &&
           (loading ? (
@@ -1494,6 +1616,21 @@ export function PurchaseManagement({
                               {formatDateTime(order.purchased_at)}
                             </time>
                           </span>
+                          <span className="purchase-mobile-card-audit">
+                            <span>
+                              <strong>Người tạo:</strong>{" "}
+                              {order.created_by_name || "—"} ·{" "}
+                              <time dateTime={order.created_at}>
+                                {formatDateTime(order.created_at)}
+                              </time>
+                            </span>
+                            <span>
+                              <strong>Người duyệt:</strong>{" "}
+                              {order.received_at
+                                ? `${order.received_by_name || "—"} · ${formatDateTime(order.received_at)}`
+                                : <StatusBadge status="pending">Chưa duyệt</StatusBadge>}
+                            </span>
+                          </span>
                           {canViewCost && (
                             <span className="purchase-mobile-card-total">
                               <span>Số tiền phải trả</span>
@@ -1505,22 +1642,13 @@ export function PurchaseManagement({
                         </AppButton>
                         <div className="mobile-record-card-actions">
                           <span className="purchase-mobile-card-status">
-                            <span
-                              className={mergeClassNames(
-                                "badge",
-                                order.status === "received"
-                                  ? "badge-green"
-                                  : order.status === "pending"
-                                    ? "badge-amber"
-                                    : undefined,
-                              )}
-                            >
+                            <StatusBadge status={order.status}>
                               {order.status === "received"
                                 ? "Đã nhập hàng"
                                 : order.status === "cancelled"
                                   ? "Đã hủy"
                                   : "Đợi duyệt"}
-                            </span>
+                            </StatusBadge>
                           </span>
                           <div className="purchase-mobile-action-buttons">
                             {order.status !== "cancelled" && (
@@ -1611,6 +1739,36 @@ export function PurchaseManagement({
                       value: (order) => order.purchased_at,
                       render: (order) => formatDateTime(order.purchased_at),
                     },
+                    {
+                      key: "created_by_name",
+                      label: "Người tạo",
+                      hideable: false,
+                      sortable: false,
+                      value: (order) => order.created_by_name || "",
+                      render: (order) => order.created_by_name || "—",
+                    },
+                    {
+                      key: "received_at",
+                      label: "Thời gian duyệt",
+                      hideable: false,
+                      sortable: false,
+                      value: (order) => order.received_at || "",
+                      render: (order) =>
+                        order.received_at
+                          ? formatDateTime(order.received_at)
+                          : "—",
+                    },
+                    {
+                      key: "received_by_name",
+                      label: "Người duyệt",
+                      hideable: false,
+                      sortable: false,
+                      value: (order) => order.received_by_name || "",
+                      render: (order) =>
+                        order.received_at
+                          ? order.received_by_name || "—"
+                          : "Chưa duyệt",
+                    },
                     ...(canViewCost
                       ? [
                           {
@@ -1629,22 +1787,13 @@ export function PurchaseManagement({
                       label: "Trạng thái",
                       value: (order) => order.status,
                       render: (order) => (
-                        <span
-                          className={mergeClassNames(
-                            "badge",
-                            order.status === "received"
-                              ? "badge-green"
-                              : order.status === "cancelled"
-                                ? undefined
-                                : "badge-amber",
-                          )}
-                        >
+                        <StatusBadge status={order.status}>
                           {order.status === "received"
                             ? "Đã nhập hàng"
                             : order.status === "cancelled"
                               ? "Đã hủy"
                               : "Đợi duyệt"}
-                        </span>
+                        </StatusBadge>
                       ),
                     },
                     {
@@ -1709,6 +1858,10 @@ export function PurchaseManagement({
           defaultSelectedKeys={[
             "purchase_no",
             "purchased_at",
+            "created_at",
+            "created_by_name",
+            "received_at",
+            "received_by_name",
             "status",
             "sku",
             "product_name",
@@ -2057,13 +2210,17 @@ export function PurchaseManagement({
             <div className="modal-title">
               <div>
                 <h2>{selectedOrder.purchase_no}</h2>
-                <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>
-                  {formatDateTime(selectedOrder.purchased_at)} ·{" "}
-                  {selectedOrder.status === "received"
-                    ? "Đã nhập hàng"
-                    : selectedOrder.status === "cancelled"
-                      ? "Đã hủy"
-                      : "Đợi duyệt"}
+                <div className="muted purchase-detail-status-line">
+                  <time dateTime={selectedOrder.purchased_at}>
+                    {formatDateTime(selectedOrder.purchased_at)}
+                  </time>
+                  <StatusBadge status={selectedOrder.status}>
+                    {selectedOrder.status === "received"
+                      ? "Đã nhập hàng"
+                      : selectedOrder.status === "cancelled"
+                        ? "Đã hủy"
+                        : "Đợi duyệt"}
+                  </StatusBadge>
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center" }}>
@@ -2215,6 +2372,28 @@ export function PurchaseManagement({
                   )}
                 </tbody>
               </AppTable>
+            </div>
+            <div className="purchase-detail-audit">
+              <p>
+                <strong>Người tạo:</strong> {selectedOrder.created_by_name || "—"}
+                {" · "}
+                <time dateTime={selectedOrder.created_at}>
+                  {formatDateTime(selectedOrder.created_at)}
+                </time>
+              </p>
+              <p>
+                <strong>Người duyệt:</strong>{" "}
+                {selectedOrder.received_at ? (
+                  <>
+                    {selectedOrder.received_by_name || "—"} ·{" "}
+                    <time dateTime={selectedOrder.received_at}>
+                      {formatDateTime(selectedOrder.received_at)}
+                    </time>
+                  </>
+                ) : (
+                  <StatusBadge status="pending">Chưa duyệt</StatusBadge>
+                )}
+              </p>
             </div>
             {error && (
               <div className="alert" style={{ marginTop: 12 }} role="alert">

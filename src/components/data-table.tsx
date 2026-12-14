@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { Columns3 } from "lucide-react";
 import { MoreHorizontal } from "lucide-react";
 import { MobileSortControl } from "@/components/mobile-sort-control";
+import { mergeRequiredVisibleColumns } from "@/lib/data-table-columns";
 
 export type DataColumn<T> = AppTableColumn<T> & {
   label: string;
@@ -173,7 +174,9 @@ export function DataTable<T>({
   refreshing?: boolean;
 }) {
   const sort = serverSort.value;
-  const [visible, setVisible] = useState(initialVisible);
+  const [visible, setVisible] = useState(() =>
+    mergeRequiredVisibleColumns(initialVisible, columns),
+  );
   const [columnOrder, setColumnOrder] = useState<string[]>(() => [
     ...columns
       .filter((column) => column.key !== "actions")
@@ -185,6 +188,10 @@ export function DataTable<T>({
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [columnMenu, setColumnMenu] = useState(false);
   const availableColumns = columns.map((column) => column.key).join("|");
+  const requiredColumns = columns
+    .filter((column) => column.hideable === false)
+    .map((column) => column.key)
+    .join("|");
   useEffect(() => {
     try {
       if (persistVisibleColumns) {
@@ -193,9 +200,7 @@ export function DataTable<T>({
           const keys = JSON.parse(saved) as string[];
           // localStorage is the persisted source of this client-side preference.
           // eslint-disable-next-line react-hooks/set-state-in-effect
-          setVisible(
-            keys.filter((key) => columns.some((column) => column.key === key)),
-          );
+          setVisible(mergeRequiredVisibleColumns(keys, columns));
         }
       }
       const savedOrder = localStorage.getItem(`erp-table-order:${storageKey}`);
@@ -218,7 +223,7 @@ export function DataTable<T>({
     setPreferencesLoaded(true);
     // The table's data key and column definitions identify its preference namespace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [availableColumns, persistVisibleColumns, storageKey]);
+  }, [availableColumns, persistVisibleColumns, requiredColumns, storageKey]);
   useEffect(() => {
     if (preferencesLoaded && persistVisibleColumns)
       localStorage.setItem(

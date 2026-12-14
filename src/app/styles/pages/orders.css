@@ -33,6 +33,14 @@
 .orders-table-status .order-status-badge:hover {
   filter: none;
 }
+.order-detail-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin-top: 5px;
+  font-size: 12px;
+}
 .modal.order-detail-modal {
   display: grid;
   width: min(760px, 100%);

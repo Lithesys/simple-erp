@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
+import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { AppTextarea } from "@/components/app-textarea";
-import { mergeClassNames } from "@/lib/class-names";
 import {
   DataTable,
   type DataColumn,
@@ -806,14 +806,7 @@ export function StockCheckManagement({
       label: "Trạng thái",
       value: (row) => row.status,
       render: (row) => (
-        <span
-          className={mergeClassNames(
-            "stock-check-status",
-            `stock-check-status--${row.status}`,
-          )}
-        >
-          {statuses[row.status]}
-        </span>
+        <StatusBadge status={row.status}>{statuses[row.status]}</StatusBadge>
       ),
     },
     {
@@ -1429,9 +1422,14 @@ export function StockCheckManagement({
             <div className="modal-title">
               <div>
                 <h2>{selected.stock_check_no}</h2>
-                <p className="muted">
-                  {formatDateTime(selected.created_at)} ·{" "}
-                  {statuses[selected.status]} · {selected.actor_name}
+                <p className="muted stock-check-detail-meta">
+                  <time dateTime={selected.created_at}>
+                    {formatDateTime(selected.created_at)}
+                  </time>
+                  <StatusBadge status={selected.status}>
+                    {statuses[selected.status]}
+                  </StatusBadge>
+                  <span>{selected.actor_name}</span>
                 </p>
               </div>
               <div className="stock-check-detail-header-actions">

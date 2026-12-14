@@ -2,8 +2,7 @@
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
-import { mergeClassNames } from "@/lib/class-names";
-
+import { StatusBadge } from "@/components/status-badge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
@@ -388,16 +387,13 @@ export function AccountManagement() {
                     value: (user) => (user.profile?.is_active ? 1 : 0),
                     summary: `${activeTotal} hoạt động · ${total - activeTotal} đã khóa`,
                     render: (user) => (
-                      <span
-                        className={mergeClassNames(
-                          "badge",
-                          user.profile?.is_active
-                            ? "badge-green"
-                            : "badge-amber",
-                        )}
+                      <StatusBadge
+                        status={user.profile?.is_active ? "active" : "inactive"}
                       >
-                        {user.profile?.is_active ? "Đang hoạt động" : "Đã khóa"}
-                      </span>
+                        {user.profile?.is_active
+                          ? "Đang hoạt động"
+                          : "Đã khóa"}
+                      </StatusBadge>
                     ),
                   },
                   {

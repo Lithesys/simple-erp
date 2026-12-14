@@ -30,7 +30,9 @@ Tài liệu này là nguồn hướng dẫn bắt buộc cho mọi thay đổi t
 - Dùng toolbar slot của `AppTable`/`DataTable`: `heading` hoặc `title`, `toolbarSummary`, `tools`, và `summary`. Không dựng lại `.app-table-toolbar` trong màn hình nghiệp vụ.
 - Dùng `MobileTableToolbarMetrics` cho số liệu dạng thẻ trên mobile khi bảng có các chỉ số tóm tắt. Dùng cùng dữ liệu có thẩm quyền với summary desktop.
 - Dùng menu cột/action, sort, trạng thái rỗng và kiểu row tích hợp của `DataTable`/`AppTable`; không tạo toolbar/table primitive riêng chỉ để đổi nhãn hay thứ tự control.
+- Dùng `StatusBadge` cho mọi trạng thái hiển thị trong bảng, thẻ, lịch sử và chi tiết; truyền mã trạng thái để màu và hình thức thống nhất.
 - Khi một URL hoặc chế độ xem cần ép tập cột hiển thị, truyền `initialVisible` và đặt `persistVisibleColumns={false}` để không ghi đè tùy chọn cột thông thường của người dùng. Giữ phạm vi cột trong `columns` nếu các cột khác phải luôn bị ẩn ở chế độ đó.
+- Dùng `hideable: false` cho cột bắt buộc như thao tác hoặc metadata kiểm soát; các cột này luôn xuất hiện kể cả khi tùy chọn đã lưu từ phiên bản cũ chưa có khóa của chúng.
 - Chỉ đặt control đặc thù nghiệp vụ vào slot dùng chung. Logic quyền, export và hành vi nghiệp vụ vẫn thuộc màn hình hoặc module nghiệp vụ.
 
 ### Trạng thái tải và làm mới

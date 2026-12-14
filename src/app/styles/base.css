@@ -334,6 +334,13 @@ textarea.field {
   background: var(--danger-subtle);
   color: var(--danger);
 }
+.app-status-badge {
+  cursor: default;
+  white-space: nowrap;
+}
+.app-status-badge:hover {
+  filter: none;
+}
 .muted {
   color: var(--text-secondary);
 }

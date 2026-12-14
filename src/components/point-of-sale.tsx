@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { StatusBadge } from "@/components/status-badge";
 import { ModalLayer } from "@/components/modal-layer";
 import { AppTextarea } from "@/components/app-textarea";
 import { CustomerEditorDialog } from "@/components/customer-editor-dialog";
@@ -1214,12 +1215,12 @@ export function PointOfSale({
             style={{ width: 390, textAlign: "center" }}
             onClick={(event) => event.stopPropagation()}
           >
-            <div
-              className="badge badge-green"
+            <StatusBadge
+              status="paid"
               style={{ margin: "2px auto 14px" }}
             >
               Đã thanh toán
-            </div>
+            </StatusBadge>
             <h2 style={{ margin: "0 0 5px" }}>Đơn hàng {receipt.order_no}</h2>
             <p className="muted" style={{ margin: "0 0 18px", fontSize: 13 }}>
               Tổng tiền {formatVnd(receipt.total)}

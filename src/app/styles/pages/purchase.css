@@ -260,9 +260,9 @@
   position: relative;
   z-index: 3;
 }
-.purchase-filter-panel {
-  max-height: calc(100vh - 150px);
-  overflow: auto;
+.purchase-filter-fields {
+  display: grid;
+  gap: var(--form-field-gap);
 }
 .purchase-filter-grid {
   display: grid;
@@ -286,14 +286,64 @@
   display: grid;
   gap: var(--form-label-gap);
 }
-.purchase-filter-panel .search-input-field,
-.purchase-filter-panel .plain-input-field {
+.purchase-filter-fields .search-input-field,
+.purchase-filter-fields .plain-input-field {
   width: 100%;
 }
 .purchase-status-filter .app-select {
   margin-top: 0;
 }
+.purchase-detail-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.purchase-mobile-card-audit {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  text-align: left;
+}
+.purchase-mobile-card-audit strong,
+.purchase-detail-audit strong {
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+}
+.purchase-mobile-card-audit time,
+.purchase-detail-audit time {
+  white-space: nowrap;
+}
+.purchase-detail-audit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+.purchase-detail-audit p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 720px) {
+  .purchase-detail-audit {
+    display: grid;
+    gap: 6px;
+  }
+
   .modal.purchase-detail-modal {
     width: 100%;
     max-height: 90dvh;

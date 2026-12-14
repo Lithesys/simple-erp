@@ -17,7 +17,7 @@ import { createClient } from "@/lib/data/client";
 import { todayLocal } from "@/lib/format";
 import { formatQuantity } from "@/lib/format";
 import { AppButton } from "@/components/app-button";
-import { AppBadge } from "@/components/app-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { AppPagination } from "@/components/app-pagination";
 import { AppSelect, type AppSelectOption } from "@/components/app-select";
@@ -856,9 +856,9 @@ export function DebtManagement({
       sortable: false,
       value: (row) => (row.quantity > 0 ? "unpaid" : "paid"),
       render: (row) => (
-        <AppBadge tone={row.quantity > 0 ? "danger" : "success"}>
+        <StatusBadge status={row.quantity > 0 ? "unpaid" : "paid"}>
           {row.quantity > 0 ? "Đang nợ" : "Đã trả"}
-        </AppBadge>
+        </StatusBadge>
       ),
     },
     {

@@ -76,25 +76,12 @@
 .stock-check-link:hover {
   color: var(--primary-strong, var(--primary));
 }
-.stock-check-status {
-  display: inline-flex;
-  border-radius: 999px;
-  padding: 4px 9px;
-  font-size: var(--font-size-control);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-.stock-check-status--draft {
-  color: #854d0e;
-  background: #fef3c7;
-}
-.stock-check-status--completed {
-  color: #166534;
-  background: #dcfce7;
-}
-.stock-check-status--cancelled {
-  color: #991b1b;
-  background: #fee2e2;
+.stock-check-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin: 8px 0 0;
 }
 .stock-check-pagination {
   justify-content: center;

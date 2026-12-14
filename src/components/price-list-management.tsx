@@ -3,6 +3,7 @@
 import { AppButton } from "@/components/app-button";
 import { ModalLayer } from "@/components/modal-layer";
 import { AppInput } from "@/components/app-input";
+import { StatusBadge } from "@/components/status-badge";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -268,9 +269,12 @@ export function PriceListManagement() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 650 }}>{list.name} </div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                <StatusBadge
+                  status={list.is_active ? "active" : "inactive"}
+                  style={{ marginTop: 4 }}
+                >
                   {list.is_active ? "Đang sử dụng" : "Đã ngừng sử dụng"}
-                </div>
+                </StatusBadge>
               </div>
               {!list.is_default && list.is_active ? (
                 <AppButton variant="secondary" onClick={() => setDefault(list)}>

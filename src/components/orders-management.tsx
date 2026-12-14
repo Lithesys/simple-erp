@@ -1,7 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
-import { AppBadge } from "@/components/app-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { SearchInputField } from "@/components/search-input-field";
 import { mergeClassNames } from "@/lib/class-names";
@@ -1508,12 +1508,12 @@ export function OrdersManagement({
       render: (order) => {
         const cancelled = order.status === "cancelled";
         return (
-          <AppBadge
-            tone={cancelled ? "danger" : "success"}
+          <StatusBadge
+            status={order.status}
             className="order-status-badge"
           >
-            {cancelled ? "Đã hủy" : "Hoàn thành"}
-          </AppBadge>
+            {cancelled ? "Đã hủy" : "Đã hoàn thành"}
+          </StatusBadge>
         );
       },
     },
@@ -2206,9 +2206,14 @@ export function OrdersManagement({
                         <strong className="order-mobile-customer">
                           {order.customer_name || "Khách lẻ"}
                         </strong>
-                        {order.status === "cancelled" && (
-                          <span className="order-mobile-status">Đã hủy</span>
-                        )}
+                        <StatusBadge
+                          status={order.status}
+                          className="order-mobile-status"
+                        >
+                          {order.status === "cancelled"
+                            ? "Đã hủy"
+                            : "Đã hoàn thành"}
+                        </StatusBadge>
                         {order.note?.trim() && (
                           <span className="order-mobile-note">
                             Ghi chú: {order.note}
@@ -2411,17 +2416,17 @@ export function OrdersManagement({
                     ? formatDateTime(selected.created_at)
                     : `Đơn hàng ${selected.order_no}`}
                 </h2>
-                <div className="muted" style={{ fontSize: 12, marginTop: 5 }}>
+                <div className="muted order-detail-status-line">
                   {isMobileDetailRoute
                     ? (selected.customer_name || "Khách lẻ").toLocaleUpperCase(
                         "vi-VN",
                       )
                     : `${formatDateTime(selected.created_at)} · ${selected.customer_name}`}
-                  {selected.status === "cancelled" && (
-                    <strong style={{ color: "#b42318", marginInlineStart: 8 }}>
-                      · Đã hủy
-                    </strong>
-                  )}
+                  <StatusBadge status={selected.status}>
+                    {selected.status === "cancelled"
+                      ? "Đã hủy"
+                      : "Đã hoàn thành"}
+                  </StatusBadge>
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center" }}>

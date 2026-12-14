@@ -114,7 +114,13 @@
 }
 .activity-purchase-status {
   margin-left: 6px;
-  color: var(--text-secondary);
+}
+
+.activity-status-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .activity-invoice-note {

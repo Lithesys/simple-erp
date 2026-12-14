@@ -47,7 +47,6 @@
       .product-filters,
       .filter-panel,
       .orders-filter-panel,
-      .purchase-filter-panel,
       .debt-filter-panel
     ),
   .app-shell.mobile-route .main [class*="filter-grid"],
