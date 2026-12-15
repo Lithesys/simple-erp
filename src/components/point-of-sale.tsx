@@ -25,6 +25,7 @@ import { NumberInputField } from "@/components/number-input-field";
 import { PosCartLine } from "@/components/pos-cart-line";
 import { formatDateTime } from "@/lib/date";
 import { printPage } from "@/lib/print-page";
+import { resolvePrintableReceipt } from "@/lib/receipt-print-state";
 import { AppSelect } from "@/components/app-select";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
@@ -135,6 +136,7 @@ export function PointOfSale({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [printReceipt, setPrintReceipt] = useState<Receipt | null>(null);
   const [draftPrint, setDraftPrint] = useState(false);
   const [receiptCountdown, setReceiptCountdown] = useState(2);
   const [customerDialog, setCustomerDialog] = useState<Customer | null>(null);
@@ -542,7 +544,11 @@ export function PointOfSale({
     created_at: formatDateTime(new Date()),
     items: cart,
   };
-  const printableReceipt = receipt || draft;
+  const printableReceipt = resolvePrintableReceipt(
+    printReceipt,
+    receipt,
+    draft,
+  );
   const receiptPrintData = useMemo(
     () => ({ ...printableReceipt, cashier_name: access?.name || "" }),
     [access?.name, printableReceipt],
@@ -687,11 +693,13 @@ export function PointOfSale({
     }
     const result = data as { order_no: string; total: number };
     setDraftPrint(false);
-    setReceipt({
+    const paidReceipt: Receipt = {
       ...expected,
       order_no: result.order_no,
       total: Number(result.total),
-    });
+    };
+    setReceipt(paidReceipt);
+    setPrintReceipt(paidReceipt);
     const clearedOrder = {
       listId: values.listId,
       customerId: "",
@@ -750,7 +758,7 @@ export function PointOfSale({
       0,
       Math.min(subtotal, Math.round(Number(values.discount) || 0)),
     );
-    setReceipt({
+    const draftReceipt: Receipt = {
       order_no: "NHÁP",
       customer_name: values.customer.trim() || "Khách lẻ",
       customer_phone: values.customerPhone.trim(),
@@ -763,7 +771,9 @@ export function PointOfSale({
       total: calculateTotals(draftCart, discount).total,
       created_at: formatDateTime(new Date()),
       items: draftCart,
-    });
+    };
+    setReceipt(draftReceipt);
+    setPrintReceipt(draftReceipt);
     setDraftPrint(true);
     window.setTimeout(printAfterTemplateIsReady, 300);
   }

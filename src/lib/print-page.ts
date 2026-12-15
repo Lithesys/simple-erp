@@ -3,6 +3,13 @@ import { getSilentPrintSetting } from "@/lib/system-settings";
 
 export async function printPage() {
   if (typeof window === "undefined") return;
+
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => resolve());
+    });
+  });
+
   if (!window.erpDesktop) {
     window.print();
     return;
