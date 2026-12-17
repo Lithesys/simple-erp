@@ -4,6 +4,22 @@
   align-items: start;
   gap: 10px;
 }
+.product-page-heading {
+  flex-wrap: wrap;
+}
+.product-heading-actions {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.product-heading-actions > .app-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .modal.product-detail-modal {
   width: min(880px, calc(100vw - 32px));
   max-height: 90vh;

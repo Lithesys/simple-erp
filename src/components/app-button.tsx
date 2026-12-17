@@ -34,6 +34,17 @@ const legacyVariantClasses: Record<AppButtonVariant, string> = {
   default: "btn-default",
 };
 
+function hasVisibleText(node: ReactNode): boolean {
+  return Children.toArray(node).some((child) => {
+    if (typeof child === "string") return child.trim().length > 0;
+    if (typeof child === "number" || typeof child === "bigint") return true;
+    if (isValidElement<{ children?: ReactNode }>(child)) {
+      return hasVisibleText(child.props.children);
+    }
+    return false;
+  });
+}
+
 export const AppButton = forwardRef<HTMLButtonElement, Props>(
   function AppButton(
     {
@@ -48,18 +59,13 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
     ref,
   ) {
     const childItems = Children.toArray(children);
-    const hasTextContent = childItems.some(
-      (child) => typeof child === "string" || typeof child === "number",
-    );
-    const hasOnlyIcon =
-      !hasTextContent &&
-      childItems.length === 1 &&
-      isValidElement(childItems[0]) &&
-      childItems[0].type === "svg";
+    const isIconOnly =
+      !hasVisibleText(children) &&
+      (childItems.length > 0 || Boolean(iconLeft || iconRight));
     const classes = mergeClassNames(
       "app-button",
       variantClasses[variant],
-      (iconOnly || hasOnlyIcon) && "app-button--icon-only",
+      (iconOnly || isIconOnly) && "app-button--icon-only",
       "btn",
       legacyVariantClasses[variant],
       className,

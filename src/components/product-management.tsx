@@ -2052,14 +2052,25 @@ export function ProductManagement({
     exportProducts(exportForm.getValues(), selectedKeys),
   );
 
+  function productCategoryLabel(product: Product) {
+    const category = categories.find((item) => item.id === product.category_id);
+    const parent =
+      category && categories.find((item) => item.id === category.parent_id);
+    return category
+      ? parent
+        ? `${parent.name} › ${category.name}`
+        : category.name
+      : "";
+  }
+
   return (
     <>
-      <div className="page-heading">
+      <div className="page-heading product-page-heading">
         <div>
           <h1>Hàng hóa</h1>
           <p>Quản lý sản phẩm, tồn kho và giá bán theo bảng giá.</p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="product-heading-actions">
           <DataExportMenu
             disabled={loading || !columnOrderLoaded}
             busy={exportBusy}
@@ -2399,118 +2410,132 @@ export function ProductManagement({
                             : undefined
                         }
                       >
-                        {visibleColumns.some(
-                          (column) => column.key === "sku",
-                        ) && (
-                          <td className="muted product-mobile-hidden">
-                            {product.sku}
-                          </td>
-                        )}
-                        {(visibleColumns.some(
-                          (column) => column.key === "name",
-                        ) ||
-                          isMobileRoute) && (
-                          <td
-                            className="product-mobile-name"
-                            style={{ fontWeight: 600 }}
-                          >
-                            {product.name}
-                            {product.kind === "combo" && (
-                              <span className="product-kind-badge">Combo</span>
-                            )}
-                            {product.category_id && (
-                              <small className="product-category-mobile">
-                                {(() => {
-                                  const category = categories.find(
-                                    (item) => item.id === product.category_id,
-                                  );
-                                  const parent =
-                                    category &&
-                                    categories.find(
-                                      (item) => item.id === category.parent_id,
-                                    );
-                                  return category
-                                    ? parent
-                                      ? `${parent.name} › ${category.name}`
-                                      : category.name
-                                    : "";
-                                })()}
-                              </small>
-                            )}
-                          </td>
-                        )}
-                        {visibleColumns.some(
-                          (column) => column.key === "category",
-                        ) && (
-                          <td className="product-mobile-hidden">
-                            {(() => {
-                              const category = categories.find(
-                                (item) => item.id === product.category_id,
+                        {(() => {
+                          const bodyColumns = [...visibleColumns];
+                          if (
+                            isMobileRoute &&
+                            !bodyColumns.some((column) => column.key === "name")
+                          ) {
+                            const nameColumn = tableColumns.find(
+                              (column) => column.key === "name",
+                            );
+                            if (nameColumn) bodyColumns.push(nameColumn);
+                          }
+                          if (
+                            isMobileRoute &&
+                            !bodyColumns.some(
+                              (column) => column.key === "stock",
+                            )
+                          ) {
+                            const stockColumn = tableColumns.find(
+                              (column) => column.key === "stock",
+                            );
+                            if (stockColumn) bodyColumns.push(stockColumn);
+                          }
+                          return bodyColumns.map((column) => {
+                            if (column.key === "sku")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="muted product-mobile-hidden"
+                                >
+                                  {product.sku}
+                                </td>
                               );
-                              const parent =
-                                category &&
-                                categories.find(
-                                  (item) => item.id === category.parent_id,
-                                );
-                              return category
-                                ? parent
-                                  ? `${parent.name} › ${category.name}`
-                                  : category.name
-                                : "—";
-                            })()}
-                          </td>
-                        )}
-                        {visibleColumns.some(
-                          (column) => column.key === "unit",
-                        ) && (
-                          <td className="product-mobile-hidden">
-                            {product.unit}
-                          </td>
-                        )}
-                        {(visibleColumns.some(
-                          (column) => column.key === "stock",
-                        ) ||
-                          isMobileRoute) && (
-                          <td className="product-mobile-stock">
-                            {formatQuantity(product.stock)}
-                          </td>
-                        )}
-                        {lists
-                          .filter(
-                            (list) =>
-                              !hiddenColumns.includes("price:" + list.id),
-                          )
-                          .map((list) => (
-                            <td
-                              key={list.id}
-                              className="money-cell product-mobile-hidden"
-                            >
-                              {inlineMoneyCell(
-                                product,
-                                list.id,
-                                Number(
-                                  product.product_prices?.find(
-                                    (item) => item.price_list_id === list.id,
-                                  )?.price ?? 0,
-                                ),
-                              )}
-                            </td>
-                          ))}
-                        {canViewCost && !hiddenColumns.includes("cost") && (
-                          <td className="money-cell product-mobile-hidden">
-                            {inlineMoneyCell(
-                              product,
-                              null,
-                              Number(productCost(product)),
-                            )}
-                          </td>
-                        )}
-                        {canViewCost &&
-                          !hiddenColumns.includes("inventoryCapital") && (
-                            <td className="money-cell product-mobile-hidden">
-                              {formatVnd(inventoryCapital(product))}
-                            </td>
-                          )}
+                            if (column.key === "name")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="product-mobile-name"
+                                  style={{ fontWeight: 600 }}
+                                >
+                                  {product.name}
+                                  {product.kind === "combo" && (
+                                    <span className="product-kind-badge">
+                                      Combo
+                                    </span>
+                                  )}
+                                  {product.category_id && (
+                                    <small className="product-category-mobile">
+                                      {productCategoryLabel(product)}
+                                    </small>
+                                  )}
+                                </td>
+                              );
+                            if (column.key === "category")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="product-mobile-hidden"
+                                >
+                                  {productCategoryLabel(product) || "—"}
+                                </td>
+                              );
+                            if (column.key === "unit")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="product-mobile-hidden"
+                                >
+                                  {product.unit}
+                                </td>
+                              );
+                            if (column.key === "stock")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="product-mobile-stock"
+                                >
+                                  {formatQuantity(product.stock)}
+                                </td>
+                              );
+                            if (column.key.startsWith("price:")) {
+                              const priceListId = column.key.slice(
+                                "price:".length,
+                              );
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="money-cell product-mobile-hidden"
+                                >
+                                  {inlineMoneyCell(
+                                    product,
+                                    priceListId,
+                                    Number(
+                                      product.product_prices?.find(
+                                        (item) =>
+                                          item.price_list_id === priceListId,
+                                      )?.price ?? 0,
+                                    ),
+                                  )}
+                                </td>
+                              );
+                            }
+                            if (column.key === "cost")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="money-cell product-mobile-hidden"
+                                >
+                                  {inlineMoneyCell(
+                                    product,
+                                    null,
+                                    Number(productCost(product)),
+                                  )}
+                                </td>
+                              );
+                            if (column.key === "inventoryCapital")
+                              return (
+                                <td
+                                  key={column.key}
+                                  className="money-cell product-mobile-hidden"
+                                >
+                                  {formatVnd(inventoryCapital(product))}
+                                </td>
+                              );
+                            return null;
+                          });
+                        })()}
                         <td className="product-mobile-actions">
                           <div className="action-list">
                             {canUpdate && (

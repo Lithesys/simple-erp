@@ -313,7 +313,9 @@
   .app-shell.mobile-route.pos-shell .pos-line .pos-remove.btn {
     width: 44px;
     min-width: 44px;
+    max-width: 44px;
     min-height: 44px;
+    max-height: 44px;
   }
 
   .app-shell.mobile-route.pos-shell .qty-control input {
