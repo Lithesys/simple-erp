@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld("erpDesktop", {
   testDatabase: (config) => ipcRenderer.invoke("desktop:test-database", config),
   saveDatabase: (config, initialize, accessToken, recovery) =>
     ipcRenderer.invoke("desktop:save-database", config, initialize, accessToken, recovery),
+  saveAssistantKey: (apiKey, accessToken) => ipcRenderer.invoke("desktop:save-assistant-key", apiKey, accessToken),
   checkForUpdates: () => ipcRenderer.invoke("desktop:check-updates"),
   printPage: (silent) => ipcRenderer.invoke("desktop:print-page", silent),
   onUpdateState: (listener) => {

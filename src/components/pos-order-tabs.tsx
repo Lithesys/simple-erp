@@ -89,7 +89,7 @@ export function PosOrderTabs() {
         aria-keyshortcuts="F1"
         title="Tạo hóa đơn mới (F1)"
         disabled={isBusy}
-        onClick={createOrder}
+        onClick={() => createOrder()}
       >
         <Plus size={18} aria-hidden="true" />
       </AppButton>

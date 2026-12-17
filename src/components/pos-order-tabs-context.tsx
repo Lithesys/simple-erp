@@ -28,6 +28,7 @@ export type PosOrderValues = {
 export type PosOrderDraft = PosOrderValues & {
   id: string;
   name: string;
+  assistantActionId?: string;
 };
 
 type SavedOrders = {
@@ -49,7 +50,7 @@ type PosOrderTabsContextValue = {
   isBusy: boolean;
   setTabActivityBusy: (busy: boolean) => void;
   activateOrder: (id: string) => void;
-  createOrder: () => void;
+  createOrder: (initialValues?: PosOrderValues, assistantActionId?: string) => string | null;
   closeOrder: (id: string) => void;
   completeOrder: (id: string, autoClose: boolean) => void;
   updateOrder: (id: string, values: PosOrderValues) => void;
@@ -127,6 +128,10 @@ function parseOrder(value: unknown): PosOrderDraft | null {
   return {
     id: value.id,
     name: value.name,
+    assistantActionId:
+      typeof value.assistantActionId === "string"
+        ? value.assistantActionId
+        : undefined,
     listId: typeof value.listId === "string" ? value.listId : "",
     customerId: typeof value.customerId === "string" ? value.customerId : "",
     customer: typeof value.customer === "string" ? value.customer : "",
@@ -260,13 +265,23 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
     [isBusy, state.activeOrderId, state.orders],
   );
 
-  const createOrder = useCallback(() => {
-    if (isBusy) return;
+  const createOrder = useCallback(
+    (initialValues?: PosOrderValues, assistantActionId?: string) => {
+      if (isBusy) return null;
+      const existing = assistantActionId
+        ? state.orders.find((order) => order.assistantActionId === assistantActionId)
+        : undefined;
+      if (existing) {
+        activateOrder(existing.id);
+        return existing.id;
+      }
     const orderNumber = lowestAvailableOrderNumber(state.orders);
     const order: PosOrderDraft = {
       ...createInitialOrderState().orders[0],
+        ...initialValues,
       id: crypto.randomUUID(),
       name: `Hóa đơn ${orderNumber}`,
+        ...(assistantActionId ? { assistantActionId } : {}),
     };
     recentOrderIdsRef.current = [
       order.id,
@@ -278,7 +293,10 @@ export function PosOrderTabsProvider({ children }: { children: ReactNode }) {
       activeOrderId: order.id,
       nextOrderNumber: lowestAvailableOrderNumber([...current.orders, order]),
     }));
-  }, [isBusy, state.orders]);
+      return order.id;
+    },
+    [activateOrder, isBusy, state.orders],
+  );
 
   const closeOrder = useCallback(
     (id: string) => {

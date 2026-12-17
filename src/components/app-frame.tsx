@@ -15,6 +15,7 @@ import { useUserAccess } from "@/components/app-frame/hooks/use-user-access";
 import { getMobileHref } from "@/lib/mobile-routes";
 import { mergeClassNames } from "@/lib/class-names";
 import { useStoreBrand } from "@/components/store-brand-provider";
+import { AssistantChat } from "@/components/assistant-chat";
 import { useRef } from "react";
 import {
   MainContentLoadingOverlay,
@@ -146,6 +147,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </Link>
         </nav>
         <div className="topbar-right">
+          {!isPos && <AssistantChat userName={access.name} />}
           <Link
             href={isMobileRoute ? getMobileHref("/account") : "/account"}
             className="header-account"

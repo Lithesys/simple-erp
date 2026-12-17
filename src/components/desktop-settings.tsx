@@ -57,6 +57,9 @@ export function DesktopDatabaseSettings({
   const [supabaseUrl, setSupabaseUrl] = useState("");
   const [anonKey, setAnonKey] = useState("");
   const [serviceRoleKey, setServiceRoleKey] = useState("");
+  const [assistantKey, setAssistantKey] = useState("");
+  const [assistantBusy, setAssistantBusy] = useState(false);
+  const [assistantMessage, setAssistantMessage] = useState("");
   const [test, setTest] = useState<DesktopConnectionTest | null>(EMPTY_TEST);
   const [update, setUpdate] = useState<DesktopUpdateState>(EMPTY_UPDATE);
   const [busy, setBusy] = useState(false);
@@ -188,6 +191,38 @@ export function DesktopDatabaseSettings({
       });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveAssistantKey(remove = false) {
+    setAssistantBusy(true);
+    setAssistantMessage("");
+    try {
+      const { createClient } = await import("@/lib/data/client");
+      const { data: { session } } = await createClient().auth.getSession();
+      if (!session?.access_token) throw new Error("Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử.");
+      const result = await window.erpDesktop?.saveAssistantKey(
+        remove ? "" : assistantKey,
+        session.access_token,
+      );
+      if (!result?.ok) throw new Error("Không lưu được Groq API key.");
+      setAssistantKey("");
+      setState((current) =>
+        current
+          ? { ...current, assistantKeyConfigured: result.configured }
+          : current,
+      );
+      setAssistantMessage(
+        result.configured
+          ? "Đã lưu Groq API key trong kho bảo mật của Windows."
+          : "Đã xóa Groq API key đã lưu.",
+      );
+    } catch (error) {
+      setAssistantMessage(
+        error instanceof Error ? error.message : "Không lưu được Groq API key.",
+      );
+    } finally {
+      setAssistantBusy(false);
     }
   }
 
@@ -383,6 +418,77 @@ export function DesktopDatabaseSettings({
           </>
         )}
       </section>
+
+      {!recovery && (
+        <section className="desktop-settings-card card">
+          <header className="desktop-settings-heading">
+            <div>
+              <h2>Trợ lý AI</h2>
+              <p>
+                Groq · openai/gpt-oss-20b · nhiệt độ 0,3
+              </p>
+            </div>
+          </header>
+          {!canManage ? (
+            <p className="system-settings-note" role="status">
+              Chỉ quản trị viên mới có thể cấu hình Groq API key trên máy này.
+            </p>
+          ) : (
+            <>
+              <p className="system-settings-note" role="status">
+                {state?.assistantKeyConfigured
+                  ? "Máy này đã lưu khóa. Nhập khóa mới để thay thế hoặc xóa khóa đã lưu."
+                  : "Chưa lưu khóa Groq trên máy này."}
+                {state?.mode !== "supabase" &&
+                  " Trợ lý chỉ hoạt động khi dùng cơ sở dữ liệu Supabase dùng chung."}
+              </p>
+              <label className="desktop-field">
+                <span>Groq API key</span>
+                <AppInput
+                  type="password"
+                  autoComplete="new-password"
+                  value={assistantKey}
+                  disabled={assistantBusy}
+                  placeholder={
+                    state?.assistantKeyConfigured
+                      ? "Đã lưu an toàn; nhập khóa mới để thay thế"
+                      : "Nhập Groq API key"
+                  }
+                  onChange={(event) => setAssistantKey(event.target.value)}
+                />
+                <small>
+                  Khóa được mã hóa bằng Windows safeStorage, không gửi về máy chủ web.
+                </small>
+              </label>
+              <div className="desktop-settings-actions">
+                <AppButton
+                  type="button"
+                  variant="primary"
+                  disabled={assistantBusy || !assistantKey.trim()}
+                  onClick={() => void saveAssistantKey()}
+                >
+                  {assistantBusy ? "Đang lưu…" : "Lưu khóa trên máy này"}
+                </AppButton>
+                {state?.assistantKeyConfigured && (
+                  <AppButton
+                    type="button"
+                    variant="secondary"
+                    disabled={assistantBusy}
+                    onClick={() => void saveAssistantKey(true)}
+                  >
+                    Xóa khóa đã lưu
+                  </AppButton>
+                )}
+              </div>
+              {assistantMessage && (
+                <p className="desktop-feedback" role="status">
+                  {assistantMessage}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {!recovery && (
         <section className="desktop-settings-card card">

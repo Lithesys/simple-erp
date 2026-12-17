@@ -11,6 +11,7 @@ declare global {
         accessToken: string | undefined,
         recovery: boolean,
       ): Promise<{ ok: boolean }>;
+      saveAssistantKey(apiKey: string, accessToken: string): Promise<{ ok: boolean; configured: boolean }>;
       checkForUpdates(): Promise<unknown>;
       printPage(silent?: boolean): Promise<{ ok: boolean; message?: string }>;
       onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;
@@ -60,5 +61,6 @@ export interface DesktopState {
   configured: boolean;
   connectionLabel: string;
   databaseCacheIdentity: string;
+  assistantKeyConfigured: boolean;
   update: DesktopUpdateState;
 }

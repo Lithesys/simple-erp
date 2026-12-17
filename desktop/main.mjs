@@ -6,7 +6,7 @@ import { createServer as createHttpServer } from "node:http";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { jwtVerify, SignJWT } from "jose";
 import bcrypt from "bcryptjs";
@@ -293,6 +293,58 @@ async function requireDatabaseAdministrator(accessToken, recovery) {
   }
 }
 
+async function requireAssistantAdministrator(accessToken) {
+  if (typeof accessToken !== "string" || !accessToken) {
+    throw new Error("Đăng nhập bằng tài khoản quản trị trước khi cấu hình khóa AI.");
+  }
+  let userId;
+  if (connection?.mode === "supabase") {
+    const response = await fetch(`${connection.supabaseUrl.replace(/\/$/, "")}/auth/v1/user`, {
+      headers: { apikey: connection.anonKey, authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(8_000),
+    });
+    const user = await response.json().catch(() => ({}));
+    if (!response.ok || typeof user.id !== "string") throw new Error("Phiên đăng nhập không còn hiệu lực.");
+    userId = user.id;
+    const profileUrl = new URL(`${connection.supabaseUrl.replace(/\/$/, "")}/rest/v1/profiles`);
+    profileUrl.searchParams.set("select", "id,is_active,roles(name)");
+    profileUrl.searchParams.set("id", `eq.${userId}`);
+    const profileResponse = await fetch(profileUrl, {
+      headers: {
+        apikey: connection.serviceRoleKey,
+        authorization: `Bearer ${connection.serviceRoleKey}`,
+      },
+      signal: AbortSignal.timeout(8_000),
+    });
+    const profiles = await profileResponse.json().catch(() => []);
+    const profile = Array.isArray(profiles) ? profiles[0] : null;
+    const role = Array.isArray(profile?.roles) ? profile.roles[0] : profile?.roles;
+    if (!profileResponse.ok || !profile?.is_active || role?.name !== "Admin") {
+      throw new Error("Chỉ quản trị viên mới có thể cấu hình Groq API key.");
+    }
+    return;
+  }
+
+  const payload = await verifyDesktopToken(accessToken);
+  userId = payload.sub;
+  const connectionString = connection?.mode === "local" ? backend.dbUrl : connection?.connectionString;
+  if (!connectionString) throw new Error("Cơ sở dữ liệu hiện tại không thể xác thực quản trị viên.");
+  const client = new Client({ connectionString, connectionTimeoutMillis: 8_000 });
+  await client.connect();
+  try {
+    const { rows } = await client.query(
+      `SELECT EXISTS (
+         SELECT 1 FROM public.profiles p JOIN public.roles r ON r.id = p.role_id
+         WHERE p.id = $1 AND p.is_active = true AND r.name = 'Admin'
+       ) AS is_admin`,
+      [userId],
+    );
+    if (!rows[0]?.is_admin) throw new Error("Chỉ quản trị viên mới có thể cấu hình Groq API key.");
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
 function authUser(row) {
   return {
     id: row.id,
@@ -463,10 +515,58 @@ async function adminUserHandler(request, id) {
   } catch (error) { return json({ message: sanitizeError(error) }, hasServiceCapability(request) ? 400 : 401); }
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 5 * 1024 * 1024) {
   const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("Request body is too large.");
+  if (bytes.byteLength > maxBytes) throw new Error("Request body is too large.");
   return JSON.parse(Buffer.from(bytes).toString("utf8") || "{}");
+}
+
+function hasDesktopServiceKey(request) {
+  const provided = Buffer.from(request.headers.get("x-erp-desktop-service-key") || "");
+  const expected = Buffer.from(serviceKey);
+  return provided.length === expected.length && timingSafeEqual(provided, expected);
+}
+
+async function handleDesktopAssistantGroq(request) {
+  if (!hasDesktopServiceKey(request)) return json({ message: "Unauthorized." }, 401);
+  if (connection?.mode !== "supabase") return json({ message: "The assistant is available with the shared Supabase database only." }, 409);
+  if (!connection?.groqApiKey) return json({ message: "Configure the Groq API key in Windows settings." }, 503);
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 100_000) return json({ message: "Assistant request is too large." }, 413);
+  try {
+    const body = await readJson(request, 100_000);
+    if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 32) {
+      return json({ message: "Invalid assistant request." }, 400);
+    }
+    const validMessage = body.messages.every((message) =>
+      message && ["system", "user", "assistant"].includes(message.role) &&
+      typeof message.content === "string" && message.content.length <= 16_000
+    );
+    if (!validMessage || (body.tools !== undefined && (!Array.isArray(body.tools) || body.tools.length > 8))) {
+      return json({ message: "Invalid assistant request." }, 400);
+    }
+    const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${connection.groqApiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-20b",
+        temperature: 0.3,
+        messages: body.messages,
+        ...(body.tools?.length ? { tools: body.tools, tool_choice: "auto" } : {}),
+      }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(90_000),
+    });
+    const responseText = await groqResponse.text();
+    if (responseText.length > 1_000_000) return json({ message: "Groq response is too large." }, 502);
+    const responseBody = JSON.parse(responseText || "{}");
+    return json(responseBody, groqResponse.status);
+  } catch (error) {
+    return json({ message: sanitizeError(error, connection?.groqApiKey) }, 502);
+  }
 }
 
 function json(value, status = 200) {
@@ -544,6 +644,13 @@ async function handleGatewayRequest(request) {
 
 async function handleGatewayRoute(request, url) {
   const { pathname } = url;
+  if (pathname === "/desktop/assistant/status" && request.method === "GET") {
+    if (!hasDesktopServiceKey(request)) return json({ message: "Unauthorized." }, 401);
+    return json({ configured: Boolean(connection?.groqApiKey), mode: connection?.mode || "local" });
+  }
+  if (pathname === "/desktop/assistant/groq" && request.method === "POST") {
+    return handleDesktopAssistantGroq(request);
+  }
   if (pathname === "/desktop/status" && request.method === "GET") return json({ mode: connection?.mode || "local", status: backend.status, message: lastError });
   if (pathname === "/desktop/login" && request.method === "POST") {
     try {
@@ -788,6 +895,7 @@ function registerIpc() {
       configured: connection?.mode === "local" || Boolean(connection?.connectionString),
       connectionLabel: connection?.mode === "supabase" ? new URL(connection.supabaseUrl).hostname : connection?.mode === "postgres" ? "PostgreSQL" : "Local database",
       databaseCacheIdentity,
+      assistantKeyConfigured: Boolean(connection?.groqApiKey),
       update: updateState,
     };
   });
@@ -852,6 +960,20 @@ function registerIpc() {
       switchingDatabase = false;
     }
   });
+  ipcMain.handle("desktop:save-assistant-key", async (event, value, accessToken) => {
+    authorizeFrame(event);
+    if (switchingDatabase) throw new Error("Wait for the database connection to finish switching.");
+    if (typeof value !== "string") throw new Error("Enter a valid Groq API key.");
+    await requireAssistantAdministrator(accessToken);
+    const groqApiKey = value.trim();
+    if (groqApiKey.length > 500 || (groqApiKey && groqApiKey.length < 20)) {
+      throw new Error("Groq API key không hợp lệ.");
+    }
+    const nextConfig = { ...connection, groqApiKey };
+    await saveConfig(nextConfig);
+    connection = nextConfig;
+    return { ok: true, configured: Boolean(groqApiKey) };
+  });
   ipcMain.handle("desktop:check-updates", (event) => { authorizeFrame(event); return checkForUpdates(); });
   ipcMain.handle("desktop:print-page", (event, requestedSilent) => {
     authorizeFrame(event);
@@ -891,6 +1013,7 @@ function mergeSavedConfig(input) {
     anonKey: input.anonKey?.trim() || sameMode.anonKey || "",
     serviceRoleKey:
       input.serviceRoleKey?.trim() || sameMode.serviceRoleKey || "",
+    groqApiKey: connection?.groqApiKey || "",
   };
 }
 

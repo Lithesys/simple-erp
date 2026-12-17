@@ -28,6 +28,14 @@ Chỉ quản trị viên mới có thể đổi kết nối:
 
 Các khóa kết nối được lưu mã hóa bằng Windows Secure Storage; không gửi các khóa này qua chat hoặc email. ERP không sao chép dữ liệu giữa hai database và không tự chuyển về local khi database từ xa bị lỗi. Muốn dùng offline, hãy chủ động chọn database cục bộ trong phần cài đặt.
 
+## Cấu hình Trợ lý AI
+
+Trợ lý dùng Groq với model `openai/gpt-oss-20b` và nhiệt độ `0.3`. Trên bản web, quản trị môi trường triển khai đặt `GROQ_API_KEY` ở máy chủ Next.js. Không đưa khóa này vào biến `NEXT_PUBLIC_*`.
+
+Trên Windows, Trợ lý chỉ hoạt động khi ERP kết nối tới Supabase dùng chung. Quản trị viên mở **Hệ thống → Cài đặt → Trợ lý AI**, nhập Groq API key và lưu trên máy. Khóa được mã hóa bằng Windows Secure Storage, không được gửi tới máy chủ web và có thể thay thế hoặc xóa trong cùng mục cài đặt. Database local và PostgreSQL hiện chưa được hỗ trợ cho Trợ lý AI.
+
+Trước khi bật tính năng trên Supabase, hãy áp dụng migration mới trong `supabase/migrations` theo quy trình triển khai database của dự án. Hội thoại lưu theo tài khoản ERP. Cập nhật giá chỉ áp dụng sau khi người dùng xác nhận phần xem trước; tạo đơn chỉ mở tab POS với đơn nháp để rà soát.
+
 ## Cập nhật ứng dụng
 
 Mở **Hệ thống → Cài đặt → Cập nhật ứng dụng**, chọn **Kiểm tra cập nhật**, tải bản mới rồi chọn **Cài đặt và khởi động lại**. Bản cập nhật giữ database và cấu hình kết nối của người dùng.
