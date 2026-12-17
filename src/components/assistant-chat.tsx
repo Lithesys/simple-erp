@@ -16,7 +16,10 @@ import {
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { ModalLayer } from "@/components/modal-layer";
-import { usePosOrderTabs, type PosOrderValues } from "@/components/pos-order-tabs-context";
+import {
+  usePosOrderTabs,
+  type PosOrderValues,
+} from "@/components/pos-order-tabs-context";
 import { useStoreBrand } from "@/components/store-brand-provider";
 import { getMobileHref } from "@/lib/mobile-routes";
 import type { Product } from "@/lib/types";
@@ -45,13 +48,21 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     credentials: "same-origin",
     headers: { "content-type": "application/json", ...init?.headers },
   });
-  const result = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(result.error || "Không thực hiện được yêu cầu.");
+  const result = (await response.json().catch(() => ({}))) as T & {
+    error?: string;
+  };
+  if (!response.ok)
+    throw new Error(result.error || "Không thực hiện được yêu cầu.");
   return result;
 }
 
 const PROMPTS = [
-  { label: "Điều chỉnh giá hàng hóa", text: "Giúp tôi cập nhật giá bán của sản phẩm " },
+  { label: "Cập nhật giá theo danh mục", text: "Điều chỉnh giá của danh mục " },
+  { label: "Cộng vào giá hiện tại", text: "Thêm 500 đồng vào giá " },
+  {
+    label: "Tra cứu tồn và biến động",
+    text: "Tra cứu tồn kho và biến động của ",
+  },
   { label: "Tạo đơn bán nháp", text: "Tạo đơn bán nháp gồm " },
   { label: "Hỏi cách sử dụng ERP", text: "Hướng dẫn tôi cách " },
 ];
@@ -74,10 +85,14 @@ function formatDate(value: string) {
 
 function actionStatusText(status: AssistantActionStatus) {
   switch (status) {
-    case "applied": return "Đã cập nhật giá";
-    case "handed_off": return "Đã mở đơn nháp trong POS";
-    case "cancelled": return "Đã hủy đề xuất";
-    default: return "Đang chờ xác nhận";
+    case "applied":
+      return "Đã cập nhật giá";
+    case "handed_off":
+      return "Đã mở đơn nháp trong POS";
+    case "cancelled":
+      return "Đã hủy đề xuất";
+    default:
+      return "Đang chờ xác nhận";
   }
 }
 
@@ -89,7 +104,9 @@ export function AssistantChat({ userName }: { userName: string }) {
   const [open, setOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<AssistantConversationSummary[]>([]);
+  const [conversations, setConversations] = useState<
+    AssistantConversationSummary[]
+  >([]);
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [actions, setActions] = useState<Record<string, ActionRecord>>({});
   const [provider, setProvider] = useState<ProviderStatus | null>(null);
@@ -105,21 +122,26 @@ export function AssistantChat({ userName }: { userName: string }) {
   const historyRef = useRef<HTMLElement>(null);
   const messageEndRef = useRef<HTMLDivElement>(null);
   const focusReturnRef = useRef<HTMLElement | null>(null);
-  const retryRef = useRef<{ text: string; requestId: string; conversationId: string | null } | null>(null);
+  const retryRef = useRef<{
+    text: string;
+    requestId: string;
+    conversationId: string | null;
+  } | null>(null);
 
   const actionMap = useMemo(() => actions, [actions]);
 
   const loadConversationList = useCallback(async () => {
-    const result = await requestJson<{ conversations: AssistantConversationSummary[] }>(
-      "/api/assistant/conversations",
-    );
+    const result = await requestJson<{
+      conversations: AssistantConversationSummary[];
+    }>("/api/assistant/conversations");
     setConversations(result.conversations);
   }, []);
 
   const openChat = useCallback(() => {
-    focusReturnRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : launcherRef.current;
+    focusReturnRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : launcherRef.current;
     setOpen(true);
     setError("");
   }, []);
@@ -142,16 +164,32 @@ export function AssistantChat({ userName }: { userName: string }) {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.setTimeout(() => closeRef.current?.focus(), 0);
-    void requestJson<ProviderStatus>("/api/assistant/config").then((status) => {
-      if (!cancelled) setProvider(status);
-    }).catch((loadError) => {
-      if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Không tải được cấu hình trợ lý.");
-    });
-    void requestJson<{ conversations: AssistantConversationSummary[] }>("/api/assistant/conversations").then((list) => {
-      if (!cancelled) setConversations(list.conversations);
-    }).catch((loadError) => {
-      if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Không tải được lịch sử trò chuyện.");
-    });
+    void requestJson<ProviderStatus>("/api/assistant/config")
+      .then((status) => {
+        if (!cancelled) setProvider(status);
+      })
+      .catch((loadError) => {
+        if (!cancelled)
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Không tải được cấu hình trợ lý.",
+          );
+      });
+    void requestJson<{ conversations: AssistantConversationSummary[] }>(
+      "/api/assistant/conversations",
+    )
+      .then((list) => {
+        if (!cancelled) setConversations(list.conversations);
+      })
+      .catch((loadError) => {
+        if (!cancelled)
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Không tải được lịch sử trò chuyện.",
+          );
+      });
     return () => {
       cancelled = true;
       if (shell) shell.inert = previousInert;
@@ -176,134 +214,209 @@ export function AssistantChat({ userName }: { userName: string }) {
     window.setTimeout(() => composerRef.current?.focus(), 0);
   }, [busy, loadingConversation]);
 
-  const openConversation = useCallback(async (id: string) => {
-    if (busy || loadingConversation) return;
-    setLoadingConversation(true);
-    setError("");
-    try {
-      const result = await requestJson<{
-        conversation: AssistantConversationSummary;
-        messages: AssistantMessage[];
-        actions: ActionRecord[];
-      }>(`/api/assistant/conversations/${id}`);
-      setConversationId(result.conversation.id);
-      setMessages(result.messages);
-      setActions(Object.fromEntries(result.actions.map((action) => [action.id, action])));
-      setHistoryOpen(false);
-      retryRef.current = null;
-      window.setTimeout(() => composerRef.current?.focus(), 0);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Không tải được hội thoại.");
-    } finally {
-      setLoadingConversation(false);
-    }
-  }, [busy, loadingConversation]);
+  const openConversation = useCallback(
+    async (id: string) => {
+      if (busy || loadingConversation) return;
+      setLoadingConversation(true);
+      setError("");
+      try {
+        const result = await requestJson<{
+          conversation: AssistantConversationSummary;
+          messages: AssistantMessage[];
+          actions: ActionRecord[];
+        }>(`/api/assistant/conversations/${id}`);
+        setConversationId(result.conversation.id);
+        setMessages(result.messages);
+        setActions(
+          Object.fromEntries(
+            result.actions.map((action) => [action.id, action]),
+          ),
+        );
+        setHistoryOpen(false);
+        retryRef.current = null;
+        window.setTimeout(() => composerRef.current?.focus(), 0);
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Không tải được hội thoại.",
+        );
+      } finally {
+        setLoadingConversation(false);
+      }
+    },
+    [busy, loadingConversation],
+  );
 
-  const sendMessage = useCallback(async (rawText?: string) => {
-    const text = (rawText ?? input).trim();
-    if (!text || busy || loadingConversation || !provider?.supported || !provider.configured) return;
-    const savedRetry = retryRef.current;
-    const requestId = savedRetry?.text === text ? savedRetry.requestId : crypto.randomUUID();
-    const targetConversationId = savedRetry?.text === text
-      ? savedRetry.conversationId
-      : conversationId;
-    const tempId = `pending-${requestId}`;
-    const optimisticMessage: AssistantMessage = {
-      id: tempId,
-      conversation_id: targetConversationId || "pending",
-      role: "user",
-      content: text,
-      metadata: {},
-      request_id: requestId,
-      created_at: new Date().toISOString(),
-    };
-    setMessages((current) => [...current, optimisticMessage]);
-    setInput("");
-    setBusy(true);
-    setError("");
-    retryRef.current = { text, requestId, conversationId: targetConversationId };
-    try {
-      const result = await requestJson<ChatReply>("/api/assistant/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          text,
-          requestId,
-          conversationId: targetConversationId,
-        }),
-      });
-      retryRef.current = null;
-      setConversationId(result.conversationId);
-      setMessages((current) => [
-        ...current.filter((message) => message.id !== tempId),
-        { ...optimisticMessage, conversation_id: result.conversationId },
-        result.message,
-      ]);
-      if (result.action) setActions((current) => ({ ...current, [result.action!.id]: result.action! }));
+  const sendMessage = useCallback(
+    async (rawText?: string) => {
+      const text = (rawText ?? input).trim();
+      if (
+        !text ||
+        busy ||
+        loadingConversation ||
+        !provider?.supported ||
+        !provider.configured
+      )
+        return;
+      const savedRetry = retryRef.current;
+      const requestId =
+        savedRetry?.text === text ? savedRetry.requestId : crypto.randomUUID();
+      const targetConversationId =
+        savedRetry?.text === text ? savedRetry.conversationId : conversationId;
+      const tempId = `pending-${requestId}`;
+      const optimisticMessage: AssistantMessage = {
+        id: tempId,
+        conversation_id: targetConversationId || "pending",
+        role: "user",
+        content: text,
+        metadata: {},
+        request_id: requestId,
+        created_at: new Date().toISOString(),
+      };
+      setMessages((current) => [...current, optimisticMessage]);
+      setInput("");
+      setBusy(true);
+      setError("");
+      retryRef.current = {
+        text,
+        requestId,
+        conversationId: targetConversationId,
+      };
+      try {
+        const result = await requestJson<ChatReply>("/api/assistant/chat", {
+          method: "POST",
+          body: JSON.stringify({
+            text,
+            requestId,
+            conversationId: targetConversationId,
+          }),
+        });
+        retryRef.current = null;
+        setConversationId(result.conversationId);
+        setMessages((current) => [
+          ...current.filter((message) => message.id !== tempId),
+          { ...optimisticMessage, conversation_id: result.conversationId },
+          result.message,
+        ]);
+        if (result.action)
+          setActions((current) => ({
+            ...current,
+            [result.action!.id]: result.action!,
+          }));
+        void loadConversationList().catch(() => undefined);
+      } catch (sendError) {
+        setMessages((current) =>
+          current.filter((message) => message.id !== tempId),
+        );
+        setInput(text);
+        setError(
+          sendError instanceof Error
+            ? sendError.message
+            : "Không gửi được tin nhắn.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    },
+    [
+      busy,
+      conversationId,
+      input,
+      loadConversationList,
+      loadingConversation,
+      provider,
+    ],
+  );
+
+  const changeActionStatus = useCallback(
+    async (actionId: string, operation: "handed-off" | "cancel") => {
+      const result = await requestJson<{ action: ActionRecord }>(
+        `/api/assistant/actions/${actionId}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ operation }),
+        },
+      );
+      setActions((current) => ({ ...current, [actionId]: result.action }));
       void loadConversationList().catch(() => undefined);
-    } catch (sendError) {
-      setMessages((current) => current.filter((message) => message.id !== tempId));
-      setInput(text);
-      setError(sendError instanceof Error ? sendError.message : "Không gửi được tin nhắn.");
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, conversationId, input, loadConversationList, loadingConversation, provider]);
+      return result.action;
+    },
+    [loadConversationList],
+  );
 
-  const changeActionStatus = useCallback(async (
-    actionId: string,
-    operation: "handed-off" | "cancel",
-  ) => {
-    const result = await requestJson<{ action: ActionRecord }>(`/api/assistant/actions/${actionId}`, {
-      method: "POST",
-      body: JSON.stringify({ operation }),
-    });
-    setActions((current) => ({ ...current, [actionId]: result.action }));
-    void loadConversationList().catch(() => undefined);
-    return result.action;
-  }, [loadConversationList]);
+  const applyPriceAction = useCallback(
+    async (
+      actionId: string,
+      priceOperation: string,
+      value: number,
+      sourcePriceListId: string | null,
+      changes: Array<{
+        product_id: string;
+        price_list_id: string;
+        expected_price: number | null;
+        expected_source_price?: number | null;
+      }>,
+    ) => {
+      const result = await requestJson<{ action: ActionRecord }>(
+        `/api/assistant/actions/${actionId}`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            operation: "apply-price",
+            priceOperation,
+            value,
+            sourcePriceListId,
+            changes,
+          }),
+        },
+      );
+      setActions((current) => ({ ...current, [actionId]: result.action }));
+      void loadConversationList().catch(() => undefined);
+      return result.action;
+    },
+    [loadConversationList],
+  );
 
-  const applyPriceAction = useCallback(async (
-    actionId: string,
-    priceOperation: string,
-    value: number,
-    changes: Array<{ product_id: string; price_list_id: string; expected_price: number | null }>,
-  ) => {
-    const result = await requestJson<{ action: ActionRecord }>(`/api/assistant/actions/${actionId}`, {
-      method: "POST",
-      body: JSON.stringify({ operation: "apply-price", priceOperation, value, changes }),
-    });
-    setActions((current) => ({ ...current, [actionId]: result.action }));
-    void loadConversationList().catch(() => undefined);
-    return result.action;
-  }, [loadConversationList]);
+  const fillOrderDraft = useCallback(
+    async (action: ActionRecord, values: PosOrderValues) => {
+      const orderId = createOrder(values, action.id);
+      if (!orderId)
+        throw new Error("Đơn nháp chưa sẵn sàng. Thử lại sau ít giây.");
+      const updatedAction = await changeActionStatus(action.id, "handed-off");
+      setDialogAction(null);
+      closeChat();
+      router.push(
+        pathname.startsWith("/mobile/") ? getMobileHref("/pos") : "/pos",
+      );
+      return updatedAction;
+    },
+    [changeActionStatus, closeChat, createOrder, pathname, router],
+  );
 
-  const fillOrderDraft = useCallback(async (
-    action: ActionRecord,
-    values: PosOrderValues,
-  ) => {
-    const orderId = createOrder(values, action.id);
-    if (!orderId) throw new Error("Đơn nháp chưa sẵn sàng. Thử lại sau ít giây.");
-    const updatedAction = await changeActionStatus(action.id, "handed-off");
-    setDialogAction(null);
-    closeChat();
-    router.push(pathname.startsWith("/mobile/") ? getMobileHref("/pos") : "/pos");
-    return updatedAction;
-  }, [changeActionStatus, closeChat, createOrder, pathname, router]);
-
-  const cancelAction = useCallback(async (actionId: string) => {
-    try {
-      await changeActionStatus(actionId, "cancel");
-    } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : "Không hủy được đề xuất.");
-    }
-  }, [changeActionStatus]);
+  const cancelAction = useCallback(
+    async (actionId: string) => {
+      try {
+        await changeActionStatus(actionId, "cancel");
+      } catch (cancelError) {
+        setError(
+          cancelError instanceof Error
+            ? cancelError.message
+            : "Không hủy được đề xuất.",
+        );
+      }
+    },
+    [changeActionStatus],
+  );
 
   function handlePanelKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     if (!panelRef.current?.contains(event.target as Node)) return;
     if (event.key !== "Tab" || !panelRef.current) return;
-    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-    )).filter((element) => !element.closest("[hidden]"));
+    const focusable = Array.from(
+      panelRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => !element.closest("[hidden]"));
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -321,11 +434,24 @@ export function AssistantChat({ userName }: { userName: string }) {
     if (!action) return null;
     const payload = action.payload as Record<string, unknown>;
     return (
-      <section className="assistant-action-card" aria-label={action.kind === "price_update" ? "Đề xuất cập nhật giá" : "Đề xuất đơn nháp"}>
+      <section
+        className="assistant-action-card"
+        aria-label={
+          action.kind === "price_update"
+            ? "Đề xuất cập nhật giá"
+            : "Đề xuất đơn nháp"
+        }
+      >
         <div className="assistant-action-card-heading">
-          <span className="assistant-action-icon"><Sparkles size={16} /></span>
+          <span className="assistant-action-icon">
+            <Sparkles size={16} />
+          </span>
           <div>
-            <strong>{action.kind === "price_update" ? "Đề xuất cập nhật giá bán" : "Đề xuất đơn hàng nháp"}</strong>
+            <strong>
+              {action.kind === "price_update"
+                ? "Đề xuất cập nhật giá bán"
+                : "Đề xuất đơn hàng nháp"}
+            </strong>
             <small>{actionStatusText(action.status)}</small>
           </div>
         </div>
@@ -342,14 +468,24 @@ export function AssistantChat({ userName }: { userName: string }) {
                 type="button"
                 onClick={() => setDialogAction(action)}
               >
-                {action.kind === "price_update" ? "Xem và xác nhận" : "Rà soát đơn nháp"}
+                {action.kind === "price_update"
+                  ? "Xem và xác nhận"
+                  : "Rà soát đơn nháp"}
               </AppButton>
-              <AppButton variant="ghost" type="button" onClick={() => void cancelAction(action.id)}>
+              <AppButton
+                variant="ghost"
+                type="button"
+                onClick={() => void cancelAction(action.id)}
+              >
                 Hủy
               </AppButton>
             </>
           )}
-          {action.status !== "pending" && <span className="assistant-action-status"><Check size={15} /> {actionStatusText(action.status)}</span>}
+          {action.status !== "pending" && (
+            <span className="assistant-action-status">
+              <Check size={15} /> {actionStatusText(action.status)}
+            </span>
+          )}
         </div>
       </section>
     );
@@ -394,7 +530,11 @@ export function AssistantChat({ userName }: { userName: string }) {
                   variant="ghost"
                   type="button"
                   className="assistant-icon-button"
-                  aria-label={historyOpen ? "Đóng lịch sử hội thoại" : "Mở lịch sử hội thoại"}
+                  aria-label={
+                    historyOpen
+                      ? "Đóng lịch sử hội thoại"
+                      : "Mở lịch sử hội thoại"
+                  }
                   aria-expanded={historyOpen}
                   onClick={() => {
                     setHistoryOpen((current) => !current);
@@ -403,10 +543,16 @@ export function AssistantChat({ userName }: { userName: string }) {
                 >
                   <Menu size={19} />
                 </AppButton>
-                <div className="assistant-brand-mark" aria-hidden="true"><Sparkles size={20} /></div>
+                <div className="assistant-brand-mark" aria-hidden="true">
+                  <Sparkles size={20} />
+                </div>
                 <div className="assistant-chat-title">
                   <strong>Trợ lý AI</strong>
-                  <small>{provider?.supported && provider.configured ? "Sẵn sàng hỗ trợ" : "Cần cấu hình trước khi dùng"}</small>
+                  <small>
+                    {provider?.supported && provider.configured
+                      ? "Sẵn sàng hỗ trợ"
+                      : "Cần cấu hình trước khi dùng"}
+                  </small>
                 </div>
               </div>
               <div className="assistant-chat-header-actions">
@@ -434,13 +580,40 @@ export function AssistantChat({ userName }: { userName: string }) {
             </header>
 
             {historyOpen && (
-              <aside ref={historyRef} className="assistant-history" aria-label="Lịch sử hội thoại">
+              <aside
+                ref={historyRef}
+                className="assistant-history"
+                aria-label="Lịch sử hội thoại"
+              >
                 <div className="assistant-history-heading">
-                  <div><Clock3 size={16} /><strong>Lịch sử hội thoại</strong></div>
-                  <AppButton variant="ghost" type="button" className="assistant-history-close" aria-label="Đóng lịch sử" onClick={() => setHistoryOpen(false)}><X size={16} /></AppButton>
+                  <div>
+                    <Clock3 size={16} />
+                    <strong>Lịch sử hội thoại</strong>
+                  </div>
+                  <AppButton
+                    variant="ghost"
+                    type="button"
+                    className="assistant-history-close"
+                    aria-label="Đóng lịch sử"
+                    onClick={() => setHistoryOpen(false)}
+                  >
+                    <X size={16} />
+                  </AppButton>
                 </div>
-                <AppButton variant="secondary" type="button" className="assistant-new-chat" iconLeft={<Plus size={16} />} disabled={busy || loadingConversation} onClick={startNewConversation}>Cuộc trò chuyện mới</AppButton>
-                <div className="assistant-history-list" aria-busy={loadingConversation}>
+                <AppButton
+                  variant="secondary"
+                  type="button"
+                  className="assistant-new-chat"
+                  iconLeft={<Plus size={16} />}
+                  disabled={busy || loadingConversation}
+                  onClick={startNewConversation}
+                >
+                  Cuộc trò chuyện mới
+                </AppButton>
+                <div
+                  className="assistant-history-list"
+                  aria-busy={loadingConversation}
+                >
                   {conversations.map((conversation) => (
                     <button
                       key={conversation.id}
@@ -450,30 +623,59 @@ export function AssistantChat({ userName }: { userName: string }) {
                       onClick={() => void openConversation(conversation.id)}
                     >
                       <MessageSquareText size={16} aria-hidden="true" />
-                      <span><strong>{conversation.title || "Cuộc hội thoại mới"}</strong><small>{formatDate(conversation.updated_at)}</small></span>
+                      <span>
+                        <strong>
+                          {conversation.title || "Cuộc hội thoại mới"}
+                        </strong>
+                        <small>{formatDate(conversation.updated_at)}</small>
+                      </span>
                     </button>
                   ))}
-                  {!conversations.length && <p className="assistant-history-empty">Chưa có hội thoại đã lưu.</p>}
+                  {!conversations.length && (
+                    <p className="assistant-history-empty">
+                      Chưa có hội thoại đã lưu.
+                    </p>
+                  )}
                 </div>
               </aside>
             )}
 
-            <main className="assistant-chat-content" aria-label="Nội dung trò chuyện" aria-busy={busy || loadingConversation}>
-              <div className="assistant-message-list" aria-live="polite" aria-relevant="additions text">
+            <main
+              className="assistant-chat-content"
+              aria-label="Nội dung trò chuyện"
+              aria-busy={busy || loadingConversation}
+            >
+              <div
+                className="assistant-message-list"
+                aria-live="polite"
+                aria-relevant="additions text"
+              >
                 {!messages.length && (
                   <div className="assistant-welcome">
-                    <div className="assistant-welcome-emoji" aria-hidden="true"><Bot size={38} /></div>
+                    <div className="assistant-welcome-emoji" aria-hidden="true">
+                      <Bot size={38} />
+                    </div>
                     <div>
                       <h2>Xin chào, {userName || "bạn"}!</h2>
-                      <p>Mình có thể hướng dẫn sử dụng ERP, chuẩn bị cập nhật giá bán và điền đơn nháp để bạn kiểm tra trong POS.</p>
+                      <p>
+                        Mình có thể hướng dẫn sử dụng ERP, chuẩn bị cập nhật giá
+                        bán và điền đơn nháp để bạn kiểm tra trong POS.
+                      </p>
                     </div>
                   </div>
                 )}
                 {messages.map((message) => {
                   const linkedActionId = getActionId(message);
                   return (
-                    <article key={message.id} className={`assistant-message assistant-message--${message.role}`}>
-                      {message.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><Sparkles size={14} /></span>}
+                    <article
+                      key={message.id}
+                      className={`assistant-message assistant-message--${message.role}`}
+                    >
+                      {message.role === "assistant" && (
+                        <span className="assistant-avatar" aria-hidden="true">
+                          <Sparkles size={14} />
+                        </span>
+                      )}
                       <div className="assistant-message-body">
                         <p>{message.content}</p>
                         {linkedActionId && actionCard(linkedActionId)}
@@ -481,12 +683,24 @@ export function AssistantChat({ userName }: { userName: string }) {
                     </article>
                   );
                 })}
-                {busy && <div className="assistant-thinking" role="status"><span className="assistant-thinking-dots" aria-hidden="true" />Trợ lý đang soạn phản hồi…</div>}
+                {busy && (
+                  <div className="assistant-thinking" role="status">
+                    <span
+                      className="assistant-thinking-dots"
+                      aria-hidden="true"
+                    />
+                    Trợ lý đang soạn phản hồi…
+                  </div>
+                )}
                 <div ref={messageEndRef} />
               </div>
             </main>
 
-            {error && <p className="assistant-error" role="alert">{error}</p>}
+            {error && (
+              <p className="assistant-error" role="alert">
+                {error}
+              </p>
+            )}
             {(!provider || !provider.supported || !provider.configured) && (
               <p className="assistant-config-note" role="status">
                 {provider && !provider.supported
@@ -522,13 +736,24 @@ export function AssistantChat({ userName }: { userName: string }) {
                 void sendMessage();
               }}
             >
-              <span className="assistant-composer-mark" aria-hidden="true"><Plus size={20} /></span>
+              <span className="assistant-composer-mark" aria-hidden="true">
+                <Plus size={20} />
+              </span>
               <AppInput
                 ref={composerRef}
                 value={input}
-                disabled={busy || loadingConversation || !provider?.configured || !provider?.supported}
+                disabled={
+                  busy ||
+                  loadingConversation ||
+                  !provider?.configured ||
+                  !provider?.supported
+                }
                 aria-label="Nhập tin nhắn cho Trợ lý AI"
-                placeholder={provider?.configured ? "Hỏi tôi bất cứ điều gì…" : "Cấu hình Groq để bắt đầu trò chuyện…"}
+                placeholder={
+                  provider?.configured
+                    ? "Hỏi tôi bất cứ điều gì…"
+                    : "Cấu hình Groq để bắt đầu trò chuyện…"
+                }
                 onChange={(event) => setInput(event.target.value)}
               />
               <AppButton
@@ -537,7 +762,13 @@ export function AssistantChat({ userName }: { userName: string }) {
                 iconOnly
                 className="assistant-send-button"
                 aria-label="Gửi tin nhắn"
-                disabled={busy || loadingConversation || !input.trim() || !provider?.configured || !provider?.supported}
+                disabled={
+                  busy ||
+                  loadingConversation ||
+                  !input.trim() ||
+                  !provider?.configured ||
+                  !provider?.supported
+                }
               >
                 <Send size={17} />
               </AppButton>

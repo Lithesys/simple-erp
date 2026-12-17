@@ -68,6 +68,30 @@
   line-height: 1.4;
   vertical-align: middle;
 }
+.product-category-list {
+  display: grid;
+  gap: 4px;
+  max-height: min(38vh, 320px);
+  overflow-y: auto;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.product-category-list-row {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 4px 3px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.product-category-mobile {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-regular);
+}
 .product-bundle-editor {
   display: grid;
   gap: 8px;

@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Tag,
   Pencil,
   Plus,
   X,
@@ -24,7 +25,7 @@ import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { productCost } from "@/lib/products";
-import type { PriceList, Product } from "@/lib/types";
+import type { PriceList, Product, ProductCategory } from "@/lib/types";
 import { AppSelect } from "@/components/app-select";
 import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
@@ -87,6 +88,7 @@ type Draft = {
   kind: "product" | "combo";
   name: string;
   unit: string;
+  categoryId: string;
   stock: string;
   originalStock?: string;
   cost: string;
@@ -146,6 +148,7 @@ const emptyDraft = (
   kind,
   name: "",
   unit: "cái",
+  categoryId: "",
   stock: "0",
   cost: "0",
   prices: Object.fromEntries(lists.map((item) => [item.id, "0"])),
@@ -313,6 +316,14 @@ export function ProductManagement({
   const catalogCostRevision = useQueryDomainRevision("catalog_costs");
   const [rows, setRows] = useState<Product[]>([]);
   const [lists, setLists] = useState<PriceList[]>([]);
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryParentId, setCategoryParentId] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
+    null,
+  );
+  const [categoryBusy, setCategoryBusy] = useState(false);
   const [componentOptions, setComponentOptions] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -480,135 +491,149 @@ export function ProductManagement({
       setBusinessStatusFilter(initialBusinessStatusFilter);
       setSort(initialSort);
       try {
-        const [productsResult, listsResult, summaryResult, componentsResult] =
-          await Promise.all([
-            fetchCachedQuery(
-              queryClient,
-              supabase,
-              [
-                "products",
-                initialPage,
-                initialSize,
-                initialSearch,
-                initialStockFilter,
-                initialBusinessStatusFilter,
-                initialSort?.key,
-                initialSort?.direction,
-                canViewCost,
-              ],
-              async () => {
-                const pageResult = await supabase.rpc("get_products_page", {
-                  p_query: initialSearch,
-                  p_stock_filter: initialStockFilter,
-                  p_page: initialPage,
-                  p_page_size: initialSize,
-                  p_sort: initialSort?.key || "name",
-                  p_direction: initialSort?.direction || "asc",
-                  p_status_filter: initialBusinessStatusFilter,
-                });
-                if (pageResult.error) throw pageResult.error;
-                const ids = (pageResult.data?.ids || []) as string[];
-                const total = Number(pageResult.data?.total || 0);
-                if (!ids.length) return { data: [], count: total };
+        const [
+          productsResult,
+          listsResult,
+          categoriesResult,
+          summaryResult,
+          componentsResult,
+        ] = await Promise.all([
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            [
+              "products",
+              initialPage,
+              initialSize,
+              initialSearch,
+              initialStockFilter,
+              initialBusinessStatusFilter,
+              initialSort?.key,
+              initialSort?.direction,
+              canViewCost,
+            ],
+            async () => {
+              const pageResult = await supabase.rpc("get_products_page", {
+                p_query: initialSearch,
+                p_stock_filter: initialStockFilter,
+                p_page: initialPage,
+                p_page_size: initialSize,
+                p_sort: initialSort?.key || "name",
+                p_direction: initialSort?.direction || "asc",
+                p_status_filter: initialBusinessStatusFilter,
+              });
+              if (pageResult.error) throw pageResult.error;
+              const ids = (pageResult.data?.ids || []) as string[];
+              const total = Number(pageResult.data?.total || 0);
+              if (!ids.length) return { data: [], count: total };
 
-                const productResult = await supabase
-                  .from("products")
-                  .select(
-                    "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
-                      (canViewCost ? ",product_costs(cost)" : ""),
-                  )
-                  .in("id", ids);
-                if (productResult.error) throw productResult.error;
-                const byId = new Map<string, { id: string }>(
-                  ((productResult.data || []) as { id: string }[]).map(
-                    (product) => [product.id, product],
-                  ),
+              const productResult = await supabase
+                .from("products")
+                .select(
+                  "id,sku,name,unit,stock,kind,is_active,category_id,product_prices(price,price_list_id)" +
+                    (canViewCost ? ",product_costs(cost)" : ""),
+                )
+                .in("id", ids);
+              if (productResult.error) throw productResult.error;
+              const byId = new Map<string, { id: string }>(
+                ((productResult.data || []) as { id: string }[]).map(
+                  (product) => [product.id, product],
+                ),
+              );
+              const pageProducts = ids
+                .map((id) => byId.get(id))
+                .filter(
+                  (product): product is { id: string } => product !== undefined,
                 );
-                const pageProducts = ids
-                  .map((id) => byId.get(id))
-                  .filter(
-                    (product): product is { id: string } =>
-                      product !== undefined,
-                  );
-                return {
-                  data: await attachProductBundleItems(
-                    supabase,
-                    pageProducts as unknown as Product[],
-                  ),
-                  count: total,
-                };
-              },
-              {
-                domains: canViewCost
-                  ? ["catalog", "catalog_costs"]
-                  : ["catalog"],
-              },
-            ),
-            fetchCachedQuery(
-              queryClient,
-              supabase,
-              ["active-price-lists"],
-              async () => {
+              return {
+                data: await attachProductBundleItems(
+                  supabase,
+                  pageProducts as unknown as Product[],
+                ),
+                count: total,
+              };
+            },
+            {
+              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["active-price-lists"],
+            async () => {
+              const result = await supabase
+                .from("price_lists")
+                .select("id,name,is_default,is_active")
+                .eq("is_active", true)
+                .order("name");
+              if (result.error) throw result.error;
+              return result.data;
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["product-categories"],
+            async () => {
+              const result = await supabase
+                .from("product_categories")
+                .select("id,name,parent_id")
+                .order("name");
+              if (result.error) throw result.error;
+              return result.data as ProductCategory[];
+            },
+            { domains: ["catalog"] },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            [
+              "products-summary",
+              initialSearch,
+              initialStockFilter,
+              initialBusinessStatusFilter,
+              canViewCost,
+            ],
+            async () => {
+              const result = await supabase.rpc("get_products_page_summary", {
+                p_query: initialSearch,
+                p_stock_filter: initialStockFilter,
+                p_status_filter: initialBusinessStatusFilter,
+              });
+              if (result.error) throw result.error;
+              return result.data as {
+                count: number;
+                stock_total: number;
+                inventory_capital: number | null;
+              };
+            },
+            {
+              domains: canViewCost ? ["catalog", "catalog_costs"] : ["catalog"],
+            },
+          ),
+          fetchCachedQuery(
+            queryClient,
+            supabase,
+            ["combo-component-options"],
+            async () => {
+              const all: Product[] = [];
+              for (let offset = 0; ; offset += 500) {
                 const result = await supabase
-                  .from("price_lists")
-                  .select("id,name,is_default,is_active")
+                  .from("products")
+                  .select("id,sku,name,unit,stock,kind,is_active")
                   .eq("is_active", true)
-                  .order("name");
+                  .eq("kind", "product")
+                  .order("name")
+                  .range(offset, offset + 499);
                 if (result.error) throw result.error;
-                return result.data;
-              },
-            ),
-            fetchCachedQuery(
-              queryClient,
-              supabase,
-              [
-                "products-summary",
-                initialSearch,
-                initialStockFilter,
-                initialBusinessStatusFilter,
-                canViewCost,
-              ],
-              async () => {
-                const result = await supabase.rpc("get_products_page_summary", {
-                  p_query: initialSearch,
-                  p_stock_filter: initialStockFilter,
-                  p_status_filter: initialBusinessStatusFilter,
-                });
-                if (result.error) throw result.error;
-                return result.data as {
-                  count: number;
-                  stock_total: number;
-                  inventory_capital: number | null;
-                };
-              },
-              {
-                domains: canViewCost
-                  ? ["catalog", "catalog_costs"]
-                  : ["catalog"],
-              },
-            ),
-            fetchCachedQuery(
-              queryClient,
-              supabase,
-              ["combo-component-options"],
-              async () => {
-                const all: Product[] = [];
-                for (let offset = 0; ; offset += 500) {
-                  const result = await supabase
-                    .from("products")
-                    .select("id,sku,name,unit,stock,kind,is_active")
-                    .eq("is_active", true)
-                    .eq("kind", "product")
-                    .order("name")
-                    .range(offset, offset + 499);
-                  if (result.error) throw result.error;
-                  const batch = (result.data ?? []) as unknown as Product[];
-                  all.push(...batch);
-                  if (batch.length < 500) return all;
-                }
-              },
-            ),
-          ]);
+                const batch = (result.data ?? []) as unknown as Product[];
+                all.push(...batch);
+                if (batch.length < 500) return all;
+              }
+            },
+          ),
+        ]);
         setRows((productsResult.data ?? []) as unknown as Product[]);
         setTotal(Number(summaryResult.count ?? productsResult.count ?? 0));
         setApiTotals({
@@ -616,6 +641,7 @@ export function ProductManagement({
           inventoryCapital: Number(summaryResult.inventory_capital || 0),
         });
         setLists((listsResult ?? []) as PriceList[]);
+        setCategories((categoriesResult ?? []) as ProductCategory[]);
         setComponentOptions((componentsResult ?? []) as Product[]);
       } catch (caught) {
         const message =
@@ -685,7 +711,7 @@ export function ProductManagement({
         const result = await supabase
           .from("products")
           .select(
-            "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+            "id,sku,name,unit,stock,kind,is_active,category_id,product_prices(price,price_list_id)" +
               (canViewCost ? ",product_costs(cost)" : ""),
           )
           .eq("id", detailProductId)
@@ -805,6 +831,7 @@ export function ProductManagement({
       kind: product.kind || "product",
       name: product.name,
       unit: product.unit,
+      categoryId: product.category_id ?? "",
       stock: String(product.stock),
       originalStock: String(product.stock),
       cost: String(productCost(product)),
@@ -898,6 +925,13 @@ export function ProductManagement({
         });
         if (result.error) throw result.error;
         productId = result.data as string;
+        if (values.categoryId && canUpdate) {
+          const { error: categoryError } = await supabase
+            .from("products")
+            .update({ category_id: values.categoryId })
+            .eq("id", productId);
+          if (categoryError) throw categoryError;
+        }
       } else if (productId) {
         if (stockChangedByUser) {
           const { data: stockUpdate, error: stockError } = await supabase
@@ -914,11 +948,18 @@ export function ProductManagement({
             );
         }
 
-        const productPatch: { name?: string; unit?: string } = {};
+        const productPatch: {
+          name?: string;
+          unit?: string;
+          category_id?: string | null;
+        } = {};
         const name = values.name.trim();
         const unit = values.unit.trim() || "cái";
         if (name !== draft.name) productPatch.name = name;
         if (unit !== draft.unit) productPatch.unit = unit;
+        if ((values.categoryId || "") !== (draft.categoryId || "")) {
+          productPatch.category_id = values.categoryId || null;
+        }
         if (Object.keys(productPatch).length) {
           const { error: updateError } = await supabase
             .from("products")
@@ -936,6 +977,7 @@ export function ProductManagement({
             unit: values.unit.trim() || "cái",
             stock,
             kind: "product",
+            category_id: values.categoryId || null,
           })
           .select("id")
           .single();
@@ -1001,6 +1043,7 @@ export function ProductManagement({
             ...row,
             name: values.name.trim(),
             unit: values.unit.trim() || "cái",
+            category_id: values.categoryId || null,
             stock: values.kind === "product" ? stock : row.stock,
             product_prices: [
               ...(row.product_prices || []).filter(
@@ -1028,6 +1071,7 @@ export function ProductManagement({
               ...current,
               name: values.name.trim(),
               unit: values.unit.trim() || "cái",
+              category_id: values.categoryId || null,
               stock: values.kind === "product" ? stock : current.stock,
               product_prices: [
                 ...(current.product_prices || []).filter(
@@ -1057,6 +1101,49 @@ export function ProductManagement({
       );
     }
     setBusy(false);
+  }
+
+  async function saveCategory(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = categoryName.trim();
+    if (!name) {
+      setError("Nhập tên danh mục.");
+      return;
+    }
+    setCategoryBusy(true);
+    setError("");
+    try {
+      const result = editingCategoryId
+        ? await supabase
+            .from("product_categories")
+            .update({ name })
+            .eq("id", editingCategoryId)
+        : await supabase
+            .from("product_categories")
+            .insert({ name, parent_id: categoryParentId || null });
+      if (result.error) throw result.error;
+      const refreshed = await supabase
+        .from("product_categories")
+        .select("id,name,parent_id")
+        .order("name");
+      if (refreshed.error) throw refreshed.error;
+      setCategories((refreshed.data ?? []) as ProductCategory[]);
+      queryClient.invalidateQueries({ queryKey: ["product-categories"] });
+      setCategoryName("");
+      setCategoryParentId("");
+      setEditingCategoryId(null);
+    } catch (categoryError) {
+      setError(
+        categoryError instanceof Error &&
+          categoryError.message.includes("unique")
+          ? "Danh mục cùng cấp đã có tên này."
+          : categoryError instanceof Error
+            ? categoryError.message
+            : "Không lưu được danh mục.",
+      );
+    } finally {
+      setCategoryBusy(false);
+    }
   }
   async function archive(product: Product) {
     confirmAction.current = async () => {
@@ -1672,6 +1759,24 @@ export function ProductManagement({
       value: (product) => product.name,
     },
     {
+      key: "category",
+      label: "Danh mục",
+      sortable: false,
+      render: () => null,
+      value: (product) => {
+        const category = categories.find(
+          (item) => item.id === product.category_id,
+        );
+        const parent =
+          category && categories.find((item) => item.id === category.parent_id);
+        return category
+          ? parent
+            ? `${parent.name} › ${category.name}`
+            : category.name
+          : "";
+      },
+    },
+    {
       key: "unit",
       label: "Đơn vị",
       sortable: true,
@@ -1723,10 +1828,10 @@ export function ProductManagement({
       setColumnOrder(
         saved
           ? (JSON.parse(saved) as string[])
-          : ["sku", "name", "unit", "stock"],
+          : ["sku", "name", "category", "unit", "stock"],
       );
     } catch {
-      setColumnOrder(["sku", "name", "unit", "stock"]);
+      setColumnOrder(["sku", "name", "category", "unit", "stock"]);
     }
     setColumnOrderLoaded(true);
   }, []);
@@ -1809,7 +1914,7 @@ export function ProductManagement({
 
     const allProducts: Product[] = [];
     const select =
-      "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)" +
+      "id,sku,name,unit,stock,kind,is_active,category_id,product_prices(price,price_list_id)" +
       (canViewCost ? ",product_costs(cost)" : "");
     for (let offset = 0; offset < ids.length; offset += 100) {
       const batch = ids.slice(offset, offset + 100);
@@ -1961,6 +2066,19 @@ export function ProductManagement({
             onOverview={handleExportProductOverview}
             onDetails={handleOpenProductExport}
           />
+          {(canCreate || canUpdate) && (
+            <AppButton
+              variant="secondary"
+              type="button"
+              iconLeft={<Tag size={16} />}
+              onClick={() => {
+                setError("");
+                setCategoryManagerOpen(true);
+              }}
+            >
+              Danh mục
+            </AppButton>
+          )}
           {canCreate && (
             <div className="product-add-menu" ref={addMenuRef}>
               <AppButton
@@ -2300,6 +2418,46 @@ export function ProductManagement({
                             {product.kind === "combo" && (
                               <span className="product-kind-badge">Combo</span>
                             )}
+                            {product.category_id && (
+                              <small className="product-category-mobile">
+                                {(() => {
+                                  const category = categories.find(
+                                    (item) => item.id === product.category_id,
+                                  );
+                                  const parent =
+                                    category &&
+                                    categories.find(
+                                      (item) => item.id === category.parent_id,
+                                    );
+                                  return category
+                                    ? parent
+                                      ? `${parent.name} › ${category.name}`
+                                      : category.name
+                                    : "";
+                                })()}
+                              </small>
+                            )}
+                          </td>
+                        )}
+                        {visibleColumns.some(
+                          (column) => column.key === "category",
+                        ) && (
+                          <td className="product-mobile-hidden">
+                            {(() => {
+                              const category = categories.find(
+                                (item) => item.id === product.category_id,
+                              );
+                              const parent =
+                                category &&
+                                categories.find(
+                                  (item) => item.id === category.parent_id,
+                                );
+                              return category
+                                ? parent
+                                  ? `${parent.name} › ${category.name}`
+                                  : category.name
+                                : "—";
+                            })()}
                           </td>
                         )}
                         {visibleColumns.some(
@@ -3175,6 +3333,43 @@ export function ProductManagement({
                     placeholder="cái, kg, lít…"
                   />
                 </label>
+                {(canUpdate ||
+                  (draft.kind === "product" && !draft.id && canCreate)) && (
+                  <label className="form-label">
+                    Danh mục
+                    <Controller
+                      control={productForm.control}
+                      name="categoryId"
+                      render={({ field }) => (
+                        <select
+                          className="field"
+                          value={field.value ?? ""}
+                          disabled={busy}
+                          onChange={field.onChange}
+                        >
+                          <option value="">Chưa phân loại</option>
+                          {categories
+                            .slice()
+                            .sort((left, right) =>
+                              left.name.localeCompare(right.name, "vi"),
+                            )
+                            .map((category) => {
+                              const parent = categories.find(
+                                (item) => item.id === category.parent_id,
+                              );
+                              return (
+                                <option key={category.id} value={category.id}>
+                                  {parent
+                                    ? `${parent.name} › ${category.name}`
+                                    : category.name}
+                                </option>
+                              );
+                            })}
+                        </select>
+                      )}
+                    />
+                  </label>
+                )}
                 {draft.kind === "product" && (
                   <label className="form-label span-2">
                     Tồn kho
@@ -3377,6 +3572,157 @@ export function ProductManagement({
                 </AppButton>
               </div>
             </form>
+          </section>
+        </ModalLayer>
+      )}
+      {categoryManagerOpen && (
+        <ModalLayer
+          className="modal-backdrop"
+          onEscape={() => {
+            if (!categoryBusy) {
+              setCategoryManagerOpen(false);
+              setError("");
+            }
+          }}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !categoryBusy) {
+              setCategoryManagerOpen(false);
+              setError("");
+            }
+          }}
+        >
+          <section
+            className="modal card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-category-title"
+          >
+            <div className="modal-title">
+              <h2 id="product-category-title">Danh mục hàng hóa</h2>
+              <AppButton
+                variant="ghost"
+                type="button"
+                iconOnly
+                aria-label="Đóng danh mục"
+                disabled={categoryBusy}
+                onClick={() => setCategoryManagerOpen(false)}
+              >
+                <X size={18} />
+              </AppButton>
+            </div>
+            {(canCreate || canUpdate) && (
+              <form onSubmit={saveCategory}>
+                <div className="modal-form">
+                  <label className="form-label span-2">
+                    {editingCategoryId ? "Đổi tên danh mục" : "Tên danh mục"}
+                    <AppInput
+                      className="field"
+                      value={categoryName}
+                      maxLength={100}
+                      autoFocus
+                      disabled={categoryBusy}
+                      onChange={(event) => setCategoryName(event.target.value)}
+                    />
+                  </label>
+                  {!editingCategoryId && (
+                    <label className="form-label span-2">
+                      Danh mục cha
+                      <select
+                        className="field"
+                        value={categoryParentId}
+                        disabled={categoryBusy}
+                        onChange={(event) =>
+                          setCategoryParentId(event.target.value)
+                        }
+                      >
+                        <option value="">Tạo danh mục cấp 1</option>
+                        {categories
+                          .filter((category) => category.parent_id === null)
+                          .map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.name}
+                            </option>
+                          ))}
+                      </select>
+                      <small className="muted">
+                        Danh mục con chỉ được tạo tối đa một cấp dưới danh mục
+                        cha.
+                      </small>
+                    </label>
+                  )}
+                </div>
+                {error && (
+                  <div className="alert" role="alert" style={{ marginTop: 10 }}>
+                    {error}
+                  </div>
+                )}
+                <div className="form-actions">
+                  {editingCategoryId && (
+                    <AppButton
+                      variant="secondary"
+                      type="button"
+                      disabled={categoryBusy}
+                      onClick={() => {
+                        setEditingCategoryId(null);
+                        setCategoryName("");
+                        setError("");
+                      }}
+                    >
+                      Hủy sửa
+                    </AppButton>
+                  )}
+                  <AppButton
+                    variant="primary"
+                    type="submit"
+                    disabled={
+                      categoryBusy || (!canCreate && !editingCategoryId)
+                    }
+                  >
+                    {categoryBusy
+                      ? "Đang lưu…"
+                      : editingCategoryId
+                        ? "Lưu tên"
+                        : "Thêm danh mục"}
+                  </AppButton>
+                </div>
+              </form>
+            )}
+            <div
+              className="product-category-list"
+              aria-label="Danh sách danh mục"
+            >
+              {categories.map((category) => {
+                const parent = categories.find(
+                  (item) => item.id === category.parent_id,
+                );
+                return (
+                  <div key={category.id} className="product-category-list-row">
+                    <span>
+                      {parent
+                        ? `${parent.name} › ${category.name}`
+                        : category.name}
+                    </span>
+                    {canUpdate && (
+                      <AppButton
+                        variant="ghost"
+                        type="button"
+                        disabled={categoryBusy}
+                        onClick={() => {
+                          setEditingCategoryId(category.id);
+                          setCategoryName(category.name);
+                          setError("");
+                        }}
+                      >
+                        Đổi tên
+                      </AppButton>
+                    )}
+                  </div>
+                );
+              })}
+              {!categories.length && (
+                <p className="muted">Chưa có danh mục hàng hóa.</p>
+              )}
+            </div>
           </section>
         </ModalLayer>
       )}

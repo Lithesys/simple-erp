@@ -6,9 +6,9 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 
 | Nhóm       | Mã quyền                | Cho phép                                                                                  |
 | ---------- | ----------------------- | ----------------------------------------------------------------------------------------- |
-| Hàng hóa   | `products.read`         | Xem danh sách hàng hóa đang và đã ngừng kinh doanh, cùng giá bán theo bảng giá.           |
-| Hàng hóa   | `products.create`       | Tạo hàng hóa.                                                                             |
-| Hàng hóa   | `products.update`       | Sửa tên, đơn vị và giá hàng hóa. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
+| Hàng hóa   | `products.read`         | Xem danh sách hàng hóa đang và đã ngừng kinh doanh, giá bán theo bảng giá, danh mục và lịch sử biến động tồn kho. |
+| Hàng hóa   | `products.create`       | Tạo hàng hóa và danh mục.                                                                |
+| Hàng hóa   | `products.update`       | Sửa tên, đơn vị, danh mục, giá hàng hóa và đổi tên danh mục. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
 | Hàng hóa   | `products.archive`      | Ngừng kinh doanh hoặc mở bán lại hàng hóa.                                                |
 | Hàng hóa   | `products.cost.read`    | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                     |
 | Bán hàng   | `sales.create`          | Tạo và thanh toán đơn hàng.                                                               |

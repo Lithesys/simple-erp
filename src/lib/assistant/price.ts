@@ -3,7 +3,8 @@ export type PriceOperation =
   | "decrease_amount"
   | "increase_percent"
   | "decrease_percent"
-  | "set_price";
+  | "set_price"
+  | "source_plus_amount";
 
 export function calculateAssistantPrice(
   currentPrice: number | null,
@@ -41,11 +42,20 @@ export function calculateAssistantPrice(
     case "set_price":
       next = value;
       break;
+    case "source_plus_amount":
+      next = current + value;
+      break;
   }
 
   const rounded = Math.round((next + Number.EPSILON) * 100) / 100;
-  if (!Number.isFinite(rounded) || rounded < 0 || rounded > 999_999_999_999.99) {
-    throw new Error("Giá sau cập nhật phải nằm trong khoảng 0 đến 999.999.999.999,99.");
+  if (
+    !Number.isFinite(rounded) ||
+    rounded < 0 ||
+    rounded > 999_999_999_999.99
+  ) {
+    throw new Error(
+      "Giá sau cập nhật phải nằm trong khoảng 0 đến 999.999.999.999,99.",
+    );
   }
   return rounded;
 }

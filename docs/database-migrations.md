@@ -95,3 +95,9 @@ The migration [20261023025527_products_read_inactive_products.sql](../migrations
 ## Negative inventory adjustments
 
 The migration [20261110000000_allow_negative_inventory_adjustments.sql](../supabase/migrations/20261110000000_allow_negative_inventory_adjustments.sql) allows negative actual counts in stock-check documents, including direct product stock edits recorded by the inventory trigger. It also allows edits to received purchase orders to reduce stock below zero. Product stock already has no nonnegative database constraint; sales and received-purchase cancellation already allow negative balances. The migration does not rewrite existing stock balances.
+
+## Product categories and assistant inventory lookup
+
+The migration [20261217091421_assistant_categories_inventory.sql](../supabase/migrations/20261217091421_assistant_categories_inventory.sql) adds one optional category assignment per product and categories limited to a parent plus one child level. Category read access follows `products.read`, `products.create`, or `products.update`; category creation follows create/update and renaming requires `products.update`. It also allows `products.read` users to read the existing inventory movement history and adds a price-update RPC that validates source and target prices before applying at most 100 cells atomically. The rollback [20261217091421_assistant_categories_inventory.sql](../supabase/rollbacks/20261217091421_assistant_categories_inventory.sql) deletes categories and removes product assignments, so export both before using it. No current stock, price, or order rows are changed by the forward migration.
+
+The migration [20261217091803_assistant_price_list_lock_order.sql](../supabase/migrations/20261217091803_assistant_price_list_lock_order.sql) locks source and target price lists in a stable ID order during assistant updates. The matching rollback restores the earlier RPC definition without changing product or price data.

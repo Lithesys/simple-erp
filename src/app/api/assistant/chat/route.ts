@@ -5,22 +5,30 @@ import {
   type GroqMessage,
   type GroqTool,
 } from "@/lib/assistant/groq";
-import { calculateAssistantPrice, type PriceOperation } from "@/lib/assistant/price";
+import type { PriceOperation } from "@/lib/assistant/price";
 import {
+  inferExactCategoryFromAllKindsRequest,
   isExplicitAllProductsRequest,
   normalizeOrderProposal,
   normalizePriceProposal,
 } from "@/lib/assistant/proposals";
 import {
-  findCustomers,
-  findPriceLists,
+  categoryPath,
+  findProductCategories,
   findProducts,
+  findPriceLists,
+  findCustomers,
   getAssistantSession,
   hasPermission,
   isUuid,
+  matchCategoryQuery,
+  normalizeCatalogName,
   sameOriginMutationGuard,
 } from "@/lib/assistant/server";
-import type { AssistantAction, AssistantActionKind } from "@/lib/assistant/types";
+import type {
+  AssistantAction,
+  AssistantActionKind,
+} from "@/lib/assistant/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,6 +39,7 @@ const OPERATIONS: PriceOperation[] = [
   "increase_percent",
   "decrease_percent",
   "set_price",
+  "source_plus_amount",
 ];
 
 const PRICE_TOOL: GroqTool = {
@@ -43,12 +52,90 @@ const PRICE_TOOL: GroqTool = {
       type: "object",
       additionalProperties: false,
       properties: {
-        product_query: { type: "string", description: "Tên hoặc SKU hàng hóa cần tìm. Để trống chỉ khi người dùng yêu cầu tất cả hàng hóa." },
-        all_products: { type: "boolean", description: "Chỉ bật khi người dùng nói rõ tất cả hoặc toàn bộ hàng hóa." },
-        operation: { type: "string", enum: OPERATIONS },
-        value: { type: "number", description: "Số tiền VND hoặc phần trăm. Ví dụ 2k là 2000." },
+        product_query: {
+          type: "string",
+          description:
+            "Tên hoặc SKU sản phẩm cụ thể. Để trống khi chọn category hoặc khi yêu cầu rõ mọi sản phẩm.",
+        },
+        all_products: {
+          type: "boolean",
+          description:
+            "Chỉ bật khi người dùng nói rõ mọi/tất cả sản phẩm trong toàn bộ danh mục.",
+        },
+        category_query: {
+          type: "string",
+          description:
+            "Tên chính xác của một category ERP. Chỉ chọn category khớp tên, không bao gồm category con.",
+        },
+        target_price_list_queries: {
+          type: "array",
+          maxItems: 10,
+          items: { type: "string" },
+          description:
+            "Các bảng giá đích được người dùng nêu. Để mảng rỗng nếu người dùng muốn tự chọn trong modal.",
+        },
+        source_price_list_query: {
+          type: "string",
+          description:
+            "Bảng giá nguồn khi tính giá đích bằng giá nguồn cộng mức tiền. Để trống với các chức năng cộng vào giá đích hiện tại.",
+        },
+        operation: {
+          type: "string",
+          enum: OPERATIONS,
+          description:
+            "source_plus_amount chỉ dùng với câu so với giá của bảng giá nguồn. increase_amount dùng khi người dùng nói cộng vào giá hiện tại.",
+        },
+        value: {
+          type: "number",
+          description:
+            "Số tiền VND hoặc phần trăm. Hiểu 2k là 2000. Không tự đoán nếu thiếu.",
+        },
       },
-      required: ["product_query", "all_products", "operation", "value"],
+      required: [
+        "product_query",
+        "all_products",
+        "category_query",
+        "target_price_list_queries",
+        "source_price_list_query",
+        "operation",
+        "value",
+      ],
+    },
+  },
+};
+
+const INVENTORY_TOOL: GroqTool = {
+  type: "function",
+  function: {
+    name: "lookup_inventory",
+    description:
+      "Tra cứu tồn hiện tại, lịch sử biến động gần đây, hoặc hàng dưới ngưỡng tồn. Chỉ đọc dữ liệu.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        query_mode: { type: "string", enum: ["product", "low_stock"] },
+        product_query: {
+          type: "string",
+          description: "Tên hoặc SKU hàng hóa/combo khi tra cứu một mặt hàng.",
+        },
+        category_query: {
+          type: "string",
+          description:
+            "Tên chính xác category khi lọc danh sách tồn thấp. Không mở rộng xuống category con.",
+        },
+        low_stock_threshold: {
+          type: ["number", "null"],
+          description:
+            "Ngưỡng tồn do người dùng nêu. Nếu chưa có ngưỡng, trả null để hỏi lại.",
+        },
+      },
+      required: [
+        "query_mode",
+        "product_query",
+        "category_query",
+        "low_stock_threshold",
+      ],
     },
   },
 };
@@ -63,7 +150,11 @@ const ORDER_TOOL: GroqTool = {
       type: "object",
       additionalProperties: false,
       properties: {
-        customer_query: { type: "string", description: "Tên hoặc số điện thoại khách hàng, để trống cho khách lẻ." },
+        customer_query: {
+          type: "string",
+          description:
+            "Tên hoặc số điện thoại khách hàng, để trống cho khách lẻ.",
+        },
         items: {
           type: "array",
           minItems: 1,
@@ -78,7 +169,10 @@ const ORDER_TOOL: GroqTool = {
             required: ["product_query", "quantity"],
           },
         },
-        note: { type: "string", description: "Ghi chú đơn hàng, nếu người dùng có yêu cầu." },
+        note: {
+          type: "string",
+          description: "Ghi chú đơn hàng, nếu người dùng có yêu cầu.",
+        },
       },
       required: ["customer_query", "items", "note"],
     },
@@ -88,7 +182,9 @@ const ORDER_TOOL: GroqTool = {
 function parseJsonArguments(value: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(value);
-    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed)
       ? (parsed as Record<string, unknown>)
       : null;
   } catch {
@@ -96,14 +192,76 @@ function parseJsonArguments(value: string): Record<string, unknown> | null {
   }
 }
 
-function systemPrompt(input: { canUpdatePrices: boolean; canCreateOrders: boolean }) {
+function matchPriceListQuery(
+  priceLists: Awaited<ReturnType<typeof findPriceLists>>,
+  query: string,
+) {
+  const normalize = (value: string) =>
+    normalizeCatalogName(value).replace(/^gia\s+/, "");
+  const normalized = normalize(query);
+  if (!normalized) return [];
+  return priceLists.filter((item) => normalize(item.name) === normalized);
+}
+
+function formatInventoryQuantity(value: number) {
+  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(
+    value,
+  );
+}
+
+function inferPriceListNamesFromText(
+  text: string,
+  priceLists: Awaited<ReturnType<typeof findPriceLists>>,
+) {
+  const normalized = normalizeCatalogName(text);
+  return priceLists.filter((item) =>
+    normalized.includes(normalizeCatalogName(item.name)),
+  );
+}
+
+function inferSourcePriceListFromText(
+  text: string,
+  priceLists: Awaited<ReturnType<typeof findPriceLists>>,
+) {
+  const normalized = normalizeCatalogName(text);
+  const cueIndex = normalized.lastIndexOf("so voi ");
+  if (cueIndex < 0) return null;
+  const afterCue = normalized.slice(cueIndex + "so voi ".length);
+  return (
+    priceLists
+      .filter((item) => afterCue.includes(normalizeCatalogName(item.name)))
+      .sort(
+        (left, right) =>
+          normalizeCatalogName(right.name).length -
+          normalizeCatalogName(left.name).length,
+      )[0] ?? null
+  );
+}
+
+function systemPrompt(input: {
+  canReadProducts: boolean;
+  canUpdatePrices: boolean;
+  canCreateOrders: boolean;
+  categoryNames: string[];
+  priceListNames: string[];
+  lastIntent: string;
+  lastActionStatus: string;
+}) {
   return [
-    "Bạn là trợ lý tiếng Việt trong phần mềm ERP bán lẻ. Trả lời ngắn gọn, lịch sự và rõ ràng.",
-    "Chỉ dựa vào thông tin người dùng cung cấp và chức năng ERP được mô tả ở đây. Nếu thiếu dữ liệu hoặc chưa rõ sản phẩm, hỏi lại thay vì đoán.",
+    "Bạn là trợ lý tiếng Việt trong phần mềm ERP bán lẻ. Trả lời ngắn gọn, lịch sự, dùng các nhãn đúng như catalog bên dưới.",
+    "Nếu thông tin quan trọng còn thiếu hoặc có nhiều cách hiểu, hỏi một câu ngắn. Tự điền phần duy nhất được suy ra trực tiếp từ câu người dùng và catalog. Không tự chọn category, bảng giá, sản phẩm hoặc số lượng khi có nhiều khả năng.",
+    "Catalog category (đường dẫn hiển thị; chỉ chọn đúng nút khớp tên, không bao gồm các category con): " +
+      (input.categoryNames.join(" | ") || "không có dữ liệu"),
+    "Catalog bảng giá: " +
+      (input.priceListNames.join(" | ") || "không có dữ liệu"),
+    `Ngữ cảnh lưu của hội thoại hiện tại: ý định gần nhất ${input.lastIntent || "conversation"}; trạng thái thao tác gần nhất ${input.lastActionStatus || "none"}. Tiếp tục theo câu người dùng mới và hội thoại này.`,
     "Bạn có thể hướng dẫn cách dùng phần mềm ở mức tổng quát. Không tự nhận đã thay đổi dữ liệu.",
     input.canUpdatePrices
-      ? "Khi người dùng yêu cầu cập nhật giá bán, gọi propose_price_update để chuẩn bị bản xem trước. Hiểu 2k là 2000 VND. Chỉ bật all_products khi người dùng nói rõ tất cả/toàn bộ hàng hóa."
+      ? "Cập nhật giá luôn chỉ tạo bản xem trước để người dùng rà soát và xác nhận. Dùng source_plus_amount khi giá đích được tính từ một bảng giá nguồn, ví dụ 'cao hơn 500 đồng so với giá sỉ' nghĩa là giá nguồn + 500. Dùng increase_amount khi người dùng yêu cầu cộng tiền vào giá đích hiện tại, ví dụ 'thêm 500 đồng vào các giá chung, chở đi hiện tại'. Không hoán đổi hai ý định này. Nếu thiếu giá trị, phạm vi sản phẩm/category, hoặc giá nguồn thì hãy hỏi trước khi gọi tool. Nếu category_query có giá trị thì all_products phải false. 'Tất cả các loại thuốc lá' là một category khớp tên chính xác và chỉ áp dụng cho category đó. Chỉ bật all_products khi yêu cầu rõ toàn bộ catalog sản phẩm và không nêu category. Gọi propose_price_update khi đủ dữ kiện."
       : "Tài khoản hiện tại không có quyền cập nhật giá bán. Không đề xuất hoặc khẳng định có thể thực hiện thao tác đó.",
+    input.canReadProducts
+      ? "Khi hỏi tồn một mặt hàng/combo, gọi lookup_inventory ở chế độ product. Combo không có tồn trực tiếp, hãy tính số combo ước tính có thể bán bằng min(floor(tồn thành phần / định mức)), giới hạn tối thiểu bằng 0, và nêu thành phần giới hạn. Khi hỏi hàng tồn thấp, gọi chế độ low_stock. Nếu chưa nêu ngưỡng thì hỏi ngưỡng trước, không tự đặt. Tra cứu chỉ đọc và báo thời điểm/biến động gần đây nếu có."
+      : "Tài khoản hiện tại không có quyền đọc tồn kho. Không đoán hoặc đề xuất tra cứu dữ liệu tồn kho.",
     input.canCreateOrders
       ? "Khi người dùng yêu cầu tạo đơn bán, gọi propose_sales_order_draft. Chỉ tạo đơn nháp ở trình duyệt, người dùng sẽ kiểm tra và hoàn tất trong POS. Không thu tiền hoặc tác động tồn kho."
       : "Tài khoản hiện tại không có quyền tạo đơn bán. Không đề xuất hoặc khẳng định có thể thực hiện thao tác đó.",
@@ -118,18 +276,32 @@ export async function POST(request: NextRequest) {
   if ("response" in session) return session.response;
 
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 30_000) return NextResponse.json({ error: "Tin nhắn quá dài." }, { status: 413 });
+  if (contentLength > 30_000)
+    return NextResponse.json({ error: "Tin nhắn quá dài." }, { status: 413 });
   let body: { conversationId?: unknown; requestId?: unknown; text?: unknown };
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return NextResponse.json({ error: "Yêu cầu không hợp lệ." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Yêu cầu không hợp lệ." },
+      { status: 400 },
+    );
   }
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const requestId = body.requestId;
   const conversationId = body.conversationId;
-  if (!text || text.length > 4000 || !isUuid(requestId) || (conversationId !== undefined && conversationId !== null && !isUuid(conversationId))) {
-    return NextResponse.json({ error: "Tin nhắn hoặc mã hội thoại không hợp lệ." }, { status: 400 });
+  if (
+    !text ||
+    text.length > 4000 ||
+    !isUuid(requestId) ||
+    (conversationId !== undefined &&
+      conversationId !== null &&
+      !isUuid(conversationId))
+  ) {
+    return NextResponse.json(
+      { error: "Tin nhắn hoặc mã hội thoại không hợp lệ." },
+      { status: 400 },
+    );
   }
 
   const { client, user } = session;
@@ -143,8 +315,16 @@ export async function POST(request: NextRequest) {
       .eq("id", conversationId)
       .eq("owner_id", user.id)
       .maybeSingle();
-    if (error) return NextResponse.json({ error: "Không tải được hội thoại." }, { status: 500 });
-    if (!conversation) return NextResponse.json({ error: "Không tìm thấy hội thoại." }, { status: 404 });
+    if (error)
+      return NextResponse.json(
+        { error: "Không tải được hội thoại." },
+        { status: 500 },
+      );
+    if (!conversation)
+      return NextResponse.json(
+        { error: "Không tìm thấy hội thoại." },
+        { status: 404 },
+      );
     activeConversationId = conversation.id;
     context = (conversation.context as Record<string, unknown>) || context;
   } else {
@@ -170,7 +350,11 @@ export async function POST(request: NextRequest) {
         .insert({ owner_id: user.id, title: text.slice(0, 80), context })
         .select("id")
         .single();
-      if (error || !conversation) return NextResponse.json({ error: "Không tạo được hội thoại." }, { status: 500 });
+      if (error || !conversation)
+        return NextResponse.json(
+          { error: "Không tạo được hội thoại." },
+          { status: 500 },
+        );
       activeConversationId = conversation.id;
     }
   }
@@ -182,11 +366,20 @@ export async function POST(request: NextRequest) {
     .eq("request_id", requestKey)
     .eq("role", "user")
     .maybeSingle();
-  if (existingUserMessage && existingUserMessage.conversation_id !== activeConversationId) {
-    return NextResponse.json({ error: "Mã yêu cầu đã được dùng cho hội thoại khác." }, { status: 409 });
+  if (
+    existingUserMessage &&
+    existingUserMessage.conversation_id !== activeConversationId
+  ) {
+    return NextResponse.json(
+      { error: "Mã yêu cầu đã được dùng cho hội thoại khác." },
+      { status: 409 },
+    );
   }
   if (existingUserMessage && existingUserMessage.content !== text) {
-    return NextResponse.json({ error: "Mã yêu cầu đã được dùng cho nội dung khác." }, { status: 409 });
+    return NextResponse.json(
+      { error: "Mã yêu cầu đã được dùng cho nội dung khác." },
+      { status: 409 },
+    );
   }
 
   const { data: priorAnswer } = await client
@@ -203,7 +396,11 @@ export async function POST(request: NextRequest) {
       .eq("owner_id", user.id)
       .eq("request_id", requestKey)
       .maybeSingle();
-    return NextResponse.json({ conversationId: activeConversationId, message: priorAnswer, action: priorAction });
+    return NextResponse.json({
+      conversationId: activeConversationId,
+      message: priorAnswer,
+      action: priorAction,
+    });
   }
 
   const { data: previousAction } = await client
@@ -213,9 +410,10 @@ export async function POST(request: NextRequest) {
     .eq("request_id", requestKey)
     .maybeSingle();
   if (previousAction) {
-    const priorText = previousAction.kind === "price_update"
-      ? "Mình đã chuẩn bị đề xuất cập nhật giá. Hãy chọn hàng hóa, bảng giá và kiểm tra phần xem trước trước khi áp dụng."
-      : "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
+    const priorText =
+      previousAction.kind === "price_update"
+        ? "Mình đã chuẩn bị đề xuất cập nhật giá. Hãy chọn hàng hóa, bảng giá và kiểm tra phần xem trước trước khi áp dụng."
+        : "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
     const { data: recoveredMessage, error } = await client
       .from("assistant_messages")
       .insert({
@@ -228,8 +426,16 @@ export async function POST(request: NextRequest) {
       })
       .select("id,conversation_id,role,content,metadata,request_id,created_at")
       .single();
-    if (error || !recoveredMessage) return NextResponse.json({ error: "Không khôi phục được phản hồi trợ lý." }, { status: 500 });
-    return NextResponse.json({ conversationId: activeConversationId, message: recoveredMessage, action: previousAction });
+    if (error || !recoveredMessage)
+      return NextResponse.json(
+        { error: "Không khôi phục được phản hồi trợ lý." },
+        { status: 500 },
+      );
+    return NextResponse.json({
+      conversationId: activeConversationId,
+      message: recoveredMessage,
+      action: previousAction,
+    });
   }
 
   if (!existingUserMessage) {
@@ -240,10 +446,19 @@ export async function POST(request: NextRequest) {
       content: text,
       request_id: requestKey,
     });
-    if (error) return NextResponse.json({ error: "Không lưu được tin nhắn." }, { status: 500 });
+    if (error)
+      return NextResponse.json(
+        { error: "Không lưu được tin nhắn." },
+        { status: 500 },
+      );
   }
 
-  const [{ data: history, error: historyError }, canUpdatePrices, canCreateOrders] = await Promise.all([
+  const [
+    { data: history, error: historyError },
+    canUpdatePrices,
+    canCreateOrders,
+    canReadProducts,
+  ] = await Promise.all([
     client
       .from("assistant_messages")
       .select("role,content,request_id")
@@ -253,19 +468,55 @@ export async function POST(request: NextRequest) {
       .limit(24),
     hasPermission(client, "products.update"),
     hasPermission(client, "sales.create"),
+    hasPermission(client, "products.read"),
   ]);
-  if (historyError) return NextResponse.json({ error: "Không tải được ngữ cảnh hội thoại." }, { status: 500 });
+  if (historyError)
+    return NextResponse.json(
+      { error: "Không tải được ngữ cảnh hội thoại." },
+      { status: 500 },
+    );
+  const [catalogPriceLists, catalogCategories] = await Promise.all([
+    canUpdatePrices || canCreateOrders
+      ? findPriceLists(client)
+      : Promise.resolve([]),
+    canReadProducts || canUpdatePrices
+      ? findProductCategories(client)
+      : Promise.resolve([]),
+  ]);
 
   const previousMessages: GroqMessage[] = (history ?? [])
     .reverse()
     .filter((item) => item.request_id !== requestKey)
-    .map((item) => ({ role: item.role as "user" | "assistant", content: item.content }));
+    .map((item) => ({
+      role: item.role as "user" | "assistant",
+      content: item.content,
+    }));
   const tools = [
     ...(canUpdatePrices ? [PRICE_TOOL] : []),
+    ...(canReadProducts ? [INVENTORY_TOOL] : []),
     ...(canCreateOrders ? [ORDER_TOOL] : []),
   ];
   const messages: GroqMessage[] = [
-    { role: "system", content: systemPrompt({ canUpdatePrices, canCreateOrders }) },
+    {
+      role: "system",
+      content: systemPrompt({
+        canReadProducts,
+        canUpdatePrices,
+        canCreateOrders,
+        categoryNames: catalogCategories.map((category) =>
+          categoryPath(category, catalogCategories),
+        ),
+        priceListNames: catalogPriceLists.map((priceList) => priceList.name),
+        lastIntent:
+          typeof context.lastIntent === "string"
+            ? context.lastIntent
+            : "conversation",
+        lastActionStatus:
+          typeof context.lastActionStatus === "string"
+            ? context.lastActionStatus
+            : "none",
+      }),
+    },
     ...previousMessages,
     { role: "user", content: text },
   ];
@@ -275,65 +526,174 @@ export async function POST(request: NextRequest) {
     completion = await createGroqCompletion({ messages, tools });
   } catch {
     return NextResponse.json(
-      { error: "Không kết nối được trợ lý AI. Kiểm tra cấu hình Groq rồi thử lại." },
+      {
+        error:
+          "Không kết nối được trợ lý AI. Kiểm tra cấu hình Groq rồi thử lại.",
+      },
       { status: 502 },
     );
   }
 
   const modelMessage = completion.choices?.[0]?.message;
   const toolCall = modelMessage?.tool_calls?.[0];
-  const args = toolCall ? parseJsonArguments(toolCall.function.arguments) : null;
+  const args = toolCall
+    ? parseJsonArguments(toolCall.function.arguments)
+    : null;
   let assistantText = (modelMessage?.content || "").trim().slice(0, 16_000);
   let action: AssistantAction | null = null;
   let lastIntent = "conversation";
 
   if (toolCall?.function.name === "propose_price_update") {
     const proposal = args && normalizePriceProposal(args);
-    const allProducts = Boolean(
-      proposal?.all_products && isExplicitAllProductsRequest(text),
+    const categoryQuery =
+      proposal?.category_query
+        .replace(/^(?:tất cả|toàn bộ|mọi)\s+(?:các\s+)?(?:loại|danh mục)\s+/i, "")
+        .trim() ?? "";
+    const impliedCategoryMatches = categoryQuery
+      ? []
+      : inferExactCategoryFromAllKindsRequest(text, catalogCategories);
+    const sourceFromPhrase = inferSourcePriceListFromText(
+      text,
+      catalogPriceLists,
     );
-    const productQuery = allProducts ? "" : proposal?.product_query ?? "";
+    const mentionedPriceLists = inferPriceListNamesFromText(
+      text,
+      catalogPriceLists,
+    );
+    const sourceQuery =
+      proposal?.source_price_list_query || sourceFromPhrase?.name || "";
+    const targetQueries = proposal?.target_price_list_queries.length
+      ? proposal.target_price_list_queries
+      : mentionedPriceLists
+          .filter((item) => item.id !== sourceFromPhrase?.id)
+          .map((item) => item.name);
+    const operation =
+      sourceFromPhrase && normalizeCatalogName(text).includes("so voi ")
+        ? "source_plus_amount"
+        : proposal?.operation;
+    const allProducts = Boolean(
+      proposal?.all_products &&
+      isExplicitAllProductsRequest(text) &&
+      !categoryQuery &&
+      !impliedCategoryMatches.length &&
+      !proposal.product_query,
+    );
     if (!canUpdatePrices) {
       assistantText = "Tài khoản của bạn chưa được cấp quyền cập nhật giá bán.";
-    } else if (!proposal || (!allProducts && !productQuery)) {
-      assistantText = "Bạn cho mình biết tên hoặc mã sản phẩm cần cập nhật nhé.";
+    } else if (!proposal) {
+      assistantText =
+        "Mình cần biết sản phẩm/category, mức thay đổi và chức năng giá để chuẩn bị đề xuất. Bạn mô tả rõ thêm nhé.";
+    } else if (
+      !allProducts &&
+      !categoryQuery &&
+      !proposal.product_query
+    ) {
+      assistantText =
+        "Bạn cho mình biết tên hoặc mã sản phẩm, hoặc một danh mục chính xác để cập nhật nhé.";
+    } else if (operation === "source_plus_amount" && !sourceQuery) {
+      assistantText = "Bạn muốn lấy giá từ bảng giá nào để tính mức giá đích?";
     } else {
       try {
-        if (proposal.value <= 0 && proposal.operation !== "set_price") throw new Error("Giá trị thay đổi phải lớn hơn 0.");
-        if (proposal.operation.endsWith("_percent") && proposal.value > 1000) throw new Error("Tỷ lệ phần trăm vượt quá giới hạn.");
-        const [products, priceLists] = await Promise.all([
-          findProducts(client, productQuery, 100, false),
-          findPriceLists(client),
-        ]);
-        if (!products.length) assistantText = `Mình chưa tìm thấy hàng hóa khớp với “${productQuery}”. Bạn thử tên hoặc SKU rõ hơn nhé.`;
-        else if (!priceLists.length) assistantText = "Tài khoản hiện không xem được bảng giá đang hoạt động.";
-        else {
-          for (const product of products) {
-            for (const priceList of priceLists) {
-              const current = product.product_prices.find((price) => price.price_list_id === priceList.id)?.price ?? null;
-              calculateAssistantPrice(current, proposal.operation, proposal.value);
-            }
+        if (
+          proposal.value < 0 ||
+          proposal.value > 999_999_999_999.99
+        ) {
+          throw new Error("Mức giá thay đổi phải nằm trong giới hạn cho phép.");
+        }
+        if (proposal.value <= 0 && operation !== "set_price")
+          throw new Error("Giá trị thay đổi phải lớn hơn 0.");
+        if (operation?.endsWith("_percent") && proposal.value > 1000)
+          throw new Error("Tỷ lệ phần trăm vượt quá giới hạn.");
+        const priceLists = catalogPriceLists;
+        const categories = catalogCategories;
+        const categoryMatches = categoryQuery
+          ? matchCategoryQuery(categories, categoryQuery)
+          : impliedCategoryMatches;
+        const sourceMatches = sourceQuery
+          ? matchPriceListQuery(priceLists, sourceQuery)
+          : [];
+        const targetMatches = targetQueries.map((query) => ({
+          query,
+          matches: matchPriceListQuery(priceLists, query),
+        }));
+        const unresolvedTarget = targetMatches.find(
+          (entry) => entry.matches.length !== 1,
+        );
+        if (categoryQuery && categoryMatches.length > 1) {
+          assistantText = `Có nhiều danh mục cùng tên “${categoryQuery}”: ${categoryMatches.map((category) => categoryPath(category, categories)).join(", ")}. Bạn chọn đúng danh mục cần dùng nhé.`;
+        } else if (categoryQuery && categoryMatches.length === 0) {
+          assistantText = `Mình chưa tìm thấy danh mục khớp chính xác với “${categoryQuery}”. Bạn kiểm tra tên danh mục nhé.`;
+        } else if (unresolvedTarget) {
+          assistantText = unresolvedTarget.matches.length
+            ? `Có nhiều bảng giá khớp với “${unresolvedTarget.query}”. Bạn nêu rõ bảng giá đích cần cập nhật nhé.`
+            : `Mình chưa tìm thấy bảng giá “${unresolvedTarget.query}”. Bạn kiểm tra tên bảng giá nhé.`;
+        } else if (sourceQuery && sourceMatches.length !== 1) {
+          assistantText = sourceMatches.length
+            ? `Có nhiều bảng giá khớp với “${sourceQuery}”. Bạn chọn đúng bảng giá nguồn nhé.`
+            : `Mình chưa tìm thấy bảng giá nguồn “${sourceQuery}”. Bạn kiểm tra tên bảng giá nhé.`;
+        } else if (!priceLists.length) {
+          assistantText =
+            "Tài khoản hiện không xem được bảng giá đang hoạt động.";
+        } else {
+          const category = categoryMatches[0] ?? null;
+          const productQuery =
+            allProducts ||
+            (category &&
+              normalizeCatalogName(proposal.product_query) ===
+                normalizeCatalogName(category.name))
+              ? ""
+              : proposal.product_query;
+          const products = await findProducts(
+            client,
+            productQuery,
+            101,
+            false,
+            category?.id,
+          );
+          if (!products.length) {
+            assistantText = category
+              ? `Danh mục “${categoryPath(category, categories)}” chưa có hàng hóa đang kinh doanh.`
+              : `Mình chưa tìm thấy hàng hóa khớp với “${productQuery}”. Bạn thử tên hoặc SKU rõ hơn nhé.`;
+          } else if (products.length > 100) {
+            assistantText =
+              "Phạm vi khớp hơn 100 sản phẩm. Mỗi lần chỉ cập nhật tối đa 100 ô giá, bạn thu hẹp tên sản phẩm hoặc chọn một danh mục cụ thể nhé.";
+          } else {
+            const targetIds = targetMatches
+              .map((entry) => entry.matches[0]?.id)
+              .filter((id): id is string => Boolean(id));
+            const sourcePriceList = sourceMatches[0] ?? null;
+            action = await createAssistantAction(client, {
+              conversationId: activeConversationId,
+              ownerId: user.id,
+              requestId: requestKey,
+              kind: "price_update",
+              payload: {
+                operation,
+                value: proposal.value,
+                product_query: productQuery,
+                all_products: allProducts,
+                category_id: category?.id ?? null,
+                category_name: category
+                  ? categoryPath(category, categories)
+                  : null,
+                target_price_list_ids: targetIds,
+                source_price_list_id: sourcePriceList?.id ?? null,
+                source_price_list_query: sourceQuery,
+                products,
+                price_lists: priceLists,
+                truncated: false,
+              },
+            });
+            assistantText =
+              "Mình đã chuẩn bị đề xuất cập nhật giá. Rà soát hàng hóa, bảng giá đích và từng mức giá trong modal trước khi áp dụng.";
+            lastIntent = "price_update";
           }
-          action = await createAssistantAction(client, {
-            conversationId: activeConversationId,
-            ownerId: user.id,
-            requestId: requestKey,
-            kind: "price_update",
-            payload: {
-              operation: proposal.operation,
-              value: proposal.value,
-              product_query: productQuery,
-              all_products: allProducts,
-              products,
-              price_lists: priceLists,
-              truncated: products.length === 100,
-            },
-          });
-          assistantText = "Mình đã chuẩn bị đề xuất cập nhật giá. Hãy chọn hàng hóa, bảng giá và kiểm tra phần xem trước trước khi áp dụng.";
-          lastIntent = "price_update";
         }
       } catch (error) {
-        assistantText = error instanceof Error ? error.message : "Không chuẩn bị được đề xuất cập nhật giá.";
+        assistantText =
+          error instanceof Error
+            ? error.message
+            : "Không chuẩn bị được đề xuất cập nhật giá.";
       }
     }
   } else if (toolCall?.function.name === "propose_sales_order_draft") {
@@ -341,15 +701,20 @@ export async function POST(request: NextRequest) {
     if (!canCreateOrders) {
       assistantText = "Tài khoản của bạn chưa được cấp quyền tạo đơn bán.";
     } else if (!proposal) {
-      assistantText = "Mình chưa nhận diện đủ sản phẩm và số lượng. Bạn gửi lại danh sách theo dạng tên hàng và số lượng nhé.";
+      assistantText =
+        "Mình chưa nhận diện đủ sản phẩm và số lượng. Bạn gửi lại danh sách theo dạng tên hàng và số lượng nhé.";
     } else {
       try {
         const [priceLists, customers, ...productGroups] = await Promise.all([
           findPriceLists(client),
           findCustomers(client, proposal.customer_query),
-          ...proposal.items.map((item) => findProducts(client, item.product_query, 8)),
+          ...proposal.items.map((item) =>
+            findProducts(client, item.product_query, 8),
+          ),
         ]);
-        const missingItem = proposal.items.find((_, index) => !productGroups[index]?.length);
+        const missingItem = proposal.items.find(
+          (_, index) => !productGroups[index]?.length,
+        );
         if (missingItem) {
           assistantText = `Mình chưa tìm thấy “${missingItem.product_query}”. Bạn kiểm tra tên hàng rồi thử lại nhé.`;
         } else if (!priceLists.length) {
@@ -373,15 +738,207 @@ export async function POST(request: NextRequest) {
               note: proposal.note,
             },
           });
-          assistantText = "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
+          assistantText =
+            "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
           lastIntent = "order_draft";
         }
       } catch (error) {
-        assistantText = error instanceof Error ? error.message : "Không chuẩn bị được đơn nháp.";
+        assistantText =
+          error instanceof Error
+            ? error.message
+            : "Không chuẩn bị được đơn nháp.";
+      }
+    }
+  } else if (toolCall?.function.name === "lookup_inventory") {
+    const mode = args?.query_mode;
+    const productQuery =
+      typeof args?.product_query === "string" ? args.product_query.trim() : "";
+    const categoryQuery =
+      typeof args?.category_query === "string"
+        ? args.category_query.trim()
+        : "";
+    const threshold = args?.low_stock_threshold;
+    if (!canReadProducts) {
+      assistantText = "Tài khoản của bạn chưa được cấp quyền xem tồn kho.";
+    } else if (
+      mode === "low_stock" &&
+      (threshold === null ||
+        threshold === undefined ||
+        typeof threshold !== "number" ||
+        !Number.isFinite(threshold))
+    ) {
+      assistantText = "Bạn muốn xem hàng tồn thấp ở mức tồn tối đa bao nhiêu?";
+    } else if (mode === "product" && !productQuery) {
+      assistantText =
+        "Bạn muốn tra cứu tồn của sản phẩm hoặc combo nào? Gửi tên hoặc mã hàng nhé.";
+    } else {
+      try {
+        const categoryMatches = categoryQuery
+          ? matchCategoryQuery(catalogCategories, categoryQuery)
+          : [];
+        if (categoryQuery && categoryMatches.length > 1) {
+          assistantText = `Có nhiều danh mục cùng tên “${categoryQuery}”: ${categoryMatches.map((category) => categoryPath(category, catalogCategories)).join(", ")}. Bạn chọn đúng danh mục nhé.`;
+        } else if (categoryQuery && !categoryMatches.length) {
+          assistantText = `Mình chưa tìm thấy danh mục khớp chính xác với “${categoryQuery}”.`;
+        } else if (mode === "low_stock") {
+          let lowStockQuery = client
+            .from("products")
+            .select("id,sku,name,unit,stock,kind,is_active,category_id")
+            .eq("is_active", true)
+            .eq("kind", "product")
+            .lte("stock", threshold as number)
+            .order("stock", { ascending: true })
+            .limit(101);
+          if (categoryMatches[0])
+            lowStockQuery = lowStockQuery.eq(
+              "category_id",
+              categoryMatches[0].id,
+            );
+          const { data: lowStockRows, error: lowStockError } =
+            await lowStockQuery;
+          if (lowStockError)
+            throw new Error("Không tải được danh sách tồn kho.");
+          const matches = (lowStockRows ?? []) as Array<{
+            sku: string;
+            name: string;
+            unit: string;
+            stock: number;
+          }>;
+          if (matches.length > 100) {
+            assistantText =
+              "Có hơn 100 mặt hàng dưới ngưỡng này. Hãy chọn một danh mục để thu hẹp kết quả.";
+          } else if (!matches.length) {
+            assistantText = `Không có hàng hóa nào có tồn kho từ ${formatInventoryQuantity(threshold as number)} trở xuống${categoryMatches[0] ? ` trong danh mục “${categoryPath(categoryMatches[0], catalogCategories)}”` : ""}.`;
+          } else {
+            assistantText = `Có ${matches.length} mặt hàng có tồn kho từ ${formatInventoryQuantity(threshold as number)} trở xuống${categoryMatches[0] ? ` trong danh mục “${categoryPath(categoryMatches[0], catalogCategories)}”` : ""}:\n${matches.map((item) => `• ${item.name} (${item.sku}): ${formatInventoryQuantity(Number(item.stock))} ${item.unit}`).join("\n")}`;
+          }
+          lastIntent = "inventory_lookup";
+        } else if (mode !== "product") {
+          assistantText =
+            "Mình chưa rõ bạn muốn tra cứu một mặt hàng hay lọc hàng tồn thấp. Bạn nói rõ thêm nhé.";
+        } else {
+          const products = await findProducts(client, productQuery, 8, true);
+          if (!products.length) {
+            assistantText = `Mình chưa tìm thấy sản phẩm hoặc combo “${productQuery}”.`;
+          } else {
+            const exact = products.filter(
+              (product) =>
+                product.name.toLocaleLowerCase("vi") ===
+                  productQuery.toLocaleLowerCase("vi") ||
+                product.sku.toLocaleLowerCase("vi") ===
+                  productQuery.toLocaleLowerCase("vi"),
+            );
+            const matches = exact.length === 1 ? exact : products;
+            if (matches.length !== 1) {
+              assistantText = `Mình tìm thấy một số mặt hàng khớp. Bạn chọn đúng sản phẩm cần tra cứu nhé:\n${matches
+                .slice(0, 6)
+                .map((product) => `• ${product.name} (${product.sku})`)
+                .join("\n")}`;
+            } else {
+              const product = matches[0];
+              const historyProductIds =
+                product.kind === "combo"
+                  ? (product.bundle_items ?? [])
+                      .slice(0, 20)
+                      .map((item) => ({ id: item.product_id, name: item.name }))
+                  : [{ id: product.id, name: product.name }];
+              const movementResults: Array<
+                Array<Record<string, unknown> & { productName: string }>
+              > = await Promise.all(
+                historyProductIds.map(async (item) => {
+                  const result = await client.rpc(
+                    "get_product_inventory_history_page",
+                    {
+                      p_product_id: item.id,
+                      p_page: 1,
+                      p_page_size: 5,
+                      p_from: null,
+                      p_to: null,
+                    },
+                  );
+                  if (result.error) return [];
+                  const rows =
+                    (
+                      result.data as {
+                        rows?: Array<Record<string, unknown>>;
+                      } | null
+                    )?.rows ?? [];
+                  return rows.map((row) => ({
+                    ...row,
+                    productName: item.name,
+                  }));
+                }),
+              );
+              const movements = movementResults
+                .flat()
+                .sort((left, right) =>
+                  String(right.created_at).localeCompare(
+                    String(left.created_at),
+                  ),
+                )
+                .slice(0, 5);
+              const movementText = movements.length
+                ? movements
+                    .map((movement) => {
+                      const change = Number(movement.quantity_change);
+                      const sign = change > 0 ? "+" : "";
+                      const date = new Intl.DateTimeFormat("vi-VN", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      }).format(new Date(String(movement.created_at)));
+                      const sourceName =
+                        product.kind === "combo"
+                          ? `${movement.productName}: `
+                          : "";
+                      const after =
+                        movement.stock_after === null ||
+                        movement.stock_after === undefined
+                          ? ""
+                          : `, tồn sau ${formatInventoryQuantity(Number(movement.stock_after))}`;
+                      return `• ${date} · ${sourceName}${String(movement.reason)} ${sign}${formatInventoryQuantity(change)}${after}`;
+                    })
+                    .join("\n")
+                : "Chưa có lịch sử biến động gần đây.";
+              if (product.kind === "combo") {
+                const components = product.bundle_items ?? [];
+                if (!components.length) {
+                  assistantText = `Combo ${product.name} (${product.sku}) chưa có công thức thành phần nên chưa tính được số combo có thể bán.\n\nBiến động thành phần:\n${movementText}`;
+                } else {
+                  const capacities = components.map((component) => ({
+                    ...component,
+                    capacity: Math.max(
+                      0,
+                      Math.floor(
+                        Number(component.stock) /
+                          Number(component.quantity_per_bundle),
+                      ),
+                    ),
+                  }));
+                  const sellable = Math.min(
+                    ...capacities.map((component) => component.capacity),
+                  );
+                  const limiter = capacities.find(
+                    (component) => component.capacity === sellable,
+                  )!;
+                  assistantText = `Tồn combo ${product.name} (${product.sku}) được tính theo thành phần. Có thể bán ước tính ${formatInventoryQuantity(sellable)} combo. Thành phần giới hạn là ${limiter.name}, hiện có ${formatInventoryQuantity(limiter.stock)} ${limiter.unit}, cần ${formatInventoryQuantity(limiter.quantity_per_bundle)} ${limiter.unit} mỗi combo.\n\nBiến động thành phần gần đây:\n${movementText}`;
+                }
+              } else {
+                assistantText = `Tồn hiện tại của ${product.name} (${product.sku}) là ${formatInventoryQuantity(Number(product.stock))} ${product.unit}.\n\nBiến động gần đây:\n${movementText}`;
+              }
+            }
+          }
+          lastIntent = "inventory_lookup";
+        }
+      } catch (error) {
+        assistantText =
+          error instanceof Error
+            ? error.message
+            : "Không tra cứu được tồn kho.";
       }
     }
   } else if (!assistantText) {
-    assistantText = "Mình có thể hỗ trợ tìm hiểu phần mềm, chuẩn bị cập nhật giá bán hoặc điền đơn nháp. Bạn mô tả việc cần làm nhé.";
+    assistantText =
+      "Mình có thể hỗ trợ tìm hiểu phần mềm, chuẩn bị cập nhật giá, tra cứu tồn kho hoặc điền đơn nháp. Bạn mô tả việc cần làm nhé.";
   }
 
   const metadata = action ? { actionId: action.id } : {};
@@ -398,7 +955,10 @@ export async function POST(request: NextRequest) {
     .select("id,conversation_id,role,content,metadata,request_id,created_at")
     .single();
   if (saveMessageError || !savedMessage) {
-    return NextResponse.json({ error: "Không lưu được phản hồi trợ lý." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Không lưu được phản hồi trợ lý." },
+      { status: 500 },
+    );
   }
 
   const nextContext = {

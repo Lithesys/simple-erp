@@ -31,10 +31,10 @@ export type Permission =
   | "products.archive"
   | "products.cost.read"
   | "price_lists.manage"
-    | "print_templates.read"
-    | "print_templates.create"
-    | "print_templates.update"
-    | "print_templates.delete"
+  | "print_templates.read"
+  | "print_templates.create"
+  | "print_templates.update"
+  | "print_templates.delete"
   | "accounts.manage"
   | "roles.manage"
   | "activity_history.read";
@@ -47,9 +47,17 @@ export type Product = {
   stock: number;
   kind?: "product" | "combo";
   is_active: boolean;
+  category_id?: string | null;
+  category_name?: string | null;
   product_prices: { price_list_id: string; price: number }[];
   product_costs?: { cost: number } | null;
   bundle_items?: ProductBundleItem[];
+};
+
+export type ProductCategory = {
+  id: string;
+  name: string;
+  parent_id: string | null;
 };
 
 export type ProductBundleItem = {
