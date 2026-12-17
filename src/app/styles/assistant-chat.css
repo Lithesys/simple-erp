@@ -743,48 +743,90 @@
   background: var(--surface);
 }
 
-.assistant-order-lines {
+.assistant-order-items {
   display: grid;
-  gap: 10px;
+  min-width: 0;
+  gap: 8px;
 }
 
-.assistant-order-line {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+.assistant-order-items .order-detail-items-summary {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-panel-subtle);
   background: var(--surface-subtle);
-}
-
-.assistant-order-line-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.assistant-order-line-top > strong {
-  padding-top: 4px;
-}
-
-.assistant-quantity-field {
-  width: 112px;
-  flex: 0 0 auto;
-}
-
-.assistant-order-line-price {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: -3px 0 0;
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.assistant-order-items .order-detail-items-summary strong,
+.assistant-order-items .order-detail-items-summary b {
+  color: var(--text-primary);
+}
+
+.assistant-order-lines {
+  max-height: min(42vh, 420px);
+}
+
+.assistant-action-dialog .assistant-order-lines .purchase-line {
+  grid-template-columns: minmax(0, 1.45fr) 72px minmax(118px, 0.9fr) minmax(
+      128px,
+      1fr
+    ) 40px;
+  gap: 8px;
+  padding: 9px 10px;
+}
+
+.assistant-order-lines .assistant-order-product {
+  gap: 5px;
+  overflow: visible;
+  white-space: normal;
+}
+
+.assistant-order-product > strong {
+  overflow-wrap: anywhere;
+}
+
+.assistant-order-line > .app-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.assistant-order-product .assistant-field {
   font-size: var(--font-size-xs);
 }
 
-.assistant-order-line-price strong {
-  color: var(--text-primary);
+.assistant-order-product .assistant-field select.field {
+  min-width: 0;
+  min-height: 34px;
+}
+
+.assistant-order-product small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--weight-regular);
+}
+
+.assistant-order-quantity .field {
+  padding-inline: 6px;
   text-align: right;
+}
+
+.assistant-order-unit-price {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: normal;
+}
+
+.assistant-order-line-total {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .assistant-order-subtotal {
@@ -922,6 +964,47 @@
   .assistant-dialog-footer .app-button {
     min-height: var(--control-height-touch);
   }
+
+  .assistant-action-dialog .assistant-order-lines .purchase-line {
+    grid-template-columns: minmax(0, 1fr) 72px 44px;
+    gap: 7px;
+    padding: 9px 8px;
+  }
+
+  .assistant-action-dialog .assistant-order-lines .purchase-line-header {
+    display: none;
+  }
+
+  .assistant-order-product {
+    grid-column: 1 / -1;
+  }
+
+  .assistant-order-quantity {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .assistant-order-unit-price {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .assistant-order-line-total {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    text-align: left;
+  }
+
+  .assistant-order-line > .app-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    grid-column: 3;
+    grid-row: 2 / 4;
+    align-self: center;
+  }
 }
 
 @media (max-width: 440px) {
@@ -947,14 +1030,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    text-align: left;
-  }
-
-  .assistant-order-line-price {
-    flex-direction: column;
-  }
-
-  .assistant-order-line-price strong {
     text-align: left;
   }
 }

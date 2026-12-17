@@ -26,6 +26,22 @@ export type OrderProposal = {
   note: string;
 };
 
+export function partitionAvailableItems<TItem, TCandidate>(
+  items: readonly TItem[],
+  candidateGroups: readonly (readonly TCandidate[])[],
+) {
+  const available: Array<{ item: TItem; candidates: TCandidate[] }> = [];
+  const missing: TItem[] = [];
+
+  items.forEach((item, index) => {
+    const candidates = [...(candidateGroups[index] ?? [])];
+    if (candidates.length) available.push({ item, candidates });
+    else missing.push(item);
+  });
+
+  return { available, missing };
+}
+
 export function isExplicitAllProductsRequest(text: string) {
   return /(?:tất cả|toàn bộ|mọi)(?:\s+(?:các|những))?\s+(?:hàng hóa|sản phẩm|mặt hàng)(?:\s+(?:trong kho|hiện có))?\b/i.test(
     text,

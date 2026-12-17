@@ -4,6 +4,7 @@ import {
   inferExactCategoryFromAllKindsRequest,
   normalizeOrderProposal,
   normalizePriceProposal,
+  partitionAvailableItems,
 } from "./proposals";
 
 describe("assistant proposal validation", () => {
@@ -95,5 +96,29 @@ describe("assistant proposal validation", () => {
     expect(
       normalizeOrderProposal({ customer_query: "", items: [], note: "" }),
     ).toBeNull();
+  });
+
+  it("keeps matched order lines and reports missing lines separately", () => {
+    const items = [
+      { product_query: "Huda cao TT", quantity: 20 },
+      { product_query: "bò húc", quantity: 10 },
+      { product_query: "ken", quantity: 10 },
+    ];
+    const firstCandidate = { id: "huda" };
+    const lastCandidate = { id: "ken" };
+
+    expect(
+      partitionAvailableItems(items, [[firstCandidate], [], [lastCandidate]]),
+    ).toEqual({
+      available: [
+        { item: items[0], candidates: [firstCandidate] },
+        { item: items[2], candidates: [lastCandidate] },
+      ],
+      missing: [items[1]],
+    });
+    expect(partitionAvailableItems(items, [[], [], []])).toEqual({
+      available: [],
+      missing: items,
+    });
   });
 });

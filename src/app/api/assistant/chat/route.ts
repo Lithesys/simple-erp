@@ -11,7 +11,9 @@ import {
   isExplicitAllProductsRequest,
   normalizeOrderProposal,
   normalizePriceProposal,
+  partitionAvailableItems,
 } from "@/lib/assistant/proposals";
+import { scopeAssistantConversationContext } from "@/lib/assistant/context";
 import {
   categoryPath,
   findProductCategories,
@@ -254,7 +256,7 @@ function systemPrompt(input: {
       (input.categoryNames.join(" | ") || "không có dữ liệu"),
     "Catalog bảng giá: " +
       (input.priceListNames.join(" | ") || "không có dữ liệu"),
-    `Ngữ cảnh lưu của hội thoại hiện tại: ý định gần nhất ${input.lastIntent || "conversation"}; trạng thái thao tác gần nhất ${input.lastActionStatus || "none"}. Tiếp tục theo câu người dùng mới và hội thoại này.`,
+    `Ngữ cảnh chỉ thuộc hội thoại hiện tại: ý định gần nhất ${input.lastIntent || "conversation"}; trạng thái thao tác gần nhất ${input.lastActionStatus || "none"}. Chỉ dùng các tin nhắn được gửi kèm của hội thoại này. Không lấy thông tin, sản phẩm, khách hàng hoặc yêu cầu còn thiếu từ hội thoại khác.`,
     "Bạn có thể hướng dẫn cách dùng phần mềm ở mức tổng quát. Không tự nhận đã thay đổi dữ liệu.",
     input.canUpdatePrices
       ? "Cập nhật giá luôn chỉ tạo bản xem trước để người dùng rà soát và xác nhận. Dùng source_plus_amount khi giá đích được tính từ một bảng giá nguồn, ví dụ 'cao hơn 500 đồng so với giá sỉ' nghĩa là giá nguồn + 500. Dùng increase_amount khi người dùng yêu cầu cộng tiền vào giá đích hiện tại, ví dụ 'thêm 500 đồng vào các giá chung, chở đi hiện tại'. Không hoán đổi hai ý định này. Nếu thiếu giá trị, phạm vi sản phẩm/category, hoặc giá nguồn thì hãy hỏi trước khi gọi tool. Nếu category_query có giá trị thì all_products phải false. 'Tất cả các loại thuốc lá' là một category khớp tên chính xác và chỉ áp dụng cho category đó. Chỉ bật all_products khi yêu cầu rõ toàn bộ catalog sản phẩm và không nêu category. Gọi propose_price_update khi đủ dữ kiện."
@@ -358,6 +360,7 @@ export async function POST(request: NextRequest) {
       activeConversationId = conversation.id;
     }
   }
+  context = scopeAssistantConversationContext(context, activeConversationId);
 
   const { data: existingUserMessage } = await client
     .from("assistant_messages")
@@ -410,10 +413,25 @@ export async function POST(request: NextRequest) {
     .eq("request_id", requestKey)
     .maybeSingle();
   if (previousAction) {
+    const priorPayload = (previousAction.payload ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const missingItems = Array.isArray(priorPayload.missing_items)
+      ? priorPayload.missing_items.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [];
     const priorText =
       previousAction.kind === "price_update"
         ? "Mình đã chuẩn bị đề xuất cập nhật giá. Hãy chọn hàng hóa, bảng giá và kiểm tra phần xem trước trước khi áp dụng."
-        : "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
+        : missingItems.length > 0
+          ? `Mình đã chuẩn bị đơn nháp với các mặt hàng tìm thấy. Đã bỏ qua mặt hàng không tìm thấy: ${missingItems
+              .map((item) => `“${item}”`)
+              .join(
+                ", ",
+              )}. Chọn khách hàng, bảng giá và rà soát đơn trước khi mở POS.`
+          : "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
     const { data: recoveredMessage, error } = await client
       .from("assistant_messages")
       .insert({
@@ -712,18 +730,28 @@ export async function POST(request: NextRequest) {
             findProducts(client, item.product_query, 8),
           ),
         ]);
-        const missingItem = proposal.items.find(
-          (_, index) => !productGroups[index]?.length,
+        const { available, missing } = partitionAvailableItems(
+          proposal.items,
+          productGroups,
         );
-        if (missingItem) {
-          assistantText = `Mình chưa tìm thấy “${missingItem.product_query}”. Bạn kiểm tra tên hàng rồi thử lại nhé.`;
+        lastIntent = "order_draft";
+        if (!available.length) {
+          assistantText = `Mình chưa tìm thấy ${missing
+            .map((item) => `“${item.product_query}”`)
+            .join(
+              ", ",
+            )}, nên chưa thể tạo đơn nháp. Bạn kiểm tra lại tên hàng nhé.`;
         } else if (!priceLists.length) {
-          assistantText = "Chưa có bảng giá hoạt động để điền đơn nháp.";
+          assistantText = missing.length
+            ? `Chưa có bảng giá hoạt động để điền đơn nháp. Không tìm thấy mặt hàng: ${missing
+                .map((item) => `“${item.product_query}”`)
+                .join(", ")}.`
+            : "Chưa có bảng giá hoạt động để điền đơn nháp.";
         } else {
-          const orderItems = proposal.items.map((item, index) => ({
+          const orderItems = available.map(({ item, candidates }) => ({
             search: item.product_query,
             quantity: item.quantity,
-            candidates: productGroups[index],
+            candidates,
           }));
           action = await createAssistantAction(client, {
             conversationId: activeConversationId,
@@ -734,13 +762,18 @@ export async function POST(request: NextRequest) {
               customer_query: proposal.customer_query,
               customers,
               items: orderItems,
+              missing_items: missing.map((item) => item.product_query),
               price_lists: priceLists,
               note: proposal.note,
             },
           });
-          assistantText =
-            "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
-          lastIntent = "order_draft";
+          assistantText = missing.length
+            ? `Mình đã chuẩn bị đơn nháp với ${available.length} dòng hàng tìm thấy. Đã bỏ qua mặt hàng không tìm thấy: ${missing
+                .map((item) => `“${item.product_query}”`)
+                .join(
+                  ", ",
+                )}. Chọn khách hàng, bảng giá và rà soát đơn trước khi mở POS.`
+            : "Mình đã chuẩn bị nội dung đơn nháp. Chọn khách hàng, bảng giá và rà soát từng sản phẩm trước khi mở POS.";
         }
       } catch (error) {
         assistantText =
@@ -964,6 +997,7 @@ export async function POST(request: NextRequest) {
   const nextContext = {
     ...context,
     version: 1,
+    conversationId: activeConversationId,
     lastIntent,
     lastRequestId: requestKey,
     lastActionId: action?.id ?? context.lastActionId ?? null,

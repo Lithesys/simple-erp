@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { ModalLayer } from "@/components/modal-layer";
+import { NumberInputField } from "@/components/number-input-field";
 import type { PosOrderValues } from "@/components/pos-order-tabs-context";
 import type { AssistantAction } from "@/lib/assistant/types";
+import { formatQuantity } from "@/lib/format";
 import {
   calculateAssistantPrice,
   type PriceOperation,
@@ -531,10 +533,15 @@ export function AssistantOrderDraftDialog({
     customer_query?: string;
     customers?: Customer[];
     items?: OrderItemProposal[];
+    missing_items?: string[];
     price_lists?: PriceList[];
     note?: string;
   };
   const items = useMemo(() => payload.items ?? [], [payload.items]);
+  const missingItems = useMemo(
+    () => payload.missing_items ?? [],
+    [payload.missing_items],
+  );
   const priceLists = useMemo(
     () => payload.price_lists ?? [],
     [payload.price_lists],
@@ -574,6 +581,9 @@ export function AssistantOrderDraftDialog({
       items.map((item, index) => [index, String(item.quantity)]),
     ),
   );
+  const [excludedItems, setExcludedItems] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -583,18 +593,20 @@ export function AssistantOrderDraftDialog({
     customers.find((candidate) => candidate.id === customerId) ?? null;
   const selectedLines = useMemo(
     () =>
-      items.map((item, index) => {
-        const product =
-          item.candidates.find(
-            (candidate) => candidate.id === selectedProducts[index],
-          ) ?? null;
-        const quantity = Number(quantities[index]);
-        const price = product?.product_prices.find(
-          (entry) => entry.price_list_id === listId,
-        )?.price;
-        return { product, quantity, price };
-      }),
-    [items, listId, quantities, selectedProducts],
+      items
+        .map((item, index) => {
+          const product =
+            item.candidates.find(
+              (candidate) => candidate.id === selectedProducts[index],
+            ) ?? null;
+          const quantity = Number(quantities[index]);
+          const price = product?.product_prices.find(
+            (entry) => entry.price_list_id === listId,
+          )?.price;
+          return { index, item, product, quantity, price };
+        })
+        .filter((line) => !excludedItems.has(line.index)),
+    [excludedItems, items, listId, quantities, selectedProducts],
   );
   const valid =
     Boolean(listId) &&
@@ -730,93 +742,136 @@ export function AssistantOrderDraftDialog({
               Khách lẻ.
             </p>
           )}
+          {missingItems.length > 0 && (
+            <p className="assistant-inline-notice" role="status">
+              Đã bỏ qua mặt hàng không tìm thấy trong danh mục hàng hóa:{" "}
+              {missingItems.map((item) => `“${item}”`).join(", ")}.
+            </p>
+          )}
           <section
-            className="assistant-selection-group"
+            className="order-detail-items order-edit-items assistant-order-items"
             aria-labelledby="assistant-order-items-title"
           >
-            <div className="assistant-selection-heading">
-              <h3 id="assistant-order-items-title">Sản phẩm</h3>
-              <span>{items.length} dòng</span>
+            <div className="order-detail-items-summary">
+              <strong id="assistant-order-items-title">
+                Sản phẩm · {selectedLines.length} dòng
+              </strong>
+              <span>
+                Tổng số lượng{" "}
+                <b>
+                  {formatQuantity(
+                    selectedLines.reduce(
+                      (sum, line) =>
+                        sum +
+                        (Number.isFinite(line.quantity) ? line.quantity : 0),
+                      0,
+                    ),
+                  )}
+                </b>
+              </span>
             </div>
-            <div className="assistant-order-lines">
-              {items.map((item, index) => {
-                const selected = item.candidates.find(
-                  (candidate) => candidate.id === selectedProducts[index],
-                );
-                const price = selected?.product_prices.find(
-                  (entry) => entry.price_list_id === listId,
-                )?.price;
+            <div className="purchase-lines order-edit-lines assistant-order-lines">
+              <div
+                className="purchase-line purchase-line-header"
+                aria-hidden="true"
+              >
+                <span>SẢN PHẨM</span>
+                <span>SL</span>
+                <span>ĐƠN GIÁ</span>
+                <span>THÀNH TIỀN</span>
+                <span></span>
+              </div>
+              {selectedLines.map((line) => {
+                const { item, index, product, quantity, price } = line;
                 return (
                   <div
-                    className="assistant-order-line"
+                    className="purchase-line assistant-order-line"
                     key={`${item.search}-${index}`}
                   >
-                    <div className="assistant-order-line-top">
+                    <div className="purchase-product-name assistant-order-product">
                       <strong>{item.search}</strong>
-                      <label className="assistant-field assistant-quantity-field">
-                        <span>Số lượng</span>
-                        <AppInput
-                          type="number"
-                          min="0.001"
-                          max="100000"
-                          step="0.001"
-                          value={quantities[index] ?? ""}
+                      <label className="assistant-field">
+                        <span>Chọn hàng hóa</span>
+                        <select
+                          className="field"
+                          value={selectedProducts[index] ?? ""}
                           disabled={busy}
                           onChange={(event) =>
-                            setQuantities((current) => ({
+                            setSelectedProducts((current) => ({
                               ...current,
                               [index]: event.target.value,
                             }))
                           }
-                        />
+                        >
+                          <option value="">Chọn hàng hóa phù hợp</option>
+                          {item.candidates.map((candidate) => {
+                            const hasPrice = candidate.product_prices.some(
+                              (entry) => entry.price_list_id === listId,
+                            );
+                            const canSell = hasSellableBundleItems(candidate);
+                            return (
+                              <option
+                                value={candidate.id}
+                                key={candidate.id}
+                                disabled={!hasPrice || !canSell}
+                              >
+                                {candidate.name} · {candidate.sku}
+                                {!canSell
+                                  ? " · Combo chưa đủ thành phần"
+                                  : hasPrice
+                                    ? ""
+                                    : " · Chưa có giá"}
+                              </option>
+                            );
+                          })}
+                        </select>
                       </label>
+                      <small>
+                        {product
+                          ? `${product.sku} · ${product.unit}`
+                          : "Chưa chọn hàng hóa"}
+                      </small>
                     </div>
-                    <label className="assistant-field">
-                      <span>Chọn hàng hóa</span>
-                      <select
-                        className="field"
-                        value={selectedProducts[index] ?? ""}
+                    <div className="purchase-quantity assistant-order-quantity">
+                      <NumberInputField
+                        ariaLabel={`Số lượng ${item.search}`}
+                        min={0.001}
+                        step={0.001}
+                        value={quantity}
                         disabled={busy}
-                        onChange={(event) =>
-                          setSelectedProducts((current) => ({
+                        onChange={(value) =>
+                          setQuantities((current) => ({
                             ...current,
-                            [index]: event.target.value,
+                            [index]: String(value),
                           }))
                         }
-                      >
-                        <option value="">Chọn hàng hóa phù hợp</option>
-                        {item.candidates.map((candidate) => {
-                          const hasPrice = candidate.product_prices.some(
-                            (entry) => entry.price_list_id === listId,
-                          );
-                          const canSell = hasSellableBundleItems(candidate);
-                          return (
-                            <option
-                              value={candidate.id}
-                              key={candidate.id}
-                              disabled={!hasPrice || !canSell}
-                            >
-                              {candidate.name} · {candidate.sku}
-                              {!canSell
-                                ? " · Combo chưa đủ thành phần"
-                                : hasPrice
-                                  ? ""
-                                  : " · Chưa có giá"}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </label>
-                    <p className="assistant-order-line-price">
-                      {selected
-                        ? `${selected.sku} · ${selected.unit}`
-                        : "Chưa chọn hàng hóa"}
-                      <strong>
-                        {price === undefined
-                          ? "Chưa có giá trong bảng giá"
-                          : `${formatVnd(price)} / ${selected?.unit}`}
-                      </strong>
-                    </p>
+                      />
+                    </div>
+                    <div className="purchase-cost assistant-order-unit-price">
+                      {price === undefined
+                        ? "Chưa có giá"
+                        : `${formatVnd(price)} / ${product?.unit}`}
+                    </div>
+                    <div className="purchase-line-total assistant-order-line-total">
+                      {price === undefined || !Number.isFinite(quantity)
+                        ? "—"
+                        : formatVnd(price * quantity)}
+                    </div>
+                    <AppButton
+                      variant="danger"
+                      type="button"
+                      iconOnly
+                      title="Bỏ mặt hàng khỏi đơn nháp"
+                      aria-label={`Bỏ ${item.search} khỏi đơn nháp`}
+                      disabled={busy}
+                      onClick={() =>
+                        setExcludedItems((current) =>
+                          new Set(current).add(index),
+                        )
+                      }
+                    >
+                      <Trash2 size={16} />
+                    </AppButton>
                   </div>
                 );
               })}

@@ -219,6 +219,11 @@ export function AssistantChat({ userName }: { userName: string }) {
       if (busy || loadingConversation) return;
       setLoadingConversation(true);
       setError("");
+      setConversationId(null);
+      setMessages([]);
+      setActions({});
+      setInput("");
+      retryRef.current = null;
       try {
         const result = await requestJson<{
           conversation: AssistantConversationSummary;

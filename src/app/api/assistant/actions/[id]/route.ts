@@ -4,6 +4,7 @@ import {
   calculateAssistantPrice,
   type PriceOperation,
 } from "@/lib/assistant/price";
+import { scopeAssistantConversationContext } from "@/lib/assistant/context";
 import {
   getAssistantSession,
   hasPermission,
@@ -334,7 +335,10 @@ async function updateConversationContext(
     .eq("id", conversationId)
     .eq("owner_id", ownerId)
     .maybeSingle();
-  const context = (data?.context as Record<string, unknown>) || { version: 1 };
+  const context = scopeAssistantConversationContext(
+    data?.context,
+    conversationId,
+  );
   await client
     .from("assistant_conversations")
     .update({
