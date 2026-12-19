@@ -197,6 +197,9 @@
 .product-filters > .filter-group + .filter-group {
   margin-top: var(--form-field-gap);
 }
+.product-filters > .form-label + .filter-group {
+  margin-top: var(--form-field-gap);
+}
 
 .product-results {
   min-width: 0;
