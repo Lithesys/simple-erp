@@ -2201,7 +2201,6 @@ export function ProductManagement({
             <LabelActionHeader
               label="Danh mục"
               htmlFor="product-category-filter"
-              info="Chọn đúng danh mục đã gán cho hàng hóa. Danh mục cha không tự bao gồm danh mục con."
               action={
                 canCreate || canUpdate
                   ? {
