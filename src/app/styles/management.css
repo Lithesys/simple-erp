@@ -134,10 +134,6 @@ body {
 .debt-filter-panel .form-label {
   min-width: 0;
 }
-.debt-summary-hint {
-  margin: -6px 0 0;
-  font-size: var(--font-size-xs);
-}
 .debt-workspace .field {
   background: var(--surface) !important;
 }

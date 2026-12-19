@@ -17,6 +17,7 @@ import { createClient } from "@/lib/data/client";
 import { todayLocal } from "@/lib/format";
 import { formatQuantity } from "@/lib/format";
 import { AppButton } from "@/components/app-button";
+import { LabelActionHeader } from "@/components/label-action-header";
 import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { AppPagination } from "@/components/app-pagination";
@@ -1118,33 +1119,20 @@ export function DebtManagement({
             />
           </div>
           <div className="form-label">
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                // marginBottom: 5,
-              }}
-            >
-              <label htmlFor="debt-filter-item">Loại nợ</label>
-              {(canUpdate || canDelete) && (
-                <AppButton
-                  variant="ghost"
-                  type="button"
-                  aria-label="Quản lý loại nợ"
-                  title="Quản lý loại nợ"
-                  style={{
-                    color: "var(--primary)",
-                    minHeight: 19,
-                    padding: "3px",
-                    borderRadius: "var(--radius-sm)",
-                  }}
-                  onClick={() => setTypeManagerOpen(true)}
-                >
-                  <Settings2 size={12} style={{ width: 12, height: 12 }} />
-                </AppButton>
-              )}
-            </div>
+            <LabelActionHeader
+              label="Loại nợ"
+              htmlFor="debt-filter-item"
+              info="Số dư được tổng hợp theo từng khách hàng và loại nợ."
+              action={
+                canUpdate || canDelete
+                  ? {
+                      ariaLabel: "Quản lý loại nợ",
+                      icon: <Settings2 size={14} aria-hidden="true" />,
+                      onClick: () => setTypeManagerOpen(true),
+                    }
+                  : undefined
+              }
+            />
             <AppSelect
               id="debt-filter-item"
               ariaLabel="Lọc theo loại nợ"
@@ -1163,11 +1151,6 @@ export function DebtManagement({
               showSearchIcon={false}
             />
           </div>
-          {canReport && (
-            <p className="muted debt-summary-hint">
-              Số dư được tổng hợp theo từng khách hàng và loại nợ.
-            </p>
-          )}
           <div className="form-label">
             <label htmlFor="debt-search">Tìm khoản nợ</label>
             <SearchInputField

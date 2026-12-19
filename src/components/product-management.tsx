@@ -1,24 +1,32 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { LabelActionHeader } from "@/components/label-action-header";
 import { AppInput } from "@/components/app-input";
 import { StatusBadge } from "@/components/status-badge";
 import { AppTable } from "@/components/app-table";
 import { FilterPanel } from "@/components/filter-panel";
 import { mergeClassNames } from "@/lib/class-names";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Tag,
   Pencil,
   Plus,
   X,
   Boxes,
   Download,
   RotateCcw,
+  Settings2,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
@@ -26,7 +34,7 @@ import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
 import { productCost } from "@/lib/products";
 import type { PriceList, Product, ProductCategory } from "@/lib/types";
-import { AppSelect } from "@/components/app-select";
+import { AppSelect, type AppSelectOption } from "@/components/app-select";
 import { DateRangeInput } from "@/components/date-range-input";
 import { NumberInputField } from "@/components/number-input-field";
 import { SearchInputField } from "@/components/search-input-field";
@@ -337,6 +345,7 @@ export function ProductManagement({
   const [stockFilter, setStockFilter] = useState<
     "all" | "in-stock" | "out-of-stock"
   >("all");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [businessStatusFilter, setBusinessStatusFilter] =
     useState<ProductStatusFilter>("active");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -463,6 +472,13 @@ export function ProductManagement({
           ? params.get("stock")
           : "all"
       ) as "all" | "in-stock" | "out-of-stock";
+      const requestedCategoryFilter = params.get("category") || "";
+      const initialCategoryFilter =
+        /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+          requestedCategoryFilter,
+        )
+          ? requestedCategoryFilter
+          : "";
       const initialBusinessStatusFilter = (
         ["active", "inactive", "all"].includes(params.get("status") || "")
           ? params.get("status")
@@ -488,6 +504,7 @@ export function ProductManagement({
       setSearch(initialSearch);
       setAppliedSearch(initialSearch);
       setStockFilter(initialStockFilter);
+      setCategoryFilter(initialCategoryFilter);
       setBusinessStatusFilter(initialBusinessStatusFilter);
       setSort(initialSort);
       try {
@@ -507,6 +524,7 @@ export function ProductManagement({
               initialSize,
               initialSearch,
               initialStockFilter,
+              initialCategoryFilter,
               initialBusinessStatusFilter,
               initialSort?.key,
               initialSort?.direction,
@@ -516,6 +534,7 @@ export function ProductManagement({
               const pageResult = await supabase.rpc("get_products_page", {
                 p_query: initialSearch,
                 p_stock_filter: initialStockFilter,
+                p_category_id: initialCategoryFilter || null,
                 p_page: initialPage,
                 p_page_size: initialSize,
                 p_sort: initialSort?.key || "name",
@@ -592,6 +611,7 @@ export function ProductManagement({
               "products-summary",
               initialSearch,
               initialStockFilter,
+              initialCategoryFilter,
               initialBusinessStatusFilter,
               canViewCost,
             ],
@@ -599,6 +619,7 @@ export function ProductManagement({
               const result = await supabase.rpc("get_products_page_summary", {
                 p_query: initialSearch,
                 p_stock_filter: initialStockFilter,
+                p_category_id: initialCategoryFilter || null,
                 p_status_filter: initialBusinessStatusFilter,
               });
               if (result.error) throw result.error;
@@ -774,12 +795,14 @@ export function ProductManagement({
     nextStockFilter = stockFilter,
     nextSort = sort,
     nextBusinessStatusFilter = businessStatusFilter,
+    nextCategoryFilter = categoryFilter,
   ) {
     setPage(nextPage);
     setSize(nextSize);
     setSearch(nextSearch);
     setAppliedSearch(nextSearch);
     setStockFilter(nextStockFilter);
+    setCategoryFilter(nextCategoryFilter);
     setBusinessStatusFilter(nextBusinessStatusFilter);
     const params = new URLSearchParams(window.location.search);
     if (nextPage > 1) params.set("page", String(nextPage));
@@ -790,6 +813,8 @@ export function ProductManagement({
     else params.delete("q");
     if (nextStockFilter !== "all") params.set("stock", nextStockFilter);
     else params.delete("stock");
+    if (nextCategoryFilter) params.set("category", nextCategoryFilter);
+    else params.delete("category");
     if (nextBusinessStatusFilter !== "active")
       params.set("status", nextBusinessStatusFilter);
     else params.delete("status");
@@ -1894,6 +1919,7 @@ export function ProductManagement({
       const result = await supabase.rpc("get_products_page", {
         p_query: appliedSearch,
         p_stock_filter: stockFilter,
+        p_category_id: categoryFilter || null,
         p_page: pageNumber,
         p_page_size: 100,
         p_sort: sort?.key || "name",
@@ -2063,6 +2089,30 @@ export function ProductManagement({
       : "";
   }
 
+  const categoryFilterOptions = useMemo<AppSelectOption[]>(() => {
+    const parents = categories
+      .filter((category) => category.parent_id === null)
+      .sort((left, right) => left.name.localeCompare(right.name, "vi"));
+    const options: AppSelectOption[] = [
+      { value: "", label: "Tất cả danh mục" },
+    ];
+
+    for (const parent of parents) {
+      options.push({ value: parent.id, label: parent.name });
+      options.push(
+        ...categories
+          .filter((category) => category.parent_id === parent.id)
+          .sort((left, right) => left.name.localeCompare(right.name, "vi"))
+          .map((category) => ({
+            value: category.id,
+            label: `${parent.name} › ${category.name}`,
+          })),
+      );
+    }
+
+    return options;
+  }, [categories]);
+
   return (
     <>
       <div className="page-heading product-page-heading">
@@ -2077,19 +2127,6 @@ export function ProductManagement({
             onOverview={handleExportProductOverview}
             onDetails={handleOpenProductExport}
           />
-          {(canCreate || canUpdate) && (
-            <AppButton
-              variant="secondary"
-              type="button"
-              iconLeft={<Tag size={16} />}
-              onClick={() => {
-                setError("");
-                setCategoryManagerOpen(true);
-              }}
-            >
-              Danh mục
-            </AppButton>
-          )}
           {canCreate && (
             <div className="product-add-menu" ref={addMenuRef}>
               <AppButton
@@ -2158,6 +2195,44 @@ export function ProductManagement({
                 setSearch("");
                 updateUrl(1, size, "", stockFilter);
               }}
+            />
+          </div>
+          <div className="form-label">
+            <LabelActionHeader
+              label="Danh mục"
+              htmlFor="product-category-filter"
+              info="Chọn đúng danh mục đã gán cho hàng hóa. Danh mục cha không tự bao gồm danh mục con."
+              action={
+                canCreate || canUpdate
+                  ? {
+                      ariaLabel: "Quản lý danh mục",
+                      icon: <Settings2 size={14} aria-hidden="true" />,
+                      onClick: () => {
+                        setError("");
+                        setCategoryManagerOpen(true);
+                      },
+                    }
+                  : undefined
+              }
+            />
+            <AppSelect
+              id="product-category-filter"
+              ariaLabel="Lọc theo danh mục"
+              options={categoryFilterOptions}
+              value={categoryFilter}
+              onChange={(value) =>
+                updateUrl(
+                  1,
+                  size,
+                  appliedSearch,
+                  stockFilter,
+                  sort,
+                  businessStatusFilter,
+                  value,
+                )
+              }
+              isSearchable
+              showSearchIcon={false}
             />
           </div>
           <fieldset className="filter-group">
@@ -2240,7 +2315,7 @@ export function ProductManagement({
             className="filter-reset filter-clear-button"
             onClick={() => {
               setSearch("");
-              updateUrl(1, size, "", "all", sort, "active");
+              updateUrl(1, size, "", "all", sort, "active", "");
             }}
           >
             Xóa bộ lọc
@@ -3366,31 +3441,20 @@ export function ProductManagement({
                       control={productForm.control}
                       name="categoryId"
                       render={({ field }) => (
-                        <select
-                          className="field"
+                        <AppSelect
+                          ariaLabel="Danh mục hàng hóa"
+                          options={[
+                            { value: "", label: "Chưa phân loại" },
+                            ...categoryFilterOptions.filter(
+                              (option) => option.value !== "",
+                            ),
+                          ]}
                           value={field.value ?? ""}
-                          disabled={busy}
+                          isDisabled={busy}
                           onChange={field.onChange}
-                        >
-                          <option value="">Chưa phân loại</option>
-                          {categories
-                            .slice()
-                            .sort((left, right) =>
-                              left.name.localeCompare(right.name, "vi"),
-                            )
-                            .map((category) => {
-                              const parent = categories.find(
-                                (item) => item.id === category.parent_id,
-                              );
-                              return (
-                                <option key={category.id} value={category.id}>
-                                  {parent
-                                    ? `${parent.name} › ${category.name}`
-                                    : category.name}
-                                </option>
-                              );
-                            })}
-                        </select>
+                          isSearchable
+                          showSearchIcon={false}
+                        />
                       )}
                     />
                   </label>
@@ -3652,23 +3716,24 @@ export function ProductManagement({
                   {!editingCategoryId && (
                     <label className="form-label span-2">
                       Danh mục cha
-                      <select
-                        className="field"
+                      <AppSelect
+                        id="product-category-parent"
+                        ariaLabel="Danh mục cha"
+                        options={[
+                          { value: "", label: "Tạo danh mục cấp 1" },
+                          ...categories
+                            .filter((category) => category.parent_id === null)
+                            .map((category) => ({
+                              value: category.id,
+                              label: category.name,
+                            })),
+                        ]}
                         value={categoryParentId}
-                        disabled={categoryBusy}
-                        onChange={(event) =>
-                          setCategoryParentId(event.target.value)
-                        }
-                      >
-                        <option value="">Tạo danh mục cấp 1</option>
-                        {categories
-                          .filter((category) => category.parent_id === null)
-                          .map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.name}
-                            </option>
-                          ))}
-                      </select>
+                        isDisabled={categoryBusy}
+                        onChange={setCategoryParentId}
+                        isSearchable
+                        showSearchIcon={false}
+                      />
                       <small className="muted">
                         Danh mục con chỉ được tạo tối đa một cấp dưới danh mục
                         cha.

@@ -273,19 +273,33 @@
 
 .assistant-thinking {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 9px;
+  min-height: 20px;
+  overflow: visible;
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
 }
 
 .assistant-thinking-dots {
+  position: relative;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 8px;
+  background: transparent;
+  animation: assistant-thinking-pulse 1s infinite ease-in-out;
+}
+
+.assistant-thinking-dots::before {
+  position: absolute;
+  inset: 0 auto auto 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--primary);
   box-shadow: 12px 0 var(--primary-subtle), 24px 0 var(--primary-subtle);
-  animation: assistant-thinking-pulse 1s infinite ease-in-out;
+  content: "";
 }
 
 .assistant-error,

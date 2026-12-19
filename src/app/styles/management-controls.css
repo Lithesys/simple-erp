@@ -254,6 +254,57 @@ svg.lucide {
   width: 14px;
   height: 14px;
 }
+.label-action-header {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  justify-content: space-between;
+}
+.label-action-header-start {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+.label-action-header-label {
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-medium);
+}
+.label-action-header-info {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-secondary);
+  cursor: help;
+  line-height: 0;
+}
+.label-action-header-info:hover,
+.label-action-header-info:focus-visible {
+  color: var(--primary);
+}
+.label-action-header-info:focus-visible {
+  border-radius: 50%;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.label-action-header-action.app-button.app-button--icon-only {
+  width: 24px;
+  min-width: 24px;
+  max-width: 24px;
+  min-height: 22px;
+  max-height: 22px;
+  padding: 3px;
+  aspect-ratio: auto;
+  border-radius: var(--radius-sm);
+  color: var(--primary);
+}
+.label-action-header
+  .label-action-header-action.app-button.app-button--icon-only
+  > svg {
+  width: 14px;
+  height: 14px;
+}
 @media (max-width: 720px) {
   .purchase-line {
     grid-template-columns: minmax(140px, 1fr) 64px 92px 92px 30px;
