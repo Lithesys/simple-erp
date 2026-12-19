@@ -292,9 +292,10 @@ svg.lucide {
   width: 24px;
   min-width: 24px;
   max-width: 24px;
-  min-height: 18px;
-  max-height: 18px;
-  padding: 1px;
+  min-height: 22px;
+  max-height: 22px;
+  margin-block: -2px;
+  padding: 3px;
   aspect-ratio: auto;
   border-radius: var(--radius-sm);
   color: var(--primary);
