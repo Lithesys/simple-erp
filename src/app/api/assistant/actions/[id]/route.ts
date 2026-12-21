@@ -21,6 +21,7 @@ const PRICE_OPERATIONS: PriceOperation[] = [
   "decrease_percent",
   "set_price",
   "source_plus_amount",
+  "source_minus_amount",
 ];
 
 type PriceChange = {
@@ -110,8 +111,11 @@ export async function POST(
       );
     }
     if (
-      (operation === "source_plus_amount" && !isUuid(sourcePriceListId)) ||
+      ((operation === "source_plus_amount" ||
+        operation === "source_minus_amount") &&
+        !isUuid(sourcePriceListId)) ||
       (operation !== "source_plus_amount" &&
+        operation !== "source_minus_amount" &&
         sourcePriceListId !== null &&
         sourcePriceListId !== undefined)
     )
@@ -177,7 +181,8 @@ export async function POST(
         );
       uniquePairs.add(pair);
       if (
-        operation === "source_plus_amount" &&
+        (operation === "source_plus_amount" ||
+          operation === "source_minus_amount") &&
         typeof entry.expected_source_price !== "number"
       ) {
         return NextResponse.json(
@@ -187,6 +192,7 @@ export async function POST(
       }
       if (
         operation !== "source_plus_amount" &&
+        operation !== "source_minus_amount" &&
         entry.expected_source_price !== undefined &&
         entry.expected_source_price !== null
       ) {
@@ -198,7 +204,8 @@ export async function POST(
       if (
         entry.expected_price === null &&
         operation !== "set_price" &&
-        operation !== "source_plus_amount"
+        operation !== "source_plus_amount" &&
+        operation !== "source_minus_amount"
       ) {
         return NextResponse.json(
           {
@@ -210,7 +217,8 @@ export async function POST(
       }
       try {
         calculateAssistantPrice(
-          operation === "source_plus_amount"
+          operation === "source_plus_amount" ||
+          operation === "source_minus_amount"
             ? (entry.expected_source_price as number)
             : entry.expected_price,
           operation as PriceOperation,

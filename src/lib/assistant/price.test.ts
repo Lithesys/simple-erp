@@ -16,6 +16,9 @@ describe("calculateAssistantPrice", () => {
     expect(calculateAssistantPrice(14250, "source_plus_amount", 500)).toBe(
       14750,
     );
+    expect(calculateAssistantPrice(14250, "source_minus_amount", 500)).toBe(
+      13750,
+    );
   });
 
   it("rounds to two decimals and rejects negative or invalid prices", () => {

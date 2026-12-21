@@ -4,7 +4,8 @@ export type PriceOperation =
   | "increase_percent"
   | "decrease_percent"
   | "set_price"
-  | "source_plus_amount";
+  | "source_plus_amount"
+  | "source_minus_amount";
 
 export function calculateAssistantPrice(
   currentPrice: number | null,
@@ -44,6 +45,9 @@ export function calculateAssistantPrice(
       break;
     case "source_plus_amount":
       next = current + value;
+      break;
+    case "source_minus_amount":
+      next = current - value;
       break;
   }
 

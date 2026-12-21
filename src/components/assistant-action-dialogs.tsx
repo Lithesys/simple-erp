@@ -4,28 +4,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
+import { AppSelect } from "@/components/app-select";
 import { ModalLayer } from "@/components/modal-layer";
 import { NumberInputField } from "@/components/number-input-field";
 import type { PosOrderValues } from "@/components/pos-order-tabs-context";
+import { buildAssistantPricePreview } from "@/lib/assistant/price-preview";
 import type { AssistantAction } from "@/lib/assistant/types";
 import { formatQuantity } from "@/lib/format";
-import {
-  calculateAssistantPrice,
-  type PriceOperation,
-} from "@/lib/assistant/price";
+import type { PriceOperation } from "@/lib/assistant/price";
 import type { Customer } from "@/lib/customers";
 import { hasSellableBundleItems } from "@/lib/product-bundles";
 import type { PriceList, Product } from "@/lib/types";
-
-type PriceChange = {
-  product_id: string;
-  price_list_id: string;
-  expected_price: number | null;
-  expected_source_price?: number | null;
-  next_price: number;
-  product_name: string;
-  list_name: string;
-};
 
 const OPERATION_LABELS: Record<PriceOperation, string> = {
   increase_amount: "Tăng thêm số tiền",
@@ -34,7 +23,11 @@ const OPERATION_LABELS: Record<PriceOperation, string> = {
   decrease_percent: "Giảm theo phần trăm",
   set_price: "Đặt thành giá mới",
   source_plus_amount: "Tính từ bảng giá nguồn + số tiền",
+  source_minus_amount: "Tính từ bảng giá nguồn − số tiền",
 };
+const OPERATION_OPTIONS = Object.entries(OPERATION_LABELS).map(
+  ([value, label]) => ({ value, label }),
+);
 
 function focusDialog(element: HTMLElement | null) {
   if (!element) return () => undefined;
@@ -101,6 +94,7 @@ export function AssistantPriceUpdateDialog({
     category_name?: string | null;
     target_price_list_ids?: string[];
     source_price_list_id?: string | null;
+    select_matching_products?: boolean;
     products?: Product[];
     price_lists?: PriceList[];
     truncated?: boolean;
@@ -118,7 +112,11 @@ export function AssistantPriceUpdateDialog({
   );
   const [value, setValue] = useState(String(payload.value ?? ""));
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(() => {
-    if (payload.category_id || payload.all_products)
+    if (
+      payload.category_id ||
+      payload.all_products ||
+      payload.select_matching_products
+    )
       return new Set(products.map((product) => product.id));
     const query = payload.product_query?.trim().toLocaleLowerCase("vi") ?? "";
     const exact = products.filter(
@@ -142,59 +140,15 @@ export function AssistantPriceUpdateDialog({
   const numericValue = value.trim() ? Number(value) : Number.NaN;
   const percentageLimitExceeded =
     operation.endsWith("_percent") && numericValue > 1000;
-  const previewResult = (() => {
-    const rows: PriceChange[] = [];
-    let skippedMissingPriceCount = 0;
-    if (!Number.isFinite(numericValue))
-      return { rows, skippedMissingPriceCount };
-    for (const product of products) {
-      if (!selectedProducts.has(product.id)) continue;
-      for (const priceList of priceLists) {
-        if (!selectedPriceLists.has(priceList.id)) continue;
-        if (rows.length >= 101) return { rows, skippedMissingPriceCount };
-        const current =
-          product.product_prices?.find(
-            (price) => price.price_list_id === priceList.id,
-          )?.price ?? null;
-        const source =
-          operation === "source_plus_amount"
-            ? (product.product_prices?.find(
-                (price) => price.price_list_id === sourcePriceListId,
-              )?.price ?? null)
-            : null;
-        if (operation === "source_plus_amount" && source === null) {
-          skippedMissingPriceCount += 1;
-          continue;
-        }
-        if (
-          current === null &&
-          operation !== "set_price" &&
-          operation !== "source_plus_amount"
-        ) {
-          skippedMissingPriceCount += 1;
-          continue;
-        }
-        try {
-          rows.push({
-            product_id: product.id,
-            price_list_id: priceList.id,
-            expected_price: current,
-            expected_source_price: source,
-            next_price: calculateAssistantPrice(
-              operation === "source_plus_amount" ? source : current,
-              operation,
-              numericValue,
-            ),
-            product_name: product.name,
-            list_name: priceList.name,
-          });
-        } catch {
-          return { rows: [], skippedMissingPriceCount };
-        }
-      }
-    }
-    return { rows, skippedMissingPriceCount };
-  })();
+  const previewResult = buildAssistantPricePreview({
+    products,
+    priceLists,
+    selectedProductIds: selectedProducts,
+    selectedPriceListIds: selectedPriceLists,
+    operation,
+    value: numericValue,
+    sourcePriceListId,
+  });
   const preview = previewResult.rows;
 
   function toggleSelection(current: Set<string>, id: string) {
@@ -210,7 +164,11 @@ export function AssistantPriceUpdateDialog({
       setError("Chọn ít nhất một hàng hóa và một bảng giá.");
       return;
     }
-    if (operation === "source_plus_amount" && !sourcePriceListId) {
+    if (
+      (operation === "source_plus_amount" ||
+        operation === "source_minus_amount") &&
+      !sourcePriceListId
+    ) {
       setError("Chọn bảng giá nguồn để tính mức giá mới.");
       return;
     }
@@ -236,7 +194,9 @@ export function AssistantPriceUpdateDialog({
         action.id,
         operation,
         numericValue,
-        operation === "source_plus_amount" ? sourcePriceListId : null,
+        operation === "source_plus_amount" || operation === "source_minus_amount"
+          ? sourcePriceListId
+          : null,
         preview.map(
           ({
             product_id,
@@ -306,20 +266,17 @@ export function AssistantPriceUpdateDialog({
           <div className="assistant-fields-grid">
             <label className="assistant-field">
               <span>Chức năng</span>
-              <select
-                className="field"
+              <AppSelect
+                id="assistant-price-operation"
+                ariaLabel="Chức năng cập nhật giá"
+                options={OPERATION_OPTIONS}
                 value={operation}
-                disabled={busy}
-                onChange={(event) =>
-                  setOperation(event.target.value as PriceOperation)
+                isDisabled={busy}
+                showSearchIcon={false}
+                onChange={(selected) =>
+                  setOperation(selected as PriceOperation)
                 }
-              >
-                {Object.entries(OPERATION_LABELS).map(([id, label]) => (
-                  <option value={id} key={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
             <label className="assistant-field">
               <span>
@@ -337,22 +294,23 @@ export function AssistantPriceUpdateDialog({
                 onChange={(event) => setValue(event.target.value)}
               />
             </label>
-            {operation === "source_plus_amount" && (
+            {(operation === "source_plus_amount" ||
+              operation === "source_minus_amount") && (
               <label className="assistant-field">
                 <span>Bảng giá nguồn</span>
-                <select
-                  className="field"
+                <AppSelect
+                  id="assistant-source-price-list"
+                  ariaLabel="Bảng giá nguồn"
+                  options={priceLists.map((priceList) => ({
+                    value: priceList.id,
+                    label: priceList.name,
+                  }))}
                   value={sourcePriceListId}
-                  disabled={busy}
-                  onChange={(event) => setSourcePriceListId(event.target.value)}
-                >
-                  <option value="">Chọn bảng giá nguồn</option>
-                  {priceLists.map((priceList) => (
-                    <option key={priceList.id} value={priceList.id}>
-                      {priceList.name}
-                    </option>
-                  ))}
-                </select>
+                  isDisabled={busy}
+                  placeholder="Chọn bảng giá nguồn"
+                  showSearchIcon={false}
+                  onChange={setSourcePriceListId}
+                />
               </label>
             )}
           </div>
@@ -453,31 +411,34 @@ export function AssistantPriceUpdateDialog({
                 Chọn hàng hóa và bảng giá để xem giá trước và sau cập nhật.
               </p>
             ) : (
-              <div className="assistant-preview-list">
-                {preview.map((row) => (
-                  <div
-                    className="assistant-preview-row"
-                    key={`${row.product_id}:${row.price_list_id}`}
-                  >
-                    <div>
-                      <strong>{row.product_name}</strong>
-                      <small>{row.list_name}</small>
-                    </div>
-                    <span>
-                      {row.expected_price === null
-                        ? "Chưa thiết lập"
-                        : formatVnd(row.expected_price)}{" "}
-                      <b aria-hidden="true">→</b>{" "}
-                      <strong>{formatVnd(row.next_price)}</strong>
-                      {operation === "source_plus_amount" &&
-                        row.expected_source_price !== null && (
-                          <small className="assistant-source-price-note">
-                            Nguồn {formatVnd(row.expected_source_price ?? 0)}
-                          </small>
-                        )}
-                    </span>
-                  </div>
-                ))}
+              <div className="assistant-preview-table-wrap">
+                <table className="assistant-preview-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Tên (bảng giá)</th>
+                      <th scope="col">Giá ban đầu</th>
+                      <th scope="col">Giá cập nhật</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.map((row) => (
+                      <tr key={`${row.product_id}:${row.price_list_id}`}>
+                        <td>
+                          <strong>{row.product_name}</strong>
+                          <small>{row.list_name}</small>
+                        </td>
+                        <td>
+                          {row.expected_price === null
+                            ? "Chưa thiết lập"
+                            : formatVnd(row.expected_price)}
+                        </td>
+                        <td>
+                          <strong>{formatVnd(row.next_price)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>

@@ -634,8 +634,21 @@
 }
 
 .assistant-price-list-options {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   max-height: none;
+}
+
+.assistant-price-list-options .assistant-check-row + .assistant-check-row {
+  border-top: 0;
+}
+
+.assistant-price-list-options .assistant-check-row:nth-child(3n + 2),
+.assistant-price-list-options .assistant-check-row:nth-child(3n) {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.assistant-price-list-options .assistant-check-row:nth-child(n + 4) {
+  border-top: 1px solid var(--border-subtle);
 }
 
 .assistant-check-row {
@@ -650,10 +663,6 @@
 
 .assistant-check-row + .assistant-check-row {
   border-top: 1px solid var(--border-subtle);
-}
-
-.assistant-price-list-options .assistant-check-row:nth-child(2n) {
-  border-left: 1px solid var(--border-subtle);
 }
 
 .assistant-check-row > span {
@@ -675,63 +684,74 @@
   font-size: var(--font-size-xs);
 }
 
-.assistant-preview-list {
-  display: grid;
+.assistant-preview-table-wrap {
   max-height: 210px;
   overflow: auto;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
 }
 
-.assistant-preview-row {
-  display: flex;
-  min-height: 47px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 10px;
+.assistant-preview-table {
+  width: 100%;
+  min-width: 450px;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
 
-.assistant-preview-row + .assistant-preview-row {
-  border-top: 1px solid var(--border-subtle);
+.assistant-preview-table th,
+.assistant-preview-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.assistant-preview-row > div,
-.assistant-preview-row > span {
+.assistant-preview-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+}
+
+.assistant-preview-table th:first-child {
+  width: 46%;
+}
+
+.assistant-preview-table th:nth-child(n + 2) {
+  text-align: right;
+}
+
+.assistant-preview-table td:first-child {
   display: grid;
   gap: 2px;
 }
 
-.assistant-preview-row > div {
-  min-width: 0;
+.assistant-preview-table td:first-child strong {
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-medium);
 }
 
-.assistant-preview-row > div strong {
-  overflow: hidden;
-  font-size: var(--font-size-sm);
-  text-overflow: ellipsis;
+.assistant-preview-table td:first-child small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.assistant-preview-table td:nth-child(n + 2) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
 }
 
-.assistant-preview-row small {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-}
-
-.assistant-preview-row > span {
-  flex: 0 0 auto;
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  text-align: right;
-}
-
-.assistant-preview-row > span strong:last-child {
+.assistant-preview-table td:last-child strong {
   color: var(--primary);
-  font-size: var(--font-size-sm);
+  font-weight: var(--weight-semibold);
 }
 
-.assistant-preview-row b {
-  color: var(--secondary);
+.assistant-preview-table tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .assistant-empty-inline,
@@ -1027,25 +1047,18 @@
     grid-template-columns: 1fr;
   }
 
-  .assistant-price-list-options .assistant-check-row:nth-child(2n) {
+  .assistant-price-list-options .assistant-check-row:nth-child(n) {
     border-left: 0;
+  }
+
+  .assistant-price-list-options .assistant-check-row:nth-child(n + 2) {
+    border-top: 1px solid var(--border-subtle);
   }
 
   .assistant-action-card {
     min-width: min(300px, 78vw);
   }
 
-  .assistant-preview-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .assistant-preview-row > span {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    text-align: left;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

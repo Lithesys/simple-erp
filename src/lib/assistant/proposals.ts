@@ -8,7 +8,131 @@ const PRICE_OPERATIONS: PriceOperation[] = [
   "decrease_percent",
   "set_price",
   "source_plus_amount",
+  "source_minus_amount",
 ];
+
+const COUNT_WORDS: Record<string, number> = {
+  một: 1,
+  mot: 1,
+  hai: 2,
+  ba: 3,
+  bốn: 4,
+  bon: 4,
+  năm: 5,
+  nam: 5,
+  sáu: 6,
+  sau: 6,
+  bảy: 7,
+  bay: 7,
+  tám: 8,
+  tam: 8,
+  chín: 9,
+  chin: 9,
+  mười: 10,
+  muoi: 10,
+};
+
+export function inferCountedProductQuery(text: string) {
+  const match = text.match(
+    /(?:^|\s)(\d{1,3}|một|mot|hai|ba|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|mười|muoi)\s+(?:loại|loai)\s+(.+)$/i,
+  );
+  if (!match) return null;
+
+  const countToken = match[1].toLocaleLowerCase("vi");
+  const count = /^\d+$/.test(countToken)
+    ? Number(countToken)
+    : COUNT_WORDS[countToken];
+  const query = match[2]
+    .split(
+      /\s+(?:lên|xuống|thêm|bớt|tăng|giảm|cộng|thành|giá)(?:\s+(?:thêm|lên|xuống|bớt|giá))*\s+(?=\d|một|mot|hai|ba|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|mười|muoi)/i,
+    )[0]
+    .replace(/[.,!?;]+$/g, "")
+    .trim();
+
+  return count && count > 0 && count <= 100 && query
+    ? { count, query }
+    : null;
+}
+
+export function inferProductFamilyQuery(text: string) {
+  const match = text.match(
+    /(?:^|\s)(?:(?:tất cả|toàn bộ|mọi)\s+)?(?:(?:các|những)\s+)?(?:loại|mẫu|dòng|phiên bản)\s+(.+)$/i,
+  );
+  if (!match) return null;
+  const query = match[1]
+    .split(
+      /\s+(?:lên|xuống|thêm|bớt|tăng|giảm|cộng|thành|giá)(?:\s+(?:thêm|lên|xuống|bớt|giá))*\s+(?=\d|một|mot|hai|ba|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|mười|muoi)/i,
+    )[0]
+    .replace(/[.,!?;]+$/g, "")
+    .trim();
+  return query ? { query } : null;
+}
+
+export function isExplicitAllPriceListsRequest(text: string) {
+  const normalized = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLocaleLowerCase("vi")
+    .replace(/\s+/g, " ");
+  return /(?:tat ca|toan bo|moi)(?: cac| nhung)? bang gia\b/.test(
+    normalized,
+  );
+}
+
+export function inferPriceOperationFromText(text: string): PriceOperation | null {
+  const normalized = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLocaleLowerCase("vi")
+    .replace(/[^a-z0-9%+=-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const hasPercent = normalized.includes("%") || /phan tram/.test(normalized);
+  const isDecrease = /\b(giam|ha|bot|tru|re hon|thap hon|it hon|duoi|xuong)\b/.test(
+    normalized,
+  ) || /-\s*\d/.test(normalized);
+  const isIncrease = /\b(tang|nang|them|cong|cao hon|nhieu hon|lon hon|tren|len)\b/.test(
+    normalized,
+  ) || /\+\s*\d/.test(normalized);
+  const hasSourceComparison =
+    /\bso voi\b/.test(normalized) ||
+    /\b(?:cao hon|nhieu hon|lon hon|thap hon|re hon|it hon)\s+(?:gia|bang gia)\b/.test(
+      normalized,
+    ) ||
+    /\bgia bang\b/.test(normalized) ||
+    /\s=\s/.test(normalized);
+
+  if (hasSourceComparison && isDecrease) return "source_minus_amount";
+  if (hasSourceComparison && isIncrease) return "source_plus_amount";
+  if (
+    /\b(?:dat(?: thanh)? gia|dua ve|dong gia|gia moi la|gia se la)\b/.test(
+      normalized,
+    ) ||
+    /\b(?:giam|ha gia).*(?:xuong|con)\s+(?:\d|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)/.test(
+      normalized,
+    )
+  )
+    return "set_price";
+  if (hasPercent && isDecrease) return "decrease_percent";
+  if (hasPercent && isIncrease) return "increase_percent";
+  if (isDecrease) return "decrease_amount";
+  if (isIncrease) return "increase_amount";
+  return null;
+}
+
+export function splitExplicitProductQueries(query: string) {
+  const original = query.trim();
+  if (!original) return [""];
+  const parts = original
+    .split(/\s*(?:,|;|\s+(?:và|với|and)\s+)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length > 1 && parts.length <= 20
+    ? [...new Set(parts)]
+    : [original];
+}
 
 export type PriceProposal = {
   product_query: string;

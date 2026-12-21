@@ -10,6 +10,7 @@ const targetListId = "55555555-5555-4555-8555-555555555555";
 const sourceListId = "66666666-6666-4666-8666-666666666666";
 const actionId = "77777777-7777-4777-8777-777777777777";
 const secondActionId = "88888888-8888-4888-8888-888888888888";
+const thirdActionId = "99999999-9999-4999-8999-999999999999";
 
 describe("assistant category and price migration contract", () => {
   it("enforces two category levels and applies source-based prices with stale checks", async () => {
@@ -63,6 +64,11 @@ describe("assistant category and price migration contract", () => {
         "utf8",
       );
       await database.exec(lockOrderMigration);
+      const sourceMinusMigration = await readFile(
+        "supabase/migrations/20261219000000_assistant_source_minus_price.sql",
+        "utf8",
+      );
+      await database.exec(sourceMinusMigration);
 
       await database.exec(`
         insert into public.product_categories(id, name) values ('${parentId}', 'Thuốc');
@@ -118,6 +124,25 @@ describe("assistant category and price migration contract", () => {
           '[{"product_id":"${productId}","price_list_id":"${targetListId}","expected_price":2000,"expected_source_price":1500}]'::jsonb
         )
       `)).rejects.toThrow("Giá nguồn đã thay đổi. Hãy tạo lại bản xem trước");
+
+      const thirdPayload = JSON.stringify({
+        category_id: childId,
+        products: [{ id: productId }],
+        price_lists: [{ id: targetListId }, { id: sourceListId }],
+      }).replaceAll("'", "''");
+      await database.exec(`
+        insert into public.assistant_actions(id, owner_id, kind, status, payload)
+        values ('${thirdActionId}', '${userId}', 'price_update', 'pending', '${thirdPayload}'::jsonb);
+      `);
+      const sourceMinusResult = await database.query(`
+        select public.apply_assistant_price_update_v2(
+          '${thirdActionId}', 'source_minus_amount', 500, '${sourceListId}',
+          '[{"product_id":"${productId}","price_list_id":"${targetListId}","expected_price":2000,"expected_source_price":1600}]'::jsonb
+        ) as result
+      `);
+      expect((sourceMinusResult.rows[0] as { result: unknown }).result).toMatchObject({
+        changes: [{ old_price: 2000, source_price: 1600, new_price: 1100 }],
+      });
 
       const tooMany = (await database.query(`
         select jsonb_agg(jsonb_build_object(

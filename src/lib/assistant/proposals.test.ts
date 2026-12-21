@@ -1,13 +1,79 @@
 import { describe, expect, it } from "vitest";
 import {
   isExplicitAllProductsRequest,
+  isExplicitAllPriceListsRequest,
   inferExactCategoryFromAllKindsRequest,
+  inferCountedProductQuery,
+  inferProductFamilyQuery,
+  inferPriceOperationFromText,
   normalizeOrderProposal,
   normalizePriceProposal,
   partitionAvailableItems,
+  splitExplicitProductQueries,
 } from "./proposals";
 
 describe("assistant proposal validation", () => {
+  it("resolves counted product families and explicit all-price-list scope", () => {
+    expect(
+      inferCountedProductQuery(
+        "Tăng tất cả bảng giá của 2 loại Nuti lên 1k",
+      ),
+    ).toEqual({ count: 2, query: "Nuti" });
+    expect(
+      inferCountedProductQuery("Tăng giá của hai loại Nuti cộng thêm 1k"),
+    ).toEqual({ count: 2, query: "Nuti" });
+    expect(inferCountedProductQuery("Tăng giá Nuti lên 1k")).toBeNull();
+    expect(
+      inferCountedProductQuery("Tăng giá của 2 loại Nuti thêm một nghìn"),
+    ).toEqual({ count: 2, query: "Nuti" });
+    expect(inferProductFamilyQuery("Tăng tất cả các loại Nuti lên 1k")).toEqual(
+      { query: "Nuti" },
+    );
+    expect(
+      isExplicitAllPriceListsRequest(
+        "Tăng tất cả bảng giá của Nuti thêm 1k",
+      ),
+    ).toBe(true);
+    expect(isExplicitAllPriceListsRequest("Tăng bảng giá Giá sĩ thêm 1k")).toBe(
+      false,
+    );
+  });
+
+  it("recognizes common Vietnamese price-update wording", () => {
+    expect(inferPriceOperationFromText("Tăng giá Nuti thêm 1k")).toBe(
+      "increase_amount",
+    );
+    expect(
+      inferPriceOperationFromText("Nâng tất cả bảng giá của Nuti lên 1k"),
+    ).toBe("increase_amount");
+    expect(inferPriceOperationFromText("Giảm giá chung 5% cho Nuti")).toBe(
+      "decrease_percent",
+    );
+    expect(inferPriceOperationFromText("Đặt giá Nuti thành 50k")).toBe(
+      "set_price",
+    );
+    expect(
+      inferPriceOperationFromText("Giá chung cao hơn giá sỉ 500 đồng"),
+    ).toBe("source_plus_amount");
+    expect(
+      inferPriceOperationFromText("Giá chung thấp hơn giá sỉ 500 đồng"),
+    ).toBe("source_minus_amount");
+    expect(inferPriceOperationFromText("Điều chỉnh giá Nuti")).toBeNull();
+  });
+
+  it("splits explicit multiple product names without splitting one family query", () => {
+    expect(splitExplicitProductQueries("Nuti Dâu và Nuti Cam")).toEqual([
+      "Nuti Dâu",
+      "Nuti Cam",
+    ]);
+    expect(splitExplicitProductQueries("SKU-01, SKU-02")).toEqual([
+      "SKU-01",
+      "SKU-02",
+    ]);
+    expect(splitExplicitProductQueries("Nuti")).toEqual(["Nuti"]);
+    expect(splitExplicitProductQueries("")).toEqual([""]);
+  });
+
   it("distinguishes all prices for a named product from all products", () => {
     expect(
       isExplicitAllProductsRequest("Tăng tất cả giá của sản phẩm áo khoác"),

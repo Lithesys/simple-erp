@@ -8,10 +8,15 @@ import {
 import type { PriceOperation } from "@/lib/assistant/price";
 import {
   inferExactCategoryFromAllKindsRequest,
+  inferCountedProductQuery,
+  inferProductFamilyQuery,
+  inferPriceOperationFromText,
+  isExplicitAllPriceListsRequest,
   isExplicitAllProductsRequest,
   normalizeOrderProposal,
   normalizePriceProposal,
   partitionAvailableItems,
+  splitExplicitProductQueries,
 } from "@/lib/assistant/proposals";
 import { scopeAssistantConversationContext } from "@/lib/assistant/context";
 import {
@@ -42,6 +47,7 @@ const OPERATIONS: PriceOperation[] = [
   "decrease_percent",
   "set_price",
   "source_plus_amount",
+  "source_minus_amount",
 ];
 
 const PRICE_TOOL: GroqTool = {
@@ -57,7 +63,7 @@ const PRICE_TOOL: GroqTool = {
         product_query: {
           type: "string",
           description:
-            "Tên hoặc SKU sản phẩm cụ thể. Để trống khi chọn category hoặc khi yêu cầu rõ mọi sản phẩm.",
+            "Tên, SKU hoặc cụm gốc chung của một nhóm mặt hàng cụ thể. Ví dụ yêu cầu '2 loại Nuti' thì dùng 'Nuti' để tìm cả các biến thể phù hợp. Để trống khi chọn category hoặc khi yêu cầu rõ mọi sản phẩm.",
         },
         all_products: {
           type: "boolean",
@@ -74,18 +80,18 @@ const PRICE_TOOL: GroqTool = {
           maxItems: 10,
           items: { type: "string" },
           description:
-            "Các bảng giá đích được người dùng nêu. Để mảng rỗng nếu người dùng muốn tự chọn trong modal.",
+            "Tên các bảng giá đích người dùng nêu. Nếu họ yêu cầu tất cả bảng giá, dùng mọi tên trong catalog. Để mảng rỗng nếu họ muốn tự chọn bảng giá trong modal.",
         },
         source_price_list_query: {
           type: "string",
           description:
-            "Bảng giá nguồn khi tính giá đích bằng giá nguồn cộng mức tiền. Để trống với các chức năng cộng vào giá đích hiện tại.",
+            "Bảng giá nguồn khi tính giá đích bằng giá nguồn cộng hoặc trừ một mức tiền. Để trống khi thay đổi trực tiếp trên giá đích hiện tại.",
         },
         operation: {
           type: "string",
           enum: OPERATIONS,
           description:
-            "source_plus_amount chỉ dùng với câu so với giá của bảng giá nguồn. increase_amount dùng khi người dùng nói cộng vào giá hiện tại.",
+            "Dùng source_plus_amount/source_minus_amount khi giá mới cao hơn/thấp hơn giá của bảng giá nguồn một khoản tiền. increase_amount/decrease_amount thay đổi giá đích hiện tại.",
         },
         value: {
           type: "number",
@@ -226,9 +232,20 @@ function inferSourcePriceListFromText(
   priceLists: Awaited<ReturnType<typeof findPriceLists>>,
 ) {
   const normalized = normalizeCatalogName(text);
-  const cueIndex = normalized.lastIndexOf("so voi ");
-  if (cueIndex < 0) return null;
-  const afterCue = normalized.slice(cueIndex + "so voi ".length);
+  const equationIndex = text.lastIndexOf("=");
+  const cueMatches = Array.from(
+    normalized.matchAll(
+      /(?:so voi|cao hon|nhieu hon|lon hon|thap hon|re hon|it hon|gia bang)\s+/g,
+    ),
+  );
+  const cue = cueMatches.at(-1);
+  const afterCue =
+    equationIndex >= 0
+      ? normalizeCatalogName(text.slice(equationIndex + 1))
+      : cue && cue.index !== undefined
+        ? normalized.slice(cue.index + cue[0].length)
+        : "";
+  if (!afterCue) return null;
   return (
     priceLists
       .filter((item) => afterCue.includes(normalizeCatalogName(item.name)))
@@ -259,7 +276,7 @@ function systemPrompt(input: {
     `Ngữ cảnh chỉ thuộc hội thoại hiện tại: ý định gần nhất ${input.lastIntent || "conversation"}; trạng thái thao tác gần nhất ${input.lastActionStatus || "none"}. Chỉ dùng các tin nhắn được gửi kèm của hội thoại này. Không lấy thông tin, sản phẩm, khách hàng hoặc yêu cầu còn thiếu từ hội thoại khác.`,
     "Bạn có thể hướng dẫn cách dùng phần mềm ở mức tổng quát. Không tự nhận đã thay đổi dữ liệu.",
     input.canUpdatePrices
-      ? "Cập nhật giá luôn chỉ tạo bản xem trước để người dùng rà soát và xác nhận. Dùng source_plus_amount khi giá đích được tính từ một bảng giá nguồn, ví dụ 'cao hơn 500 đồng so với giá sỉ' nghĩa là giá nguồn + 500. Dùng increase_amount khi người dùng yêu cầu cộng tiền vào giá đích hiện tại, ví dụ 'thêm 500 đồng vào các giá chung, chở đi hiện tại'. Không hoán đổi hai ý định này. Nếu thiếu giá trị, phạm vi sản phẩm/category, hoặc giá nguồn thì hãy hỏi trước khi gọi tool. Nếu category_query có giá trị thì all_products phải false. 'Tất cả các loại thuốc lá' là một category khớp tên chính xác và chỉ áp dụng cho category đó. Chỉ bật all_products khi yêu cầu rõ toàn bộ catalog sản phẩm và không nêu category. Gọi propose_price_update khi đủ dữ kiện."
+      ? "Cập nhật giá luôn chỉ tạo bản xem trước để người dùng rà soát và xác nhận. Hỗ trợ tăng/giảm một khoản tiền, tăng/giảm phần trăm, đặt thành giá cụ thể, và tính từ bảng giá nguồn cộng/trừ một khoản tiền. Ví dụ 'cao hơn 500 đồng so với giá sỉ' là source_plus_amount, còn 'thấp hơn giá sỉ 500 đồng' là source_minus_amount. Nếu người dùng nói 'đặt thành', 'đưa về', hoặc 'đồng giá' thì dùng set_price. Phân biệt thay đổi so với giá đích hiện tại với phép tính từ bảng giá nguồn. Khi họ nói 'tất cả bảng giá' hoặc 'mọi bảng giá', chọn mọi bảng giá đang hoạt động trong catalog làm bảng giá đích. Khi họ nêu hai hay nhiều tên hàng bằng dấu phẩy, 'và' hoặc 'với', giữ từng mặt hàng trong phạm vi thay vì ghép thành một từ khóa. Khi họ nói '2 loại Nuti', tìm theo cụm gốc Nuti và chọn cả hai biến thể phù hợp, chẳng hạn Nuti Dâu và Nuti Cam. Nếu số lượng tìm thấy không khớp số lượng được yêu cầu, hỏi lại. Nếu thiếu giá trị, phạm vi sản phẩm/category, hoặc bảng giá nguồn thì hãy hỏi trước khi gọi tool. Nếu category_query có giá trị thì all_products phải false. 'Tất cả các loại thuốc lá' là một category khớp tên chính xác và chỉ áp dụng cho category đó. Chỉ bật all_products khi yêu cầu rõ toàn bộ catalog sản phẩm và không nêu category. Gọi propose_price_update khi đủ dữ kiện."
       : "Tài khoản hiện tại không có quyền cập nhật giá bán. Không đề xuất hoặc khẳng định có thể thực hiện thao tác đó.",
     input.canReadProducts
       ? "Khi hỏi tồn một mặt hàng/combo, gọi lookup_inventory ở chế độ product. Combo không có tồn trực tiếp, hãy tính số combo ước tính có thể bán bằng min(floor(tồn thành phần / định mức)), giới hạn tối thiểu bằng 0, và nêu thành phần giới hạn. Khi hỏi hàng tồn thấp, gọi chế độ low_stock. Nếu chưa nêu ngưỡng thì hỏi ngưỡng trước, không tự đặt. Tra cứu chỉ đọc và báo thời điểm/biến động gần đây nếu có."
@@ -574,20 +591,27 @@ export async function POST(request: NextRequest) {
       text,
       catalogPriceLists,
     );
+    const countedProductQuery = inferCountedProductQuery(text);
+    const productFamilyQuery = inferProductFamilyQuery(text);
     const mentionedPriceLists = inferPriceListNamesFromText(
       text,
       catalogPriceLists,
     );
     const sourceQuery =
       proposal?.source_price_list_query || sourceFromPhrase?.name || "";
-    const targetQueries = proposal?.target_price_list_queries.length
-      ? proposal.target_price_list_queries
-      : mentionedPriceLists
-          .filter((item) => item.id !== sourceFromPhrase?.id)
-          .map((item) => item.name);
+    const targetQueries = isExplicitAllPriceListsRequest(text)
+      ? catalogPriceLists.map((item) => item.name)
+      : proposal?.target_price_list_queries.length
+        ? proposal.target_price_list_queries
+        : mentionedPriceLists
+            .filter((item) => item.id !== sourceFromPhrase?.id)
+            .map((item) => item.name);
+    const inferredOperation = inferPriceOperationFromText(text);
     const operation =
-      sourceFromPhrase && normalizeCatalogName(text).includes("so voi ")
-        ? "source_plus_amount"
+      sourceFromPhrase &&
+      (inferredOperation === "source_plus_amount" ||
+        inferredOperation === "source_minus_amount")
+        ? inferredOperation
         : proposal?.operation;
     const allProducts = Boolean(
       proposal?.all_products &&
@@ -608,7 +632,11 @@ export async function POST(request: NextRequest) {
     ) {
       assistantText =
         "Bạn cho mình biết tên hoặc mã sản phẩm, hoặc một danh mục chính xác để cập nhật nhé.";
-    } else if (operation === "source_plus_amount" && !sourceQuery) {
+    } else if (
+      (operation === "source_plus_amount" ||
+        operation === "source_minus_amount") &&
+      !sourceQuery
+    ) {
       assistantText = "Bạn muốn lấy giá từ bảng giá nào để tính mức giá đích?";
     } else {
       try {
@@ -660,21 +688,39 @@ export async function POST(request: NextRequest) {
               normalizeCatalogName(proposal.product_query) ===
                 normalizeCatalogName(category.name))
               ? ""
-              : proposal.product_query;
-          const products = await findProducts(
-            client,
-            productQuery,
-            101,
-            false,
-            category?.id,
+              : (countedProductQuery?.query ??
+                productFamilyQuery?.query ??
+                proposal.product_query);
+          const productQueries = splitExplicitProductQueries(productQuery);
+          const productResults = await Promise.all(
+            productQueries.map((query) =>
+              findProducts(client, query, 101, false, category?.id),
+            ),
+          );
+          const products = Array.from(
+            new Map(
+              productResults
+                .flat()
+                .map((product) => [product.id, product] as const),
+            ).values(),
+          ).slice(0, 101);
+          const missingProductQueries = productQueries.filter(
+            (_, index) => productResults[index].length === 0,
           );
           if (!products.length) {
             assistantText = category
               ? `Danh mục “${categoryPath(category, categories)}” chưa có hàng hóa đang kinh doanh.`
               : `Mình chưa tìm thấy hàng hóa khớp với “${productQuery}”. Bạn thử tên hoặc SKU rõ hơn nhé.`;
+          } else if (missingProductQueries.length > 0) {
+            assistantText = `Mình chưa tìm thấy ${missingProductQueries.map((query) => `“${query}”`).join(", ")}. Bạn kiểm tra tên hàng hóa để tránh cập nhật thiếu mặt hàng nhé.`;
           } else if (products.length > 100) {
             assistantText =
               "Phạm vi khớp hơn 100 sản phẩm. Mỗi lần chỉ cập nhật tối đa 100 ô giá, bạn thu hẹp tên sản phẩm hoặc chọn một danh mục cụ thể nhé.";
+          } else if (
+            countedProductQuery &&
+            products.length !== countedProductQuery.count
+          ) {
+            assistantText = `Mình tìm thấy ${products.length} mặt hàng khớp với “${countedProductQuery.query}”, còn bạn yêu cầu ${countedProductQuery.count} loại. Bạn xác nhận lại phạm vi cần cập nhật nhé.`;
           } else {
             const targetIds = targetMatches
               .map((entry) => entry.matches[0]?.id)
@@ -690,6 +736,11 @@ export async function POST(request: NextRequest) {
                 value: proposal.value,
                 product_query: productQuery,
                 all_products: allProducts,
+                select_matching_products: Boolean(
+                  countedProductQuery ||
+                    productFamilyQuery ||
+                    productQueries.length > 1,
+                ),
                 category_id: category?.id ?? null,
                 category_name: category
                   ? categoryPath(category, categories)
