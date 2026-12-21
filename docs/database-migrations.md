@@ -102,6 +102,8 @@ The migration [20261217091421_assistant_categories_inventory.sql](../supabase/mi
 
 The migration [20261217091803_assistant_price_list_lock_order.sql](../supabase/migrations/20261217091803_assistant_price_list_lock_order.sql) locks source and target price lists in a stable ID order during assistant updates. The matching rollback restores the earlier RPC definition without changing product or price data.
 
+The migration [20261219000000_assistant_source_minus_price.sql](../supabase/migrations/20261219000000_assistant_source_minus_price.sql) extends the assistant price-update RPC to derive a target price by subtracting a fixed amount from a source price list. The matching rollback [20261219000000_assistant_source_minus_price.sql](../supabase/rollbacks/20261219000000_assistant_source_minus_price.sql) restores the prior RPC definition and does not change product or price data.
+
 ## Product category filter
 
 The migration [20261219020134_product_category_filter.sql](../supabase/migrations/20261219020134_product_category_filter.sql) adds an optional exact category ID to the product page and summary RPCs. Parent selection includes only products assigned to that parent; child categories remain separate. The rollback [20261219020134_product_category_filter.sql](../supabase/rollbacks/20261219020134_product_category_filter.sql) restores the prior page and summary function signatures and definitions.
