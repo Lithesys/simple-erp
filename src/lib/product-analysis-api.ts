@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addCalendarDays, getReportingDate } from "@/lib/dashboard-metrics";
+import { PRODUCT_ANALYSIS_MAX_DATE_POINTS } from "@/lib/constants";
 import {
   readProductAnalysisCache,
   writeProductAnalysisCache,
@@ -108,7 +109,11 @@ function dateRange(from: string, to: string) {
   if (!from || !to || to < from) return [];
   const dates: string[] = [];
   let date = from;
-  for (let index = 0; date <= to && index < 3661; index += 1) {
+  for (
+    let index = 0;
+    date <= to && index < PRODUCT_ANALYSIS_MAX_DATE_POINTS;
+    index += 1
+  ) {
     dates.push(date);
     date = addCalendarDays(date, 1);
   }

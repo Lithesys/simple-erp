@@ -15,6 +15,7 @@ import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_SCALE } from "@/lib/constants";
+import { ORDER_LINE_QUANTITY_MAX } from "@/lib/validation-limits";
 import { calculateTotals } from "@/lib/pricing";
 import {
   CustomerPicker,
@@ -49,6 +50,8 @@ import { customerValues, type Customer } from "@/lib/customers";
 import { changedFieldPatch } from "@/lib/partial-update";
 import { usePrintTemplates } from "@/lib/use-print-templates";
 import { useAutoCloseCompletedOrderSetting } from "@/lib/system-settings";
+
+const POS_PULL_TO_REFRESH_THRESHOLD_PX = 70;
 
 type Receipt = {
   order_no: string;
@@ -579,7 +582,7 @@ export function PointOfSale({
         (line) =>
           !Number.isFinite(line.quantity) ||
           line.quantity < 0 ||
-          line.quantity > 100000000 ||
+          line.quantity > ORDER_LINE_QUANTITY_MAX ||
           !Number.isFinite(line.price) ||
           line.price < 0,
       )
@@ -1037,7 +1040,7 @@ export function PointOfSale({
             const deltaY =
               (event.changedTouches[0]?.clientY ?? start.y) - start.y;
             if (
-              deltaY > 70 &&
+              deltaY > POS_PULL_TO_REFRESH_THRESHOLD_PX &&
               isMobileRoute &&
               isMobileViewport &&
               mobilePanelOpen &&

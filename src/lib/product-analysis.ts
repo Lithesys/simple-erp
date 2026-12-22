@@ -1,4 +1,5 @@
 import { addCalendarDays, REPORTING_TIME_ZONE } from "./dashboard-metrics";
+import { DAILY_ANALYSIS_MAX_POINTS } from "@/lib/constants";
 
 export type ProductAnalysisLine = {
   id: string;
@@ -340,7 +341,7 @@ export function buildProductAnalysisTrend(
   if (range.from && range.to) {
     let cursor = range.from;
     let count = 0;
-    while (cursor <= range.to && count < 366) {
+    while (cursor <= range.to && count < DAILY_ANALYSIS_MAX_POINTS) {
       dateKeys.add(cursor);
       cursor = addCalendarDays(cursor, 1);
       count += 1;

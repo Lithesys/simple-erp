@@ -30,6 +30,7 @@ import type {
   AssistantMessage,
 } from "@/lib/assistant/types";
 import {
+  AssistantConfirmMutationDialog,
   AssistantOrderDraftDialog,
   AssistantPriceUpdateDialog,
 } from "@/components/assistant-action-dialogs";
@@ -83,10 +84,17 @@ function formatDate(value: string) {
   }).format(date);
 }
 
-function actionStatusText(status: AssistantActionStatus) {
+function actionStatusText(
+  status: AssistantActionStatus,
+  kind?: AssistantAction["kind"],
+) {
   switch (status) {
     case "applied":
-      return "Đã cập nhật giá";
+      return kind === "order_delete"
+        ? "Đã hủy đơn hàng"
+        : kind === "product_update"
+          ? "Đã cập nhật hàng hóa"
+          : "Đã cập nhật giá";
     case "handed_off":
       return "Đã mở đơn nháp trong POS";
     case "cancelled":
@@ -383,6 +391,25 @@ export function AssistantChat({ userName }: { userName: string }) {
     [loadConversationList],
   );
 
+  const confirmAssistantMutation = useCallback(
+    async (
+      actionId: string,
+      operation: "cancel-order" | "apply-product-update",
+    ) => {
+      const result = await requestJson<{ action: ActionRecord }>(
+        `/api/assistant/actions/${actionId}`,
+        {
+          method: "POST",
+          body: JSON.stringify({ operation }),
+        },
+      );
+      setActions((current) => ({ ...current, [actionId]: result.action }));
+      void loadConversationList().catch(() => undefined);
+      return result.action;
+    },
+    [loadConversationList],
+  );
+
   const fillOrderDraft = useCallback(
     async (action: ActionRecord, values: PosOrderValues) => {
       const orderId = createOrder(values, action.id);
@@ -444,7 +471,11 @@ export function AssistantChat({ userName }: { userName: string }) {
         aria-label={
           action.kind === "price_update"
             ? "Đề xuất cập nhật giá"
-            : "Đề xuất đơn nháp"
+            : action.kind === "order_draft"
+              ? "Đề xuất đơn nháp"
+              : action.kind === "order_delete"
+                ? "Đề xuất hủy đơn hàng"
+                : "Đề xuất cập nhật hàng hóa"
         }
       >
         <div className="assistant-action-card-heading">
@@ -455,15 +486,23 @@ export function AssistantChat({ userName }: { userName: string }) {
             <strong>
               {action.kind === "price_update"
                 ? "Đề xuất cập nhật giá bán"
-                : "Đề xuất đơn hàng nháp"}
+                : action.kind === "order_draft"
+                  ? "Đề xuất đơn hàng nháp"
+                  : action.kind === "order_delete"
+                    ? "Đề xuất hủy đơn hàng"
+                    : "Đề xuất cập nhật hàng hóa"}
             </strong>
-            <small>{actionStatusText(action.status)}</small>
+            <small>{actionStatusText(action.status, action.kind)}</small>
           </div>
         </div>
         <p>
           {action.kind === "price_update"
             ? `${(payload.products as Product[] | undefined)?.length ?? 0} hàng hóa khớp với yêu cầu. Bạn sẽ chọn bảng giá và kiểm tra thay đổi trước khi áp dụng.`
-            : `${(payload.items as unknown[] | undefined)?.length ?? 0} dòng hàng hóa. Đơn chỉ được điền vào tab POS để rà soát.`}
+            : action.kind === "order_draft"
+              ? `${(payload.items as unknown[] | undefined)?.length ?? 0} dòng hàng hóa. Đơn chỉ được điền vào tab POS để rà soát.`
+              : action.kind === "order_delete"
+                ? `Đơn ${String(payload.order_no ?? "")} sẽ được hủy sau khi bạn xác nhận.`
+                : `Sẽ cập nhật ${Object.keys((payload.changes ?? {}) as object).length} thuộc tính hàng hóa sau khi bạn xác nhận.`}
         </p>
         <div className="assistant-action-card-actions">
           {action.status === "pending" && (
@@ -475,7 +514,11 @@ export function AssistantChat({ userName }: { userName: string }) {
               >
                 {action.kind === "price_update"
                   ? "Xem và xác nhận"
-                  : "Rà soát đơn nháp"}
+                  : action.kind === "order_draft"
+                    ? "Rà soát đơn nháp"
+                    : action.kind === "order_delete"
+                      ? "Rà soát và hủy"
+                      : "Rà soát thay đổi"}
               </AppButton>
               <AppButton
                 variant="ghost"
@@ -488,7 +531,7 @@ export function AssistantChat({ userName }: { userName: string }) {
           )}
           {action.status !== "pending" && (
             <span className="assistant-action-status">
-              <Check size={15} /> {actionStatusText(action.status)}
+              <Check size={15} /> {actionStatusText(action.status, action.kind)}
             </span>
           )}
         </div>
@@ -794,6 +837,14 @@ export function AssistantChat({ userName }: { userName: string }) {
           action={dialogAction}
           onClose={() => setDialogAction(null)}
           onCreateDraft={fillOrderDraft}
+        />
+      )}
+      {(dialogAction?.kind === "order_delete" ||
+        dialogAction?.kind === "product_update") && (
+        <AssistantConfirmMutationDialog
+          action={dialogAction}
+          onClose={() => setDialogAction(null)}
+          onConfirm={confirmAssistantMutation}
         />
       )}
     </>

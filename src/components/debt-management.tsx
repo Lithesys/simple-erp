@@ -85,6 +85,7 @@ type DebtTypeCreateSource = "filter" | { rowKey: string };
 
 type DebtItem = { id: string; name: string; default_quantity: number };
 
+const LEGACY_DEBT_FILTER_MAX_ROWS = 500;
 const pageSize = 20;
 const initialSort: DataTableSort = { key: "debt_date", direction: "desc" };
 const createDebtItemOption = "__create_debt_item__";
@@ -451,7 +452,7 @@ export function DebtManagement({
           .select("debt_item")
           .is("debt_item_id", null)
           .order("debt_item", { ascending: true })
-          .limit(500),
+          .limit(LEGACY_DEBT_FILTER_MAX_ROWS),
       ]);
       if (!active) return;
       if (typesResult.error || legacyResult.error) {

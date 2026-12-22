@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  ASSISTANT_ACTION_MAX_PRICE_CHANGES,
+  ASSISTANT_ACTION_REQUEST_MAX_BYTES,
+} from "@/lib/assistant/limits";
+import {
   calculateAssistantPrice,
   type PriceOperation,
 } from "@/lib/assistant/price";
@@ -46,7 +50,7 @@ export async function POST(
       { status: 400 },
     );
   const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 30_000)
+  if (contentLength > ASSISTANT_ACTION_REQUEST_MAX_BYTES)
     return NextResponse.json({ error: "Yêu cầu quá dài." }, { status: 413 });
   let body: Record<string, unknown>;
   try {
@@ -103,10 +107,12 @@ export async function POST(
     if (
       !Array.isArray(body.changes) ||
       body.changes.length < 1 ||
-      body.changes.length > 100
+      body.changes.length > ASSISTANT_ACTION_MAX_PRICE_CHANGES
     ) {
       return NextResponse.json(
-        { error: "Chọn từ 1 đến 100 mức giá để cập nhật." },
+        {
+          error: `Chọn từ 1 đến ${ASSISTANT_ACTION_MAX_PRICE_CHANGES} mức giá để cập nhật.`,
+        },
         { status: 400 },
       );
     }
@@ -218,7 +224,7 @@ export async function POST(
       try {
         calculateAssistantPrice(
           operation === "source_plus_amount" ||
-          operation === "source_minus_amount"
+            operation === "source_minus_amount"
             ? (entry.expected_source_price as number)
             : entry.expected_price,
           operation as PriceOperation,
@@ -322,6 +328,74 @@ export async function POST(
       status,
     );
     return NextResponse.json({ action: updatedAction });
+  }
+
+  const confirmedActionOperation =
+    body.operation === "cancel-order"
+      ? {
+          kind: "order_delete",
+          permission: "orders.delete",
+          rpc: "apply_assistant_order_cancellation",
+          error: "Không hủy được đơn hàng. Kiểm tra quyền và trạng thái đơn.",
+        }
+      : body.operation === "apply-product-update"
+        ? {
+            kind: "product_update",
+            permission: "products.update",
+            rpc: "apply_assistant_product_update",
+            error: "Không cập nhật được hàng hóa. Kiểm tra quyền và dữ liệu.",
+          }
+        : null;
+  if (confirmedActionOperation) {
+    if (action.kind !== confirmedActionOperation.kind) {
+      return NextResponse.json(
+        { error: "Đề xuất không khớp với thao tác xác nhận." },
+        { status: 400 },
+      );
+    }
+    if (
+      !(await hasPermission(
+        session.client,
+        confirmedActionOperation.permission,
+      ))
+    ) {
+      return NextResponse.json(
+        { error: "Tài khoản của bạn chưa được cấp quyền cho thao tác này." },
+        { status: 403 },
+      );
+    }
+    const { data, error } = await session.client.rpc(
+      confirmedActionOperation.rpc,
+      { p_action_id: id },
+    );
+    if (error) {
+      const conflict =
+        error.message.includes("đã thay đổi") ||
+        error.message.includes("không còn ở trạng thái chờ") ||
+        error.message.includes("đã được xử lý");
+      return NextResponse.json(
+        {
+          error: conflict
+            ? "Dữ liệu đã thay đổi hoặc đề xuất đã được xử lý. Tải lại hội thoại rồi thử lại."
+            : confirmedActionOperation.error,
+        },
+        { status: conflict ? 409 : error.code === "42501" ? 403 : 400 },
+      );
+    }
+    const { data: updatedAction } = await session.client
+      .from("assistant_actions")
+      .select("id,kind,status,payload,result,created_at")
+      .eq("id", id)
+      .eq("owner_id", session.user.id)
+      .maybeSingle();
+    await updateConversationContext(
+      session.client,
+      session.user.id,
+      action.conversation_id,
+      id,
+      "applied",
+    );
+    return NextResponse.json({ result: data, action: updatedAction });
   }
 
   return NextResponse.json(

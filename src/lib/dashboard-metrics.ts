@@ -1,3 +1,5 @@
+import { DAILY_ANALYSIS_MAX_POINTS } from "@/lib/constants";
+
 export const REPORTING_TIME_ZONE = "Asia/Bangkok";
 
 export function getReportingDate(date: Date = new Date()) {
@@ -89,7 +91,7 @@ export function buildDashboardRevenueChart(
   if (range.from && range.to) {
     let cursor = range.from;
     let daysAdded = 0;
-    while (cursor <= range.to && daysAdded < 366) {
+    while (cursor <= range.to && daysAdded < DAILY_ANALYSIS_MAX_POINTS) {
       dateKeys.add(cursor);
       cursor = addCalendarDays(cursor, 1);
       daysAdded += 1;

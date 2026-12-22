@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createRequestClient, createServiceClient } from "@/lib/data/server";
 import { matchesSearchQuery } from "@/lib/search";
+import { ACCOUNT_DISPLAY_NAME_MAX_LENGTH } from "@/lib/validation-limits";
 
 async function authorize(request: NextRequest) {
   const caller = await createRequestClient(request);
@@ -112,7 +113,10 @@ export async function GET(request: NextRequest) {
       .select("id,username,display_name,is_active,role_id,roles(id,name)")
       .in("id", userIds.slice(start, start + 500));
     if (result.error)
-      return NextResponse.json({ error: result.error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: result.error.message },
+        { status: 500 },
+      );
     profiles.push(...(result.data || []));
   }
   const profileMap = new Map(
@@ -240,7 +244,7 @@ export async function POST(request: NextRequest) {
         { error: "Tên đăng nhập đã được sử dụng." },
         { status: 409 },
       );
-    if (displayName.length > 300)
+    if (displayName.length > ACCOUNT_DISPLAY_NAME_MAX_LENGTH)
       return NextResponse.json(
         { error: "Tên hiển thị không được vượt quá 300 ký tự." },
         { status: 400 },
@@ -347,7 +351,7 @@ export async function PATCH(request: NextRequest) {
           !/^[a-zA-Z0-9._-]{3,32}$/.test(body.username.trim()))) ||
       (body.display_name !== undefined &&
         (typeof body.display_name !== "string" ||
-          body.display_name.trim().length > 300)) ||
+          body.display_name.trim().length > ACCOUNT_DISPLAY_NAME_MAX_LENGTH)) ||
       (body.is_active !== undefined && typeof body.is_active !== "boolean") ||
       (body.password !== undefined && typeof body.password !== "string")
     )

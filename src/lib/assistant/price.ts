@@ -1,3 +1,8 @@
+import {
+  ASSISTANT_PERCENT_CHANGE_MAX,
+  ASSISTANT_PRICE_VALUE_MAX,
+} from "./limits";
+
 export type PriceOperation =
   | "increase_amount"
   | "decrease_amount"
@@ -12,13 +17,17 @@ export function calculateAssistantPrice(
   operation: PriceOperation,
   value: number,
 ) {
-  if (!Number.isFinite(value) || value < 0 || value > 999_999_999_999.99) {
+  if (
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > ASSISTANT_PRICE_VALUE_MAX
+  ) {
     throw new Error("Giá trị cập nhật không hợp lệ.");
   }
   if (operation !== "set_price" && value <= 0) {
     throw new Error("Mức tăng hoặc giảm phải lớn hơn 0.");
   }
-  if (operation.endsWith("_percent") && value > 1000) {
+  if (operation.endsWith("_percent") && value > ASSISTANT_PERCENT_CHANGE_MAX) {
     throw new Error("Tỷ lệ phần trăm không được vượt quá 1000.");
   }
   const current = currentPrice ?? 0;
@@ -55,7 +64,7 @@ export function calculateAssistantPrice(
   if (
     !Number.isFinite(rounded) ||
     rounded < 0 ||
-    rounded > 999_999_999_999.99
+    rounded > ASSISTANT_PRICE_VALUE_MAX
   ) {
     throw new Error(
       "Giá sau cập nhật phải nằm trong khoảng 0 đến 999.999.999.999,99.",

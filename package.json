@@ -52,7 +52,8 @@
     "react-toastify": "^11.1.0",
     "recharts": "^3.10.1",
     "rehype-sanitize": "6.0.0",
-    "tailwind-merge": "^3.7.0"
+    "tailwind-merge": "^3.7.0",
+    "to-numbers": "^1.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

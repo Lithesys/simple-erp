@@ -1,4 +1,5 @@
 import type { PriceList, Product } from "@/lib/types";
+import { ASSISTANT_PRICE_UPDATE_QUERY_ROWS } from "./limits";
 import { calculateAssistantPrice, type PriceOperation } from "./price";
 
 export type AssistantPriceChange = {
@@ -22,14 +23,15 @@ export function buildAssistantPricePreview(input: {
 }) {
   const rows: AssistantPriceChange[] = [];
   let skippedMissingPriceCount = 0;
-  if (!Number.isFinite(input.value))
-    return { rows, skippedMissingPriceCount };
+  if (!Number.isFinite(input.value)) return { rows, skippedMissingPriceCount };
 
   for (const product of input.products) {
     if (!input.selectedProductIds.has(product.id)) continue;
     for (const priceList of input.priceLists) {
       if (!input.selectedPriceListIds.has(priceList.id)) continue;
-      if (rows.length >= 101) return { rows, skippedMissingPriceCount };
+      // Stop after one extra row so the caller can detect that the 100-row limit was exceeded.
+      if (rows.length >= ASSISTANT_PRICE_UPDATE_QUERY_ROWS)
+        return { rows, skippedMissingPriceCount };
       const current =
         product.product_prices?.find(
           (price) => price.price_list_id === priceList.id,
@@ -37,21 +39,16 @@ export function buildAssistantPricePreview(input: {
       const usesSource =
         input.operation === "source_plus_amount" ||
         input.operation === "source_minus_amount";
-      const source =
-        usesSource
-          ? (product.product_prices?.find(
-              (price) => price.price_list_id === input.sourcePriceListId,
-            )?.price ?? null)
-          : null;
+      const source = usesSource
+        ? (product.product_prices?.find(
+            (price) => price.price_list_id === input.sourcePriceListId,
+          )?.price ?? null)
+        : null;
       if (usesSource && source === null) {
         skippedMissingPriceCount += 1;
         continue;
       }
-      if (
-        current === null &&
-        input.operation !== "set_price" &&
-        !usesSource
-      ) {
+      if (current === null && input.operation !== "set_price" && !usesSource) {
         skippedMissingPriceCount += 1;
         continue;
       }

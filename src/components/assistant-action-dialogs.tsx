@@ -9,6 +9,11 @@ import { ModalLayer } from "@/components/modal-layer";
 import { NumberInputField } from "@/components/number-input-field";
 import type { PosOrderValues } from "@/components/pos-order-tabs-context";
 import { buildAssistantPricePreview } from "@/lib/assistant/price-preview";
+import {
+  ASSISTANT_PERCENT_CHANGE_MAX,
+  ASSISTANT_ORDER_LINE_QUANTITY_MAX,
+  ASSISTANT_PRICE_UPDATE_MAX_ROWS,
+} from "@/lib/assistant/limits";
 import type { AssistantAction } from "@/lib/assistant/types";
 import { formatQuantity } from "@/lib/format";
 import type { PriceOperation } from "@/lib/assistant/price";
@@ -139,7 +144,8 @@ export function AssistantPriceUpdateDialog({
 
   const numericValue = value.trim() ? Number(value) : Number.NaN;
   const percentageLimitExceeded =
-    operation.endsWith("_percent") && numericValue > 1000;
+    operation.endsWith("_percent") &&
+    numericValue > ASSISTANT_PERCENT_CHANGE_MAX;
   const previewResult = buildAssistantPricePreview({
     products,
     priceLists,
@@ -176,7 +182,7 @@ export function AssistantPriceUpdateDialog({
       setError("Tỷ lệ phần trăm không được vượt quá 1000.");
       return;
     }
-    if (preview.length > 100) {
+    if (preview.length > ASSISTANT_PRICE_UPDATE_MAX_ROWS) {
       setError(
         "Mỗi lần cập nhật tối đa 100 mức giá. Bỏ bớt hàng hóa hoặc bảng giá.",
       );
@@ -194,7 +200,8 @@ export function AssistantPriceUpdateDialog({
         action.id,
         operation,
         numericValue,
-        operation === "source_plus_amount" || operation === "source_minus_amount"
+        operation === "source_plus_amount" ||
+          operation === "source_minus_amount"
           ? sourcePriceListId
           : null,
         preview.map(
@@ -460,7 +467,11 @@ export function AssistantPriceUpdateDialog({
           <AppButton
             variant="primary"
             type="button"
-            disabled={busy || !preview.length || preview.length > 100}
+            disabled={
+              busy ||
+              !preview.length ||
+              preview.length > ASSISTANT_PRICE_UPDATE_MAX_ROWS
+            }
             iconLeft={<Check size={16} />}
             onClick={() => void apply()}
           >
@@ -578,7 +589,7 @@ export function AssistantOrderDraftDialog({
         hasSellableBundleItems(line.product!) &&
         Number.isFinite(line.quantity) &&
         line.quantity > 0 &&
-        line.quantity <= 100_000 &&
+        line.quantity <= ASSISTANT_ORDER_LINE_QUANTITY_MAX &&
         line.price !== undefined,
     );
   const subtotal = selectedLines.reduce(
@@ -878,6 +889,193 @@ export function AssistantOrderDraftDialog({
             onClick={() => void createDraft()}
           >
             {busy ? "Đang mở POS…" : "Điền đơn nháp và mở POS"}
+          </AppButton>
+        </footer>
+      </div>
+    </ModalLayer>
+  );
+}
+
+export function AssistantConfirmMutationDialog({
+  action,
+  onClose,
+  onConfirm,
+}: {
+  action: AssistantAction;
+  onClose: () => void;
+  onConfirm: (
+    actionId: string,
+    operation: "cancel-order" | "apply-product-update",
+  ) => Promise<unknown>;
+}) {
+  const payload = action.payload as Record<string, unknown>;
+  const isOrderCancellation = action.kind === "order_delete";
+  const product = (payload.product ?? {}) as Record<string, unknown>;
+  const expected = (payload.expected ?? {}) as Record<string, unknown>;
+  const changes = (payload.changes ?? {}) as Record<string, unknown>;
+  const labels: Record<string, string> = {
+    name: "Tên hàng",
+    sku: "Mã hàng",
+    unit: "Đơn vị",
+    category_id: "Danh mục",
+    is_active: "Tình trạng kinh doanh",
+  };
+  const valueText = (key: string, value: unknown, next = false) => {
+    if (key === "category_id")
+      return value === null
+        ? "Không có danh mục"
+        : String(
+            (next ? payload.category_name : payload.current_category_name) ||
+              "Danh mục đã chọn",
+          );
+    if (key === "is_active")
+      return value ? "Đang kinh doanh" : "Ngừng kinh doanh";
+    return value === null || value === undefined || value === ""
+      ? "—"
+      : String(value);
+  };
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => focusDialog(dialogRef.current), []);
+
+  async function confirm() {
+    setBusy(true);
+    setError("");
+    try {
+      await onConfirm(
+        action.id,
+        isOrderCancellation ? "cancel-order" : "apply-product-update",
+      );
+      onClose();
+    } catch (confirmError) {
+      setError(
+        confirmError instanceof Error
+          ? confirmError.message
+          : "Không thực hiện được thao tác.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ModalLayer
+      className="assistant-action-overlay"
+      onEscape={busy ? undefined : onClose}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="assistant-action-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="assistant-confirm-mutation-title"
+        tabIndex={-1}
+        onKeyDown={(event) => trapDialogFocus(event, dialogRef.current)}
+      >
+        <header className="assistant-dialog-heading">
+          <div>
+            <h2 id="assistant-confirm-mutation-title">
+              {isOrderCancellation
+                ? "Xác nhận hủy đơn hàng"
+                : "Rà soát thông tin hàng hóa"}
+            </h2>
+            <p>
+              {isOrderCancellation
+                ? "Đơn sẽ được chuyển sang trạng thái đã hủy. Lịch sử được giữ lại và tồn kho được hoàn theo quy trình ERP."
+                : "Kiểm tra các thay đổi trước khi lưu vào danh mục hàng hóa."}
+            </p>
+          </div>
+          <AppButton
+            variant="ghost"
+            type="button"
+            iconOnly
+            aria-label="Đóng cửa sổ xác nhận"
+            disabled={busy}
+            onClick={onClose}
+          >
+            <X size={18} />
+          </AppButton>
+        </header>
+        <div className="assistant-dialog-content">
+          {isOrderCancellation ? (
+            <dl className="assistant-action-summary">
+              <div>
+                <dt>Số đơn</dt>
+                <dd>{String(payload.order_no ?? "—")}</dd>
+              </div>
+              <div>
+                <dt>Khách hàng</dt>
+                <dd>{String(payload.customer_name ?? "—")}</dd>
+              </div>
+              <div>
+                <dt>Ngày tạo</dt>
+                <dd>{String(payload.created_at ?? "—")}</dd>
+              </div>
+              <div>
+                <dt>Tổng tiền</dt>
+                <dd>{formatQuantity(Number(payload.total ?? 0))} đ</dd>
+              </div>
+            </dl>
+          ) : (
+            <>
+              <p className="assistant-product-update-heading">
+                {String(product.name ?? "Hàng hóa")} (
+                {String(product.sku ?? "")})
+              </p>
+              <div className="assistant-preview-table-wrap">
+                <table className="assistant-preview-table">
+                  <thead>
+                    <tr>
+                      <th>Thuộc tính</th>
+                      <th>Hiện tại</th>
+                      <th>Sau cập nhật</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(changes).map(([key, value]) => (
+                      <tr key={key}>
+                        <td>{labels[key] ?? key}</td>
+                        <td>{valueText(key, expected[key])}</td>
+                        <td>
+                          <strong>{valueText(key, value, true)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          {error && (
+            <p className="assistant-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        <footer className="assistant-dialog-footer">
+          <AppButton
+            variant="secondary"
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Quay lại
+          </AppButton>
+          <AppButton
+            variant="primary"
+            type="button"
+            disabled={busy}
+            onClick={() => void confirm()}
+          >
+            {busy
+              ? "Đang xử lý…"
+              : isOrderCancellation
+                ? "Hủy đơn hàng"
+                : "Xác nhận cập nhật"}
           </AppButton>
         </footer>
       </div>

@@ -32,6 +32,7 @@ import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd, todayLocal } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
+import { ORDER_LINE_QUANTITY_MAX } from "@/lib/validation-limits";
 import { productCost } from "@/lib/products";
 import type { PriceList, Product, ProductCategory } from "@/lib/types";
 import { AppSelect, type AppSelectOption } from "@/components/app-select";
@@ -923,7 +924,7 @@ export function ProductManagement({
             (item) =>
               !Number.isFinite(Number(item.quantity)) ||
               Number(item.quantity) <= 0 ||
-              Number(item.quantity) > 100000000,
+              Number(item.quantity) > ORDER_LINE_QUANTITY_MAX,
           )
         )
           throw new Error("Số lượng hàng hóa trong combo không hợp lệ.");

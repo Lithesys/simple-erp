@@ -1,11 +1,9 @@
 import type { Product, PriceList } from "@/lib/types";
 
-export type AssistantActionKind = "price_update" | "order_draft";
+export type AssistantActionKind =
+  "price_update" | "order_draft" | "order_delete" | "product_update";
 export type AssistantActionStatus =
-  | "pending"
-  | "applied"
-  | "handed_off"
-  | "cancelled";
+  "pending" | "applied" | "handed_off" | "cancelled";
 
 export type AssistantAction = {
   id: string;

@@ -15,9 +15,7 @@ import {
 describe("assistant proposal validation", () => {
   it("resolves counted product families and explicit all-price-list scope", () => {
     expect(
-      inferCountedProductQuery(
-        "Tăng tất cả bảng giá của 2 loại Nuti lên 1k",
-      ),
+      inferCountedProductQuery("Tăng tất cả bảng giá của 2 loại Nuti lên 1k"),
     ).toEqual({ count: 2, query: "Nuti" });
     expect(
       inferCountedProductQuery("Tăng giá của hai loại Nuti cộng thêm 1k"),
@@ -26,13 +24,23 @@ describe("assistant proposal validation", () => {
     expect(
       inferCountedProductQuery("Tăng giá của 2 loại Nuti thêm một nghìn"),
     ).toEqual({ count: 2, query: "Nuti" });
+    expect(
+      inferCountedProductQuery("Tăng giá của mười lăm loại Nuti thêm 1k"),
+    ).toEqual({ count: 15, query: "Nuti" });
+    expect(
+      inferCountedProductQuery("Tăng giá của hai mươi loại Nuti thêm 1k"),
+    ).toEqual({ count: 20, query: "Nuti" });
+    expect(
+      inferCountedProductQuery("Tang gia cua hai muoi loai Nuti them 1k"),
+    ).toEqual({ count: 20, query: "Nuti" });
+    expect(
+      inferCountedProductQuery("Tăng giá của hai trăm loại Nuti thêm 1k"),
+    ).toBeNull();
     expect(inferProductFamilyQuery("Tăng tất cả các loại Nuti lên 1k")).toEqual(
       { query: "Nuti" },
     );
     expect(
-      isExplicitAllPriceListsRequest(
-        "Tăng tất cả bảng giá của Nuti thêm 1k",
-      ),
+      isExplicitAllPriceListsRequest("Tăng tất cả bảng giá của Nuti thêm 1k"),
     ).toBe(true);
     expect(isExplicitAllPriceListsRequest("Tăng bảng giá Giá sĩ thêm 1k")).toBe(
       false,

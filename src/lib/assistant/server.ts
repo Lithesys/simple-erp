@@ -4,6 +4,14 @@ import { createRequestClient } from "@/lib/data/server";
 import { attachProductBundleItems } from "@/lib/product-bundles";
 import type { Product, ProductCategory } from "@/lib/types";
 import type { Customer } from "@/lib/customers";
+import {
+  ASSISTANT_CATEGORY_MAX_ROWS,
+  ASSISTANT_CUSTOMER_SEARCH_MAX_ROWS,
+  ASSISTANT_PRICE_LIST_MAX_ROWS,
+  ASSISTANT_PRODUCT_SEARCH_MAX_ROWS,
+  ASSISTANT_PRODUCT_SEARCH_QUERY_ROWS,
+  ASSISTANT_QUERY_MAX_LENGTH,
+} from "./limits";
 
 type ProductRow = Pick<
   Product,
@@ -83,22 +91,25 @@ export function isUuid(value: unknown): value is string {
 }
 
 export function escapeIlikeTerm(value: string) {
-  return value.replace(/[\\%_]/g, "\\$&").slice(0, 120);
+  return value.replace(/[\\%_]/g, "\\$&").slice(0, ASSISTANT_QUERY_MAX_LENGTH);
 }
 
 export async function findProducts(
   client: SupabaseClient,
   query: string,
-  limit = 20,
+  limit = ASSISTANT_PRODUCT_SEARCH_MAX_ROWS,
   includeBundles = true,
   categoryId?: string | null,
+  includeInactive = false,
 ): Promise<Product[]> {
-  const normalized = query.trim().slice(0, 120);
-  const max = Math.min(101, Math.max(1, limit));
+  const normalized = query.trim().slice(0, ASSISTANT_QUERY_MAX_LENGTH);
+  const max = Math.min(ASSISTANT_PRODUCT_SEARCH_QUERY_ROWS, Math.max(1, limit));
   const select =
     "id,sku,name,unit,stock,kind,is_active,category_id,product_prices(price,price_list_id)";
-  const baseQuery = () =>
-    client.from("products").select(select).eq("is_active", true).limit(max);
+  const baseQuery = () => {
+    const query = client.from("products").select(select);
+    return (includeInactive ? query : query.eq("is_active", true)).limit(max);
+  };
   const categoryQuery = (query: ReturnType<typeof baseQuery>) =>
     categoryId
       ? query.eq("category_id", categoryId).order("name", { ascending: true })
@@ -150,15 +161,18 @@ export async function findCustomers(
   client: SupabaseClient,
   query: string,
 ): Promise<Customer[]> {
-  const normalized = query.trim().slice(0, 120);
+  const normalized = query.trim().slice(0, ASSISTANT_QUERY_MAX_LENGTH);
   if (!normalized) return [];
   const { data, error } = await client.rpc("search_customers", {
     p_query: normalized,
     p_offset: 0,
-    p_limit: 10,
+    p_limit: ASSISTANT_CUSTOMER_SEARCH_MAX_ROWS,
   });
   if (error) throw new Error("Không tải được danh sách khách hàng.");
-  return ((data?.rows ?? []) as Customer[]).slice(0, 10);
+  return ((data?.rows ?? []) as Customer[]).slice(
+    0,
+    ASSISTANT_CUSTOMER_SEARCH_MAX_ROWS,
+  );
 }
 
 export async function findPriceLists(client: SupabaseClient) {
@@ -168,7 +182,7 @@ export async function findPriceLists(client: SupabaseClient) {
     .eq("is_active", true)
     .order("is_default", { ascending: false })
     .order("name", { ascending: true })
-    .limit(100);
+    .limit(ASSISTANT_PRICE_LIST_MAX_ROWS);
   if (error) throw new Error("Không tải được danh sách bảng giá.");
   return data ?? [];
 }
@@ -180,7 +194,7 @@ export async function findProductCategories(
     .from("product_categories")
     .select("id,name,parent_id")
     .order("name", { ascending: true })
-    .limit(500);
+    .limit(ASSISTANT_CATEGORY_MAX_ROWS);
   if (error) throw new Error("Không tải được danh mục hàng hóa.");
   return (data ?? []) as ProductCategory[];
 }

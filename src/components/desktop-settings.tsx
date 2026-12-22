@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 const EMPTY_TEST: DesktopConnectionTest | null = null;
 const EMPTY_UPDATE: DesktopUpdateState = { status: "idle" };
+const DESKTOP_MIGRATION_PREVIEW_MAX_ROWS = 20;
 const DATABASE_STATE_PREFIXES = [
   "lan-duy-linh:pos-orders:v1:",
   "product-analysis-cache:v2:",
@@ -133,8 +134,13 @@ export function DesktopDatabaseSettings({
         )
       ) return;
     } else if (test.migrations?.length) {
-      const preview = test.migrations.slice(0, 20).join("\n");
-      const more = test.migrations.length > 20 ? `\n… and ${test.migrations.length - 20} more` : "";
+      const preview = test.migrations
+        .slice(0, DESKTOP_MIGRATION_PREVIEW_MAX_ROWS)
+        .join("\n");
+      const more =
+        test.migrations.length > DESKTOP_MIGRATION_PREVIEW_MAX_ROWS
+          ? `\n… and ${test.migrations.length - DESKTOP_MIGRATION_PREVIEW_MAX_ROWS} more`
+          : "";
       if (
         !window.confirm(
           `Apply these ${test.migrations.length} pending migrations to the remote database?\n\n${preview}${more}\n\nBack up the remote database before continuing.`,

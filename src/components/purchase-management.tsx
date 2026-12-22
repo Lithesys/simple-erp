@@ -60,6 +60,8 @@ import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { useDebounce } from "@/lib/debounce";
 import { StatusBadge } from "@/components/status-badge";
 
+const PURCHASE_PRODUCT_CATALOG_MAX_ROWS = 1_000;
+
 type PurchaseProduct = {
   id: string;
   sku: string;
@@ -602,7 +604,7 @@ export function PurchaseManagement({
                   .eq("is_active", true)
                   .eq("kind", "product")
                   .order("name")
-                  .limit(1000);
+                  .limit(PURCHASE_PRODUCT_CATALOG_MAX_ROWS);
                 if (result.error) throw result.error;
                 return result.data;
               },

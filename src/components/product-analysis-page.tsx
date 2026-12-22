@@ -26,6 +26,7 @@ import {
 } from "@/components/data-table";
 import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { DAILY_ANALYSIS_MAX_POINTS } from "@/lib/constants";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
@@ -181,7 +182,11 @@ function buildMetricTrend(
   const dayByDate = new Map(days.map((day) => [day.date, day]));
   const points: MetricSparkPoint[] = [];
   let date = range.from;
-  for (let index = 0; date <= range.to && index < 366; index += 1) {
+  for (
+    let index = 0;
+    date <= range.to && index < DAILY_ANALYSIS_MAX_POINTS;
+    index += 1
+  ) {
     const day = dayByDate.get(date);
     points.push({
       label: `${date.slice(8, 10)}/${date.slice(5, 7)}`,
@@ -215,11 +220,12 @@ function metricLabel(metric: ProductAnalysisMetric) {
   }
 }
 
-function formatMetricValue(metric: ProductAnalysisMetric, value: number | null) {
+function formatMetricValue(
+  metric: ProductAnalysisMetric,
+  value: number | null,
+) {
   if (value === null)
-    return metric === "gross_profit_per_unit"
-      ? "Chưa đủ dữ liệu giá vốn"
-      : "—";
+    return metric === "gross_profit_per_unit" ? "Chưa đủ dữ liệu giá vốn" : "—";
   return metric === "sold_product_count" || metric === "quantity"
     ? formatQuantity(value)
     : formatVnd(value);
@@ -234,8 +240,7 @@ function metricSparklineDetails(
       return [
         {
           label: "Số lượng bán",
-          value:
-            point.quantity === null ? "—" : formatQuantity(point.quantity),
+          value: point.quantity === null ? "—" : formatQuantity(point.quantity),
         },
       ];
     case "quantity":
@@ -275,8 +280,7 @@ function metricSparklineDetails(
         },
         {
           label: "Số lượng bán",
-          value:
-            point.quantity === null ? "—" : formatQuantity(point.quantity),
+          value: point.quantity === null ? "—" : formatQuantity(point.quantity),
         },
       ];
   }
@@ -332,7 +336,12 @@ function Sparkline({
             fillOpacity={0.13}
             isAnimationActive={false}
             connectNulls={false}
-            activeDot={{ r: 4, fill: color, stroke: "var(--surface)", strokeWidth: 2 }}
+            activeDot={{
+              r: 4,
+              fill: color,
+              stroke: "var(--surface)",
+              strokeWidth: 2,
+            }}
           />
           <Tooltip
             content={(props) => <SparklineTooltip {...props} metric={metric} />}

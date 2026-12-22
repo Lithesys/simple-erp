@@ -19,6 +19,10 @@ import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
+import {
+  MILLISECONDS_PER_DAY,
+  SALES_ANALYSIS_MAX_RANGE_DAYS,
+} from "@/lib/constants";
 import { getReportingDate } from "@/lib/dashboard-metrics";
 import { currentMonthDateRange } from "@/lib/debt-date-range";
 import { formatDate } from "@/lib/date";
@@ -110,7 +114,10 @@ export default function SalesAnalysisPage() {
     if (!range.from || !range.to) return false;
     const from = new Date(`${range.from}T00:00:00.000Z`).getTime();
     const to = new Date(`${range.to}T00:00:00.000Z`).getTime();
-    return to < from || (to - from) / 86_400_000 > 365;
+    return (
+      to < from ||
+      (to - from) / MILLISECONDS_PER_DAY > SALES_ANALYSIS_MAX_RANGE_DAYS
+    );
   }, [range.from, range.to]);
   const chartQuery = useQuery({
     queryKey: [
