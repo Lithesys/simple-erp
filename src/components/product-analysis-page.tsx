@@ -16,7 +16,7 @@ import {
   type TooltipContentProps,
 } from "recharts";
 import { AppButton } from "@/components/app-button";
-import { AppInput } from "@/components/app-input";
+import { AppSelect, type AppSelectOption } from "@/components/app-select";
 import { AppPagination } from "@/components/app-pagination";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
@@ -27,6 +27,7 @@ import {
 import { DateRangeInput } from "@/components/date-range-input";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { DAILY_ANALYSIS_MAX_POINTS } from "@/lib/constants";
+import { useDebounce } from "@/lib/debounce";
 import { MobileTableToolbarMetrics } from "@/components/mobile-table-toolbar-metrics";
 import { canAccessPage } from "@/lib/access-control";
 import { getUserPermissions } from "@/lib/auth";
@@ -82,6 +83,7 @@ type MetricSparkPoint = {
 };
 
 const PAGE_SIZE = 10;
+const PRODUCT_ANALYSIS_PRODUCT_OPTION_LIMIT = 30;
 const PRODUCT_ANALYSIS_QUERY_STALE_TIME = 60_000;
 const PRODUCT_ANALYSIS_QUERY_GC_TIME = 5 * 60_000;
 
@@ -489,8 +491,11 @@ export default function ProductAnalysisPage() {
   });
   const [mode, setMode] = useState<AnalysisMode>("fast");
   const [metric, setMetric] = useState<AnalysisMetric>("quantity");
-  const [query, setQuery] = useState("");
-  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [productPickerSearch, setProductPickerSearch] = useState("");
+  const debouncedProductPickerSearch = useDebounce(productPickerSearch);
+  const [selectedProductOptions, setSelectedProductOptions] = useState<
+    AppSelectOption[]
+  >([]);
   const [showAll, setShowAll] = useState(false);
   const [page, setPage] = useState(0);
   const [tableSort, setTableSort] = useState<DataTableSort>({
@@ -554,6 +559,79 @@ export default function ProductAnalysisPage() {
 
   const hasPageAccess = Boolean(
     access && canAccessPage("productAnalysis", access.permissions),
+  );
+  const productPickerOptionsQuery = useQuery<AppSelectOption[]>({
+    queryKey: [
+      "product-analysis-product-options",
+      userId,
+      scope,
+      debouncedProductPickerSearch,
+    ],
+    enabled:
+      Boolean(userId && scope && hasPageAccess) &&
+      Boolean(debouncedProductPickerSearch.trim()),
+    queryFn: async () => {
+      const pageResult = await supabase.rpc("get_products_page", {
+        p_query: debouncedProductPickerSearch,
+        p_stock_filter: "all",
+        p_category_id: null,
+        p_page: 1,
+        p_page_size: PRODUCT_ANALYSIS_PRODUCT_OPTION_LIMIT,
+        p_sort: "name",
+        p_direction: "asc",
+        p_status_filter: "all",
+      });
+      if (pageResult.error) throw pageResult.error;
+      const ids = (pageResult.data?.ids ?? []) as string[];
+      if (!ids.length) return [];
+
+      const productResult = await supabase
+        .from("products")
+        .select("id,sku,name")
+        .in("id", ids);
+      if (productResult.error) throw productResult.error;
+      const products = (productResult.data ?? []) as {
+        id: string;
+        sku: string;
+        name: string;
+      }[];
+      const byId = new Map<string, (typeof products)[number]>(
+        products.map((product) => [product.id, product]),
+      );
+      return ids
+        .map((id) => byId.get(id))
+        .filter(
+          (product): product is (typeof products)[number] => Boolean(product),
+        )
+        .map((product) => ({
+          value: product.id,
+          sku: product.sku,
+          productName: product.name,
+          label: `${product.sku} · ${product.name}`,
+        }));
+    },
+    staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,
+    refetchOnWindowFocus: false,
+  });
+  const productPickerOptions = useMemo(() => {
+    const options = new Map<string, AppSelectOption>();
+    for (const option of selectedProductOptions)
+      options.set(option.value, option);
+    for (const option of productPickerOptionsQuery.data ?? [])
+      options.set(option.value, option);
+    return [...options.values()];
+  }, [productPickerOptionsQuery.data, selectedProductOptions]);
+  const submittedQuery = useMemo(
+    () =>
+      selectedProductOptions.length
+        ? `product-selection:${JSON.stringify(
+            selectedProductOptions.map((option) => ({
+              id: option.value,
+              name: option.productName ?? option.label,
+            })),
+          )}`
+        : "",
+    [selectedProductOptions],
   );
   const canViewOrders = Boolean(
     access && canAccessPage("orders", access.permissions),
@@ -856,28 +934,50 @@ export default function ProductAnalysisPage() {
               </AppButton>
             )}
           </div>
-          <form
-            className="product-analysis-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSubmittedQuery(query.trim());
-              setPage(0);
-            }}
-          >
-            <label className="sr-only" htmlFor="product-analysis-search">
-              Tìm hàng hóa
-            </label>
-            <AppInput
-              id="product-analysis-search"
-              className="field"
-              type="text"
-              value={query}
-              placeholder="Tìm hàng hóa"
-              aria-label="Tìm hàng hóa"
-              onChange={(event) => setQuery(event.target.value)}
+          <div className="product-analysis-search">
+            <AppSelect
+              id="product-analysis-product-filter"
+              ariaLabel="Lọc theo hàng hóa"
+              isMulti
+              isSearchable
+              showSearchIcon={false}
+              menuRequiresSearch
+              options={productPickerOptions}
+              value={selectedProductOptions.map((option) => option.value)}
+              onChange={(selectedValues) => {
+                const optionsByValue = new Map(
+                  productPickerOptions.map((option) => [option.value, option]),
+                );
+                setSelectedProductOptions(
+                  selectedValues
+                    .map((value) => optionsByValue.get(value))
+                    .filter((option): option is AppSelectOption =>
+                      Boolean(option),
+                    ),
+                );
+                setPage(0);
+              }}
+              onSearchInputChange={setProductPickerSearch}
+              isLoading={
+                productPickerSearch.trim() !==
+                  debouncedProductPickerSearch.trim() ||
+                productPickerOptionsQuery.isFetching
+              }
+              noOptionsMessage={
+                productPickerOptionsQuery.isError
+                  ? "Không tìm được danh sách hàng hóa."
+                  : productPickerOptionsQuery.data?.length &&
+                      productPickerOptionsQuery.data.every((option) =>
+                        selectedProductOptions.some(
+                          (selected) => selected.value === option.value,
+                        ),
+                      )
+                    ? "Đã chọn hết hàng hóa phù hợp."
+                    : "Không tìm thấy hàng hóa phù hợp."
+              }
+              placeholder="Tìm mã hoặc tên hàng hóa"
             />
-          </form>
+          </div>
         </div>
         {canViewProfit &&
           grossProfitPerUnitKpi.data?.total &&

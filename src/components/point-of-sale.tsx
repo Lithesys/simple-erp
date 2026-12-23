@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
 import { StatusBadge } from "@/components/status-badge";
 import { ModalLayer } from "@/components/modal-layer";
 import { AppTextarea } from "@/components/app-textarea";
@@ -953,18 +954,11 @@ export function PointOfSale({
                       onMouseEnter={() => setActiveProductIndex(index)}
                       onClick={() => addProduct(product)}
                     >
-                      <span style={{ minWidth: 0 }}>
-                        <b>{product.name}</b>
-                        <span className="muted" style={{ marginLeft: 9 }}>
-                          {product.sku}
-                        </span>
-                        <small
-                          className="muted"
-                          style={{ display: "block", marginTop: 4 }}
-                        >
-                          Tồn: {formatQuantity(product.stock)} {product.unit}
-                        </small>
-                      </span>
+                      <ProductPickerOptionContent
+                        sku={product.sku}
+                        name={product.name}
+                        details={`Tồn: ${formatQuantity(product.stock)} ${product.unit}`}
+                      />
                       <span>
                         {price === undefined ? "Chưa có giá" : formatVnd(price)}
                       </span>

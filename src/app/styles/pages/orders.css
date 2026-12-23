@@ -362,9 +362,6 @@
 .orders-filter-grid .field {
   width: 100%;
 }
-.orders-filter-grid .form-label.orders-product-filter .field[role="combobox"] {
-  background: var(--surface);
-}
 .orders-filter-grid .pos-customer-picker,
 .orders-filter-grid .pos-customer-picker .form-label {
   min-width: 0;
@@ -387,8 +384,8 @@
   display: grid;
   gap: var(--form-label-gap);
 }
-.orders-product-filter .field {
-  margin-top: 0;
+.orders-product-filter .app-select {
+  width: 100%;
 }
 .orders-product-chips {
   display: flex;

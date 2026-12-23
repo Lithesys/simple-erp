@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
 import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { SearchInputField } from "@/components/search-input-field";
@@ -11,7 +12,6 @@ import { usePrintTemplates } from "@/lib/use-print-templates";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   Pencil,
@@ -23,7 +23,10 @@ import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
-import { AppSelect } from "@/components/app-select";
+import {
+  AppSelect,
+  type AppSelectOption,
+} from "@/components/app-select";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateRangeInput } from "@/components/date-range-input";
 import { FilterPanel } from "@/components/filter-panel";
@@ -320,6 +323,29 @@ export function OrdersManagement({
     productOptions,
     productSearch,
   ]);
+  const productSelectOptions = useMemo(() => {
+    const options = new Map<string, AppSelectOption>();
+    for (const product of visibleProductOptions) {
+      options.set(product.sku, {
+        value: product.sku,
+        label: `${product.sku} · ${product.product_name}`,
+        sku: product.sku,
+        productName: product.product_name,
+      });
+    }
+    for (const sku of draftFilters.productSkus) {
+      if (options.has(sku)) continue;
+      const product = cachedProducts.find((item) => item.sku === sku);
+      const productName = product?.name ?? sku;
+      options.set(sku, {
+        value: sku,
+        label: `${sku} · ${productName}`,
+        sku,
+        productName,
+      });
+    }
+    return [...options.values()];
+  }, [cachedProducts, draftFilters.productSkus, visibleProductOptions]);
   const currentProductSearch = safeFilterText(productSearch);
   const debouncedProductSearchTerm = safeFilterText(debouncedProductSearch);
   const productOptionsLoading =
@@ -402,7 +428,6 @@ export function OrdersManagement({
     null,
   );
   const confirmAction = useRef<(() => Promise<void>) | null>(null);
-  const productFilterRef = useRef<HTMLDivElement>(null);
   const [originalItems, setOriginalItems] = useState<Line[]>([]);
   const [summary, setSummary] = useState<OrderSummary>({
     count: 0,
@@ -884,22 +909,6 @@ export function OrdersManagement({
       active = false;
     };
   }, [canReadProducts, editing, queryClient, supabase]);
-  useEffect(() => {
-    if (!productPickerOpen) return;
-    function closeProductPicker(event: PointerEvent) {
-      if (productFilterRef.current?.contains(event.target as Node)) return;
-      setProductPickerOpen(false);
-    }
-    function closeProductPickerOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setProductPickerOpen(false);
-    }
-    window.addEventListener("pointerdown", closeProductPicker);
-    window.addEventListener("keydown", closeProductPickerOnEscape);
-    return () => {
-      window.removeEventListener("pointerdown", closeProductPicker);
-      window.removeEventListener("keydown", closeProductPickerOnEscape);
-    };
-  }, [productPickerOpen]);
   useEffect(
     () => () => {
       if (filterApplyTimerRef.current !== null)
@@ -1970,90 +1979,34 @@ export function OrdersManagement({
                   }}
                 />
               </form>
-              <div
-                ref={productFilterRef}
-                className="form-label orders-product-filter"
-                onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget))
-                    setProductPickerOpen(false);
-                }}
-              >
+              <div className="form-label orders-product-filter">
                 Theo mã, tên hàng
-                <AppInput
-                  className="field"
-                  role="combobox"
-                  aria-label="Tìm sản phẩm theo mã hoặc tên"
-                  aria-autocomplete="list"
-                  aria-expanded={
-                    productPickerOpen && Boolean(productSearch.trim())
+                <AppSelect
+                  id="orders-product-filter"
+                  ariaLabel="Tìm sản phẩm theo mã hoặc tên"
+                  isMulti
+                  isSearchable
+                  showSearchIcon={false}
+                  menuRequiresSearch
+                  hideMultiValueTags
+                  options={productSelectOptions}
+                  value={draftFilters.productSkus}
+                  onChange={(productSkus) =>
+                    scheduleFilterApply({
+                      ...draftFilters,
+                      productId: "",
+                      productName: "",
+                      productSkus,
+                    })
                   }
-                  aria-controls={
-                    productPickerOpen && productSearch.trim()
-                      ? "orders-product-options"
-                      : undefined
-                  }
-                  placeholder="Tìm mã hoặc tên sản phẩm"
-                  value={productSearch}
-                  onFocus={() =>
-                    setProductPickerOpen(Boolean(productSearch.trim()))
-                  }
-                  onChange={(event) => {
-                    setProductSearch(event.target.value);
-                    setProductPickerOpen(Boolean(event.target.value.trim()));
+                  onSearchInputChange={(value) => {
+                    setProductSearch(value);
+                    setProductPickerOpen(Boolean(value.trim()));
                   }}
+                  isLoading={productOptionsLoading}
+                  noOptionsMessage="Không tìm thấy sản phẩm trong các hóa đơn bạn có quyền xem."
+                  placeholder="Tìm mã hoặc tên sản phẩm"
                 />
-                {productPickerOpen && productSearch.trim() && (
-                  <div
-                    id="orders-product-options"
-                    className="picker-suggestion-menu product-picker-results orders-product-options"
-                    role="listbox"
-                    aria-label="Chọn sản phẩm"
-                    aria-multiselectable="true"
-                  >
-                    {productOptionsLoading ? (
-                      <span className="muted">
-                        {productCacheReady
-                          ? "Đang tìm sản phẩm…"
-                          : "Đang đọc hàng hóa đã lưu…"}
-                      </span>
-                    ) : visibleProductOptions.length ? (
-                      visibleProductOptions.map((product) => {
-                        const checked = draftFilters.productSkus.includes(
-                          product.sku,
-                        );
-                        return (
-                          <AppButton
-                            variant="ghost"
-                            type="button"
-                            role="option"
-                            aria-selected={checked}
-                            key={product.sku}
-                            className={mergeClassNames(
-                              "picker-suggestion-option product-picker-option orders-product-option",
-                              checked && "is-selected",
-                            )}
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => toggleProduct(product.sku)}
-                          >
-                            <span>
-                              <b>{product.sku}</b>
-                              <span>{product.product_name}</span>
-                            </span>
-                            {checked && (
-                              <Check size={16} aria-hidden="true" />
-                            )}
-                          </AppButton>
-                        );
-                      })
-                    ) : (
-                      <span className="muted">
-                        {productSearch.trim()
-                          ? "Không tìm thấy sản phẩm trong các hóa đơn bạn có quyền xem."
-                          : "Nhập mã hoặc tên sản phẩm để tìm."}
-                      </span>
-                    )}
-                  </div>
-                )}
                 {(draftFilters.productId ||
                   draftFilters.productSkus.length > 0) && (
                   <div className="orders-product-chips">
@@ -2599,13 +2552,11 @@ export function OrdersManagement({
                         onMouseEnter={() => setActiveEditProductIndex(index)}
                         onClick={() => addProductToOrderEdit(product)}
                       >
-                        <span>
-                          <strong>{product.name}</strong>
-                          <small>
-                            {product.sku} · {product.unit} · Tồn{" "}
-                            {formatQuantity(product.stock)}
-                          </small>
-                        </span>
+                        <ProductPickerOptionContent
+                          sku={product.sku}
+                          name={product.name}
+                          details={`${product.unit} · Tồn ${formatQuantity(product.stock)}`}
+                        />
                         <span>
                           {price === undefined ? "Nhập giá" : formatVnd(price)}
                           <Plus size={15} />

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
+import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
 import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { AppTextarea } from "@/components/app-textarea";
@@ -1019,6 +1020,8 @@ export function StockCheckManagement({
                     label: product.sku
                       ? `${product.sku} · ${product.name}`
                       : product.name,
+                    sku: product.sku,
+                    productName: product.name,
                   }))}
                   value={productFilterIds}
                   onChange={(ids) => {
@@ -1203,12 +1206,11 @@ export function StockCheckManagement({
                         className="picker-suggestion-option product-picker-option stock-check-product-option"
                         onClick={() => addProduct(product)}
                       >
-                        <span>
-                          <strong>{product.name}</strong>
-                          <small>
-                            {product.sku} · {product.unit}
-                          </small>
-                        </span>
+                        <ProductPickerOptionContent
+                          sku={product.sku}
+                          name={product.name}
+                          details={product.unit}
+                        />
                         <span>Tồn: {formatQuantity(product.stock)}</span>
                       </AppButton>
                     ))

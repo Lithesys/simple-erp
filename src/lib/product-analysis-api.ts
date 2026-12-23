@@ -12,6 +12,7 @@ import type {
   ProductAnalysisProduct,
   ProductComboSuggestion,
 } from "@/lib/product-analysis";
+import { productIdFromAnalysisKey } from "@/lib/product-analysis";
 
 export type ProductAnalysisMetric =
   | "sold_product_count"
@@ -69,6 +70,32 @@ type ApiComboResponse = {
   catalog_version: number;
   rows?: ProductComboSuggestion[];
 };
+
+const PRODUCT_ANALYSIS_SELECTION_QUERY_PREFIX = "product-selection:";
+const PRODUCT_ANALYSIS_SELECTION_FETCH_PAGE_SIZE = 100;
+
+type ProductAnalysisSelection = { id: string; name: string };
+
+function parseProductAnalysisSelections(query: string) {
+  if (!query.startsWith(PRODUCT_ANALYSIS_SELECTION_QUERY_PREFIX)) return null;
+  try {
+    const value = JSON.parse(
+      query.slice(PRODUCT_ANALYSIS_SELECTION_QUERY_PREFIX.length),
+    ) as unknown;
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (item): item is ProductAnalysisSelection =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string" &&
+        "name" in item &&
+        typeof item.name === "string",
+    );
+  } catch {
+    return [];
+  }
+}
 
 type Period = { from: string; to: string };
 
@@ -270,6 +297,84 @@ export async function fetchProductAnalysisProductPage(
     showAll: boolean;
   },
 ): Promise<ProductAnalysisProductPage> {
+  const selections = parseProductAnalysisSelections(input.query);
+  if (selections?.length) {
+    const matchedPages = await Promise.all(
+      selections.map(async (selection) => {
+        const firstPage = await fetchProductAnalysisProductPage(
+          supabase,
+          userId,
+          permissionScope,
+          period,
+          {
+            ...input,
+            query: selection.name,
+            page: 0,
+            pageSize: PRODUCT_ANALYSIS_SELECTION_FETCH_PAGE_SIZE,
+            showAll: true,
+          },
+        );
+        let selectedRow = firstPage.rows.find(
+          (row) => productIdFromAnalysisKey(row.key) === selection.id,
+        );
+        let fromCache = firstPage.fromCache;
+        for (
+          let page = 1;
+          !selectedRow &&
+          page * PRODUCT_ANALYSIS_SELECTION_FETCH_PAGE_SIZE <
+            firstPage.totalRows;
+          page += 1
+        ) {
+          const nextPage = await fetchProductAnalysisProductPage(
+            supabase,
+            userId,
+            permissionScope,
+            period,
+            {
+              ...input,
+              query: selection.name,
+              page,
+              pageSize: PRODUCT_ANALYSIS_SELECTION_FETCH_PAGE_SIZE,
+              showAll: true,
+            },
+          );
+          fromCache = fromCache && nextPage.fromCache;
+          selectedRow = nextPage.rows.find(
+            (row) => productIdFromAnalysisKey(row.key) === selection.id,
+          );
+        }
+        return { firstPage, selectedRow, fromCache };
+      }),
+    );
+    const basePage = matchedPages[0]!.firstPage;
+    const rows = matchedPages
+      .map(({ selectedRow }) => selectedRow)
+      .filter((row): row is ProductAnalysisProductRow => Boolean(row))
+      .sort((first, second) => {
+        const firstValue = first[input.metric];
+        const secondValue = second[input.metric];
+        if (firstValue === null && secondValue !== null) return 1;
+        if (firstValue !== null && secondValue === null) return -1;
+        if (firstValue !== null && secondValue !== null) {
+          const difference = firstValue - secondValue;
+          if (difference) return input.direction === "asc" ? difference : -difference;
+        }
+        return (
+          first.product_name.localeCompare(second.product_name, "vi") ||
+          first.key.localeCompare(second.key)
+        );
+      });
+    const offset = Math.max(0, input.page) * input.pageSize;
+    return {
+      rows: rows.slice(offset, offset + input.pageSize),
+      totalRows: rows.length,
+      decileRows: Math.max(1, Math.ceil(rows.length * 0.1)),
+      versions: basePage.versions,
+      catalogVersion: basePage.catalogVersion,
+      fromCache: matchedPages.every(({ fromCache }) => fromCache),
+    };
+  }
+
   const identity = productRangeIdentity(userId, permissionScope, period, input);
   const cached = metricRangeCacheIsPersistent(period)
     ? readProductAnalysisCache<ProductAnalysisProductPage>(identity)

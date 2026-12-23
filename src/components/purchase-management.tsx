@@ -1,6 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
+import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
 import { AppInput } from "@/components/app-input";
 import { AppTable } from "@/components/app-table";
 import { TableRefreshLock } from "@/components/main-content-loading";
@@ -2010,12 +2011,11 @@ export function PurchaseManagement({
                       onMouseEnter={() => setActiveProductIndex(index)}
                       onClick={() => addPurchaseProduct(product)}
                     >
-                      <span>
-                        <b>{product.name}</b>
-                        <small>
-                          {product.sku} · Tồn {formatQuantity(product.stock)}
-                        </small>
-                      </span>
+                      <ProductPickerOptionContent
+                        sku={product.sku}
+                        name={product.name}
+                        details={`Tồn ${formatQuantity(product.stock)}`}
+                      />
                       {canViewCost && (
                         <span className="muted">
                           Vốn {formatVnd(product.product_costs?.cost ?? 0)}

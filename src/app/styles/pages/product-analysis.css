@@ -200,10 +200,10 @@
 }
 
 .product-analysis-search {
-  width: min(100%, 240px);
+  width: min(100%, 340px);
 }
 
-.product-analysis-search .field {
+.product-analysis-search .app-select {
   width: 100%;
 }
 

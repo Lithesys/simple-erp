@@ -2,7 +2,11 @@
 
 import { useEffect, useId, useState } from "react";
 import Select, { type GroupBase, type StylesConfig } from "react-select";
-import { components, type DropdownIndicatorProps } from "react-select";
+import {
+  components,
+  type DropdownIndicatorProps,
+  type InputActionMeta,
+} from "react-select";
 import { ChevronDown, Search } from "lucide-react";
 import { matchesSearchQuery } from "@/lib/search";
 
@@ -10,6 +14,8 @@ export type AppSelectOption = {
   value: string;
   label: string;
   appearance?: "primary";
+  sku?: string;
+  productName?: string;
 };
 
 type AppSelectProps = {
@@ -26,6 +32,9 @@ type AppSelectProps = {
   showSearchIcon?: boolean;
   menuRequiresSearch?: boolean;
   onSearchInputChange?: (value: string) => void;
+  isLoading?: boolean;
+  noOptionsMessage?: string;
+  hideMultiValueTags?: boolean;
   size?: "sm";
 };
 
@@ -104,7 +113,7 @@ const styles: StylesConfig<
     marginTop: 4,
     overflow: "hidden",
     border: "1px solid var(--border)",
-    borderRadius: 8,
+    borderRadius: "var(--radius-button)",
     backgroundColor: "var(--surface)",
     boxShadow: "var(--shadow-card)",
   }),
@@ -114,27 +123,21 @@ const styles: StylesConfig<
     const primaryAction = state.data.appearance === "primary";
     return {
       ...base,
-      minHeight: "var(--control-height-compact)",
-      padding: "7px 9px",
-      borderRadius: 5,
+      minHeight: "var(--control-height-touch, 44px)",
+      padding: "9px 12px",
+      borderRadius: "var(--radius-input)",
       fontSize: "var(--font-size-control)",
       whiteSpace: "normal",
       overflowWrap: "anywhere",
       fontWeight: primaryAction ? "var(--weight-semibold)" : base.fontWeight,
-      color: primaryAction
-        ? "var(--surface)"
-        : state.isSelected
-          ? "var(--surface)"
-          : "var(--text-primary)",
+      color: primaryAction ? "var(--surface)" : "var(--text-primary)",
       backgroundColor: primaryAction
         ? state.isFocused
           ? "var(--primary-hover)"
           : "var(--primary)"
-        : state.isSelected
-          ? "var(--primary)"
-          : state.isFocused
-            ? "var(--primary-subtle)"
-            : "transparent",
+        : state.isSelected || state.isFocused
+          ? "var(--primary-subtle)"
+          : "transparent",
       cursor: "pointer",
     };
   },
@@ -180,6 +183,9 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
     showSearchIcon = true,
     menuRequiresSearch = false,
     onSearchInputChange,
+    isLoading = false,
+    noOptionsMessage = "Không có kết quả phù hợp",
+    hideMultiValueTags = false,
     size,
     isMulti = false,
   } = props;
@@ -208,13 +214,15 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       value={selected}
       isMulti={isMulti}
       closeMenuOnSelect={!isMulti}
-      onInputChange={(inputValue) => {
-        if (menuRequiresSearch) setSearchInput(inputValue);
-        onSearchInputChange?.(inputValue);
+      inputValue={menuRequiresSearch ? searchInput : undefined}
+      onInputChange={(inputValue, actionMeta: InputActionMeta) => {
+        if (actionMeta.action === "input-change") {
+          if (menuRequiresSearch) setSearchInput(inputValue);
+          onSearchInputChange?.(inputValue);
+        }
         return inputValue;
       }}
       onChange={(option) => {
-        if (menuRequiresSearch) setSearchInput("");
         if (isMulti) {
           (onChange as AppMultiSelectProps["onChange"])(
             (option as readonly AppSelectOption[] | null)?.map(
@@ -229,22 +237,37 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       }}
       menuIsOpen={menuRequiresSearch ? Boolean(searchInput.trim()) : undefined}
       onMenuClose={() => {
-        if (menuRequiresSearch) setSearchInput("");
+        if (menuRequiresSearch) {
+          setSearchInput("");
+          onSearchInputChange?.("");
+        }
       }}
       placeholder={placeholder}
-      noOptionsMessage={() => "Không có kết quả phù hợp"}
+      noOptionsMessage={() => noOptionsMessage}
       loadingMessage={() => "Đang tải…"}
+      isLoading={isLoading}
       isDisabled={isDisabled}
       isClearable={isClearable}
       isSearchable={isSearchable}
       filterOption={(option, inputValue) =>
         matchesSearchQuery(option.label, inputValue)
       }
-      components={
-        isSearchable && showSearchIcon
-          ? { DropdownIndicator: SearchDropdownIndicator }
-          : undefined
+      formatOptionLabel={(option, { context }) =>
+        context === "menu" && option.sku && option.productName ? (
+          <span className="app-select-product-option">
+            <strong>{option.sku}</strong>
+            <span>{option.productName}</span>
+          </span>
+        ) : (
+          option.label
+        )
       }
+      components={{
+        ...(isSearchable && showSearchIcon
+          ? { DropdownIndicator: SearchDropdownIndicator }
+          : {}),
+        ...(hideMultiValueTags ? { MultiValue: () => null } : {}),
+      }}
       menuPortalTarget={portalTarget ?? undefined}
       menuPosition={portalTarget ? "fixed" : "absolute"}
       styles={styles}
