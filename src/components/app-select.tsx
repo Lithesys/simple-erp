@@ -130,6 +130,9 @@ const styles: StylesConfig<
     const primaryAction = state.data.appearance === "primary";
     return {
       ...base,
+      boxSizing: "border-box",
+      display: "flex",
+      alignItems: "center",
       minHeight: "var(--control-height-touch, 44px)",
       padding: "8px 10px",
       borderRadius: "var(--radius-input)",
