@@ -16,7 +16,8 @@ import { getMobileHref } from "@/lib/mobile-routes";
 import { mergeClassNames } from "@/lib/class-names";
 import { useStoreBrand } from "@/components/store-brand-provider";
 import { AssistantChat } from "@/components/assistant-chat";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import {
   MainContentLoadingOverlay,
   MainContentLoadingProvider,
@@ -25,6 +26,7 @@ import {
 } from "@/components/main-content-loading";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const { pathname, isMobileRoute, desktopPathname } = useAppRoute();
   const { access, signOut } = useUserAccess();
   const { displayName } = useStoreBrand();
@@ -65,6 +67,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     mainContentRef,
     tableLoading,
   );
+
+  useEffect(() => {
+    if (access?.mustChangePassword && desktopPathname !== "/account") {
+      router.replace("/account");
+    }
+  }, [access?.mustChangePassword, desktopPathname, router]);
 
   if (!access)
     return (

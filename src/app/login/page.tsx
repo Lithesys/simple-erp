@@ -54,7 +54,11 @@ export default function LoginPage() {
         return;
       }
       const access = await getUserPermissions();
-      router.replace(getLandingPath(access?.permissions || []));
+      router.replace(
+        access?.mustChangePassword
+          ? "/account"
+          : getLandingPath(access?.permissions || []),
+      );
       router.refresh();
     },
     [router],

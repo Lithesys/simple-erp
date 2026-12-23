@@ -40,18 +40,18 @@ npm ci
 npm run desktop:build
 ```
 
-Installer nằm trong `release/`. Khi phát triển desktop, chạy `npm run desktop:dev`. Lần chạy đầu dùng database local mới và tạo `admin/admin`.
+Installer nằm trong `release/`. Khi phát triển desktop, chạy `npm run desktop:dev`. Database local mới tạo tài khoản `admin` với mật khẩu ngẫu nhiên hiển thị một lần, sau đó yêu cầu đổi mật khẩu ở lần đăng nhập đầu tiên.
 
 ## Phát hành phiên bản
 
-Workflow `.github/workflows/desktop-release.yml` chạy khi push tag có dạng `vX.Y.Z`. Tạo phiên bản mới trong `package.json`, kiểm tra build, rồi:
+Workflow `.github/workflows/desktop-release.yml` chạy khi push tag có dạng `vX.Y.Z`. Workflow chạy lint, typecheck, test, kiểm tra format và dependency, rồi build installer Windows:
 
 ```powershell
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-GitHub Actions build installer Windows và đưa file cài cùng metadata cập nhật lên GitHub Releases. Repository phát hành mặc định là `Lithesys/simple-erp`. Không thêm token phát hành hay chứng thư ký ứng dụng vào mã nguồn; dùng GitHub Actions secrets nếu cần quyền hoặc ký code.
+GitHub Actions lưu installer và metadata thành artifact. Nếu secret `DESKTOP_PUBLISH_TOKEN` có quyền `contents:write` trên repository `Lithesys/simple-erp`, workflow cũng tạo/cập nhật GitHub Release tự động. Khi secret chưa được cấu hình, tải artifact từ workflow rồi phát hành bằng tài khoản có quyền ghi ở repository public. `GITHUB_TOKEN` của repository private không đủ quyền phát hành sang repository public. Không thêm token phát hành hay chứng thư ký ứng dụng vào mã nguồn; dùng GitHub Actions secrets nếu cần quyền hoặc ký code.
 
 ## Lệnh kiểm tra
 

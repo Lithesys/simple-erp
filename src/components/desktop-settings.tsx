@@ -12,6 +12,7 @@ import type {
   DesktopUpdateState,
 } from "@/types/desktop";
 import { useStoreBrand } from "@/components/store-brand-provider";
+import { createClient } from "@/lib/data/client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 const EMPTY_TEST: DesktopConnectionTest | null = null;
@@ -49,7 +50,10 @@ export function DesktopDatabaseSettings({
   const { displayName } = useStoreBrand();
   const desktop = useSyncExternalStore(
     useCallback(() => () => {}, []),
-    useCallback(() => typeof window !== "undefined" && Boolean(window.erpDesktop), []),
+    useCallback(
+      () => typeof window !== "undefined" && Boolean(window.erpDesktop),
+      [],
+    ),
     () => false,
   );
   const [state, setState] = useState<DesktopState | null>(null);
@@ -65,6 +69,10 @@ export function DesktopDatabaseSettings({
   const [update, setUpdate] = useState<DesktopUpdateState>(EMPTY_UPDATE);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [setupAdminPassword, setSetupAdminPassword] = useState<string | null>(
+    null,
+  );
+  const [setupPasswordCopied, setSetupPasswordCopied] = useState(false);
   const recoveryCanEdit =
     recovery && (state?.status === "error" || state?.status === "empty");
   const canEditConnection = recovery ? recoveryCanEdit : canManage;
@@ -106,8 +114,15 @@ export function DesktopDatabaseSettings({
     setMessage("");
     setTest(null);
     try {
-      const result = await window.erpDesktop?.testDatabase(buildConfig());
-      if (!result) throw new Error("Desktop database controls are unavailable.");
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      const result = await window.erpDesktop?.testDatabase(
+        buildConfig(),
+        session?.access_token,
+      );
+      if (!result)
+        throw new Error("Desktop database controls are unavailable.");
       setTest(result);
     } catch (error) {
       setTest({
@@ -126,13 +141,15 @@ export function DesktopDatabaseSettings({
       setMessage("Test the database connection before switching.");
       return;
     }
-    const initialize = test.status === "empty" || Boolean(test.migrations?.length);
+    const initialize =
+      test.status === "empty" || Boolean(test.migrations?.length);
     if (test.status === "empty") {
       if (
         !window.confirm(
-          "This database is empty. Initialize it with the ERP schema and create the default admin/admin account? Existing tables are not changed.",
+          "This database is empty. Initialize it with the ERP schema and create a temporary administrator login? Existing tables are not changed.",
         )
-      ) return;
+      )
+        return;
     } else if (test.migrations?.length) {
       const preview = test.migrations
         .slice(0, DESKTOP_MIGRATION_PREVIEW_MAX_ROWS)
@@ -145,7 +162,8 @@ export function DesktopDatabaseSettings({
         !window.confirm(
           `Apply these ${test.migrations.length} pending migrations to the remote database?\n\n${preview}${more}\n\nBack up the remote database before continuing.`,
         )
-      ) return;
+      )
+        return;
     }
     if (
       !window.confirm(
@@ -158,9 +176,13 @@ export function DesktopDatabaseSettings({
     try {
       const { createClient } = await import("@/lib/data/client");
       const auth = createClient().auth;
-      const { data: { session } } = await auth.getSession();
+      const {
+        data: { session },
+      } = await auth.getSession();
       if (!recovery && !session?.access_token)
-        throw new Error("The administrator session expired. Sign in again before switching databases.");
+        throw new Error(
+          "The administrator session expired. Sign in again before switching databases.",
+        );
       const result = await window.erpDesktop?.saveDatabase(
         buildConfig(),
         initialize,
@@ -168,7 +190,14 @@ export function DesktopDatabaseSettings({
         recovery,
       );
       if (!result?.ok) throw new Error("Unable to switch databases.");
-      const { announceDesktopDatabaseSwitch } = await import("@/lib/query-cache");
+      if (result.initialAdminPassword) {
+        setSetupAdminPassword(result.initialAdminPassword);
+        setSetupPasswordCopied(false);
+        setBusy(false);
+        return;
+      }
+      const { announceDesktopDatabaseSwitch } =
+        await import("@/lib/query-cache");
       announceDesktopDatabaseSwitch();
       await auth.signOut({ scope: "local" }).catch(() => undefined);
       await clearDatabaseScopedBrowserState();
@@ -181,9 +210,27 @@ export function DesktopDatabaseSettings({
       sessionStorage.clear();
       window.location.replace("/login");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to switch databases.");
+      setMessage(
+        error instanceof Error ? error.message : "Unable to switch databases.",
+      );
       setBusy(false);
     }
+  }
+
+  async function continueAfterAdminSetup() {
+    const { announceDesktopDatabaseSwitch } = await import("@/lib/query-cache");
+    announceDesktopDatabaseSwitch();
+    const auth = createClient().auth;
+    await auth.signOut({ scope: "local" }).catch(() => undefined);
+    await clearDatabaseScopedBrowserState();
+    for (const cookie of document.cookie.split(";")) {
+      const name = cookie.split("=", 1)[0]?.trim();
+      if (name?.startsWith("sb-") && name.includes("auth-token")) {
+        document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+      }
+    }
+    sessionStorage.clear();
+    window.location.replace("/login");
   }
 
   async function checkUpdates() {
@@ -193,7 +240,8 @@ export function DesktopDatabaseSettings({
     } catch (error) {
       setUpdate({
         status: "error",
-        message: error instanceof Error ? error.message : "Update check failed.",
+        message:
+          error instanceof Error ? error.message : "Update check failed.",
       });
     } finally {
       setBusy(false);
@@ -205,8 +253,11 @@ export function DesktopDatabaseSettings({
     setAssistantMessage("");
     try {
       const { createClient } = await import("@/lib/data/client");
-      const { data: { session } } = await createClient().auth.getSession();
-      if (!session?.access_token) throw new Error("Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử.");
+      const {
+        data: { session },
+      } = await createClient().auth.getSession();
+      if (!session?.access_token)
+        throw new Error("Phiên đăng nhập đã hết hạn. Đăng nhập lại rồi thử.");
       const result = await window.erpDesktop?.saveAssistantKey(
         remove ? "" : assistantKey,
         session.access_token,
@@ -268,7 +319,8 @@ export function DesktopDatabaseSettings({
           <div>
             <h2>Cơ sở dữ liệu</h2>
             <p>
-              Kết nối hiện tại: <strong>{state?.connectionLabel || "Đang tải…"}</strong>
+              Kết nối hiện tại:{" "}
+              <strong>{state?.connectionLabel || "Đang tải…"}</strong>
               {state?.status === "ready" ? " · Đã kết nối" : " · Cần kiểm tra"}
             </p>
           </div>
@@ -399,27 +451,58 @@ export function DesktopDatabaseSettings({
             {test && (
               <p
                 className={
-                  test.ok ? "desktop-feedback desktop-feedback-ok" : "desktop-feedback desktop-feedback-error"
+                  test.ok
+                    ? "desktop-feedback desktop-feedback-ok"
+                    : "desktop-feedback desktop-feedback-error"
                 }
                 role="status"
               >
                 {test.message}
-                {test.ok && test.status === "empty" &&
-                  " Saving will initialize the schema and create the admin/admin login."}
+                {test.ok &&
+                  test.status === "empty" &&
+                  " Saving will initialize the schema and create a temporary administrator login. The password must be changed at first sign-in."}
               </p>
             )}
             {test?.migrationNote && (
-              <p className="desktop-feedback desktop-feedback-error" role="status">{test.migrationNote}</p>
+              <p
+                className="desktop-feedback desktop-feedback-error"
+                role="status"
+              >
+                {test.migrationNote}
+              </p>
             )}
             {test?.migrations?.length ? (
-              <div className="desktop-migration-preview" aria-label="Pending database migrations">
-                <strong>{test.migrations.length} migration{test.migrations.length === 1 ? "" : "s"} will run after confirmation</strong>
-                <ul>{test.migrations.map((name) => <li key={name}>{name}</li>)}</ul>
+              <div
+                className="desktop-migration-preview"
+                aria-label="Pending database migrations"
+              >
+                <strong>
+                  {test.migrations.length} migration
+                  {test.migrations.length === 1 ? "" : "s"} will run after
+                  confirmation
+                </strong>
+                <ul>
+                  {test.migrations.map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
               </div>
             ) : null}
-            {message && <p className="desktop-feedback desktop-feedback-error" role="alert">{message}</p>}
+            {message && (
+              <p
+                className="desktop-feedback desktop-feedback-error"
+                role="alert"
+              >
+                {message}
+              </p>
+            )}
             {state?.message && state.status !== "ready" && (
-              <p className="desktop-feedback desktop-feedback-error" role="status">{state.message}</p>
+              <p
+                className="desktop-feedback desktop-feedback-error"
+                role="status"
+              >
+                {state.message}
+              </p>
             )}
           </>
         )}
@@ -430,9 +513,7 @@ export function DesktopDatabaseSettings({
           <header className="desktop-settings-heading">
             <div>
               <h2>Trợ lý AI</h2>
-              <p>
-                Groq · openai/gpt-oss-20b · nhiệt độ 0,3
-              </p>
+              <p>Groq · openai/gpt-oss-20b · nhiệt độ 0,3</p>
             </div>
           </header>
           {!canManage ? (
@@ -463,7 +544,8 @@ export function DesktopDatabaseSettings({
                   onChange={(event) => setAssistantKey(event.target.value)}
                 />
                 <small>
-                  Khóa được mã hóa bằng Windows safeStorage, không gửi về máy chủ web.
+                  Khóa được mã hóa bằng Windows safeStorage, không gửi về máy
+                  chủ web.
                 </small>
               </label>
               <div className="desktop-settings-actions">
@@ -501,24 +583,119 @@ export function DesktopDatabaseSettings({
           <header className="desktop-settings-heading">
             <div>
               <h2>Cập nhật ứng dụng</h2>
-              <p>Phiên bản hiện tại: {update.currentVersion || state?.appVersion || "—"}</p>
-              <p>Tự kiểm tra khi quay lại ứng dụng; bản mới sẽ tự tải, cài đặt và khởi động lại.</p>
+              <p>
+                Phiên bản hiện tại:{" "}
+                {update.currentVersion || state?.appVersion || "—"}
+              </p>
+              <p>
+                Tự kiểm tra khi quay lại ứng dụng; bản mới sẽ tự tải, cài đặt và
+                khởi động lại.
+              </p>
             </div>
           </header>
           <div className="desktop-settings-actions">
-            <AppButton variant="secondary" type="button" disabled={busy || update.status === "checking" || update.status === "downloading" || update.status === "installing"} onClick={() => void checkUpdates()}>
+            <AppButton
+              variant="secondary"
+              type="button"
+              disabled={
+                busy ||
+                update.status === "checking" ||
+                update.status === "downloading" ||
+                update.status === "installing"
+              }
+              onClick={() => void checkUpdates()}
+            >
               Kiểm tra cập nhật
             </AppButton>
           </div>
-          {update.status === "checking" && <p className="desktop-feedback">Đang kiểm tra phiên bản mới…</p>}
-          {update.status === "current" && <p className="desktop-feedback desktop-feedback-ok">Bạn đang dùng phiên bản mới nhất.</p>}
-          {update.status === "available" && <p className="desktop-feedback">Có phiên bản {update.availableVersion}, đang chuẩn bị tải…</p>}
-          {update.status === "downloading" && (
-            <p className="desktop-feedback">Đang tải cập nhật: {Math.round(update.percent || 0)}%</p>
+          {update.status === "checking" && (
+            <p className="desktop-feedback">Đang kiểm tra phiên bản mới…</p>
           )}
-          {update.status === "installing" && <p className="desktop-feedback">Đang cài cập nhật. Ứng dụng sẽ tự khởi động lại.</p>}
-          {update.status === "error" && <p className="desktop-feedback desktop-feedback-error" role="alert">{update.message}</p>}
-          {update.status === "development" && <p className="desktop-feedback">Cập nhật kiểm tra được trong bản cài đặt.</p>}
+          {update.status === "current" && (
+            <p className="desktop-feedback desktop-feedback-ok">
+              Bạn đang dùng phiên bản mới nhất.
+            </p>
+          )}
+          {update.status === "available" && (
+            <p className="desktop-feedback">
+              Có phiên bản {update.availableVersion}, đang chuẩn bị tải…
+            </p>
+          )}
+          {update.status === "downloading" && (
+            <p className="desktop-feedback">
+              Đang tải cập nhật: {Math.round(update.percent || 0)}%
+            </p>
+          )}
+          {update.status === "installing" && (
+            <p className="desktop-feedback">
+              Đang cài cập nhật. Ứng dụng sẽ tự khởi động lại.
+            </p>
+          )}
+          {update.status === "error" && (
+            <p className="desktop-feedback desktop-feedback-error" role="alert">
+              {update.message}
+            </p>
+          )}
+          {update.status === "development" && (
+            <p className="desktop-feedback">
+              Cập nhật kiểm tra được trong bản cài đặt.
+            </p>
+          )}
+        </section>
+      )}
+      {setupAdminPassword && (
+        <section
+          className="desktop-settings-card card"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="initial-admin-credentials-title"
+        >
+          <h2 id="initial-admin-credentials-title">
+            Tài khoản quản trị tạm thời
+          </h2>
+          <p>
+            Lưu mật khẩu này trước khi tiếp tục. Ứng dụng yêu cầu đổi mật khẩu
+            ngay sau lần đăng nhập đầu tiên.
+          </p>
+          <p>
+            <strong>Tên đăng nhập</strong> admin
+          </p>
+          <label className="desktop-field">
+            <span>Mật khẩu tạm thời</span>
+            <AppInput
+              type="text"
+              readOnly
+              value={setupAdminPassword}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
+          <div className="desktop-settings-actions">
+            <AppButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(setupAdminPassword)
+                  .then(() => {
+                    setSetupPasswordCopied(true);
+                  })
+                  .catch(() => {
+                    setMessage(
+                      "Không thể sao chép mật khẩu. Hãy chọn nội dung trong ô để sao chép thủ công.",
+                    );
+                  });
+              }}
+            >
+              {setupPasswordCopied ? "Đã sao chép" : "Sao chép mật khẩu"}
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="primary"
+              onClick={() => void continueAfterAdminSetup()}
+            >
+              Tiếp tục đến đăng nhập
+            </AppButton>
+          </div>
         </section>
       )}
     </div>

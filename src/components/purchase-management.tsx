@@ -208,14 +208,18 @@ export function PurchaseManagement({
   const [draftQuery, setDraftQuery] = useState(query);
   const [draftProductFilterQuery, setDraftProductFilterQuery] =
     useState(productFilterQuery);
-  const [draftEmployeeQuery, setDraftEmployeeQuery] =
-    useState(employeeQuery);
+  const [draftEmployeeQuery, setDraftEmployeeQuery] = useState(employeeQuery);
   const [draftStatusFilters, setDraftStatusFilters] = useState(statusFilters);
   const debouncedDraftQuery = useDebounce(draftQuery);
   const debouncedDraftProductFilterQuery = useDebounce(draftProductFilterQuery);
   const debouncedDraftEmployeeQuery = useDebounce(draftEmployeeQuery);
   const purchaseFilterValuesRef = useRef({
-    applied: { query, productQuery: productFilterQuery, employeeQuery, statuses: statusFilters },
+    applied: {
+      query,
+      productQuery: productFilterQuery,
+      employeeQuery,
+      statuses: statusFilters,
+    },
     draft: {
       query: draftQuery,
       productQuery: draftProductFilterQuery,
@@ -279,12 +283,7 @@ export function PurchaseManagement({
       setStatusFilters(values.statuses);
       setPage(0);
     },
-    [
-      setEmployeeQuery,
-      setProductFilterQuery,
-      setQuery,
-      setStatusFilters,
-    ],
+    [setEmployeeQuery, setProductFilterQuery, setQuery, setStatusFilters],
   );
 
   function schedulePurchaseFilterApply(values: PurchaseFilterValues) {
@@ -451,7 +450,9 @@ export function PurchaseManagement({
       values.productQuery === current.applied.productQuery &&
       values.employeeQuery === current.applied.employeeQuery &&
       values.statuses.length === current.applied.statuses.length &&
-      values.statuses.every((status) => current.applied.statuses.includes(status))
+      values.statuses.every((status) =>
+        current.applied.statuses.includes(status),
+      )
     )
       return;
     if (filterApplyTimerRef.current !== null) {
@@ -1173,14 +1174,7 @@ export function PurchaseManagement({
         purchaseDetailRequestIdRef.current += 1;
       }
     };
-  }, [
-    canRead,
-    detailModal,
-    editingOrderId,
-    openOrder,
-    orders,
-    supabase,
-  ]);
+  }, [canRead, detailModal, editingOrderId, openOrder, orders, supabase]);
 
   function closePurchaseDetail() {
     detailModal.close();
@@ -1632,9 +1626,13 @@ export function PurchaseManagement({
                             </span>
                             <span>
                               <strong>Người duyệt:</strong>{" "}
-                              {order.received_at
-                                ? `${order.received_by_name || "—"} · ${formatDateTime(order.received_at)}`
-                                : <StatusBadge status="pending">Chưa duyệt</StatusBadge>}
+                              {order.received_at ? (
+                                `${order.received_by_name || "—"} · ${formatDateTime(order.received_at)}`
+                              ) : (
+                                <StatusBadge status="pending">
+                                  Chưa duyệt
+                                </StatusBadge>
+                              )}
                             </span>
                           </span>
                           {canViewCost && (
@@ -2383,7 +2381,8 @@ export function PurchaseManagement({
             </div>
             <div className="purchase-detail-audit">
               <p>
-                <strong>Người tạo:</strong> {selectedOrder.created_by_name || "—"}
+                <strong>Người tạo:</strong>{" "}
+                {selectedOrder.created_by_name || "—"}
                 {" · "}
                 <time dateTime={selectedOrder.created_at}>
                   {formatDateTime(selectedOrder.created_at)}

@@ -59,7 +59,7 @@ describe("debt balance migration", () => {
       "utf8",
     );
     await database.exec(migration);
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await database.close();
@@ -94,7 +94,10 @@ describe("debt balance migration", () => {
         ('00000000-0000-0000-0000-000000000001', 'Hàng', '00000000-0000-0000-0000-000000000002', 15, '2026-12-12', 'debt'),
         ('00000000-0000-0000-0000-000000000001', 'Hàng', '00000000-0000-0000-0000-000000000002', 30, '2026-12-12', 'repayment');
     `);
-    const result = await database.query<{ quantity: string; total_rows: number }>(`
+    const result = await database.query<{
+      quantity: string;
+      total_rows: number;
+    }>(`
       select quantity, total_rows
       from public.search_debts('', 'all', null, null, null, null, 20, 0, 'debt_date', 'desc')
     `);
@@ -117,7 +120,10 @@ describe("debt balance migration", () => {
     await database.query(
       "delete from public.debts where id = '00000000-0000-0000-0000-000000000003'",
     );
-    const result = await database.query<{ quantity: string; total_rows: number }>(`
+    const result = await database.query<{
+      quantity: string;
+      total_rows: number;
+    }>(`
       select quantity, total_rows
       from public.search_debts('', 'all', null, null, null, null, 20, 0, 'debt_date', 'desc')
     `);

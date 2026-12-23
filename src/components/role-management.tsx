@@ -165,7 +165,8 @@ function permissionLabel(permission: string) {
   return (
     permissionGroups.find(
       (item) =>
-        item.permission === permission || item.permissions?.includes(permission),
+        item.permission === permission ||
+        item.permissions?.includes(permission),
     )?.label ||
     hiddenPermissionLabels[permission] ||
     permission
@@ -334,9 +335,7 @@ export function RoleManagement() {
               >
                 <Shield size={17} />
               </div>
-              <div
-                style={{ flex: 1, minWidth: 0 }}
-              >
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 650 }}>
                   {role.name}
                   {role.is_system && <span className="badge">Hệ thống</span>}
@@ -352,8 +351,9 @@ export function RoleManagement() {
                     ? "Toàn quyền quản trị"
                     : role.permissions
                         .map(permissionLabel)
-                        .filter((label, index, labels) =>
-                          labels.indexOf(label) === index,
+                        .filter(
+                          (label, index, labels) =>
+                            labels.indexOf(label) === index,
                         )
                         .join(" · ") || "Chưa được cấp quyền"}
                 </div>
@@ -431,9 +431,7 @@ export function RoleManagement() {
                 <AppInput className="field" {...register("description")} />
               </label>
               <div className="span-2">
-                <div className="form-label">
-                  Quyền theo nhóm chức năng
-                </div>
+                <div className="form-label">Quyền theo nhóm chức năng</div>
                 <div className="permission-categories">
                   {permissionCategories.map((group) => (
                     <fieldset
@@ -442,12 +440,18 @@ export function RoleManagement() {
                     >
                       <legend>{group.category}</legend>
                       {group.permissions.map((item) => (
-                        <label className="permission-option" key={item.permission}>
+                        <label
+                          className="permission-option"
+                          key={item.permission}
+                        >
                           <AppInput
                             type="checkbox"
-                            checked={(item.permissions ?? [item.permission]).every(
+                            checked={(
+                              item.permissions ?? [item.permission]
+                            ).every(
                               (permission) =>
-                                selectedPermissions?.includes(permission) ?? false,
+                                selectedPermissions?.includes(permission) ??
+                                false,
                             )}
                             aria-checked={
                               (item.permissions ?? [item.permission]).some(
@@ -465,8 +469,9 @@ export function RoleManagement() {
                             }
                             ref={(input) => {
                               if (!input) return;
-                              const permissions =
-                                item.permissions ?? [item.permission];
+                              const permissions = item.permissions ?? [
+                                item.permission,
+                              ];
                               const selectedCount = permissions.filter(
                                 (permission) =>
                                   selectedPermissions?.includes(permission) ??
@@ -478,8 +483,9 @@ export function RoleManagement() {
                             }}
                             onChange={(e) => {
                               const next = new Set(selectedPermissions || []);
-                              for (const permission of
-                                item.permissions ?? [item.permission]) {
+                              for (const permission of item.permissions ?? [
+                                item.permission,
+                              ]) {
                                 if (e.target.checked) next.add(permission);
                                 else next.delete(permission);
                               }

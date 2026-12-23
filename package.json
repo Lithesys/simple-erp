@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write . --ignore-unknown --ignore-path .gitignore",
+    "format:check": "node scripts/format-check.mjs",
     "test": "vitest run",
     "bootstrap:admin": "node --env-file=.env.local scripts/create-admin.mjs",
     "desktop:dev": "node scripts/desktop-dev.mjs",
@@ -19,7 +20,6 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
-    "@electric-sql/pglite-socket": "^0.2.17",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "@tanstack/react-query": "^5.104.1",
@@ -41,6 +41,7 @@
     "lucide-react": "^1.52.0",
     "next": "16.5.1",
     "pg": "^8.23.1",
+    "pg-gateway": "^0.2.4",
     "react": "19.2.8",
     "react-day-picker": "^10.0.2",
     "react-dnd": "^16.0.1",
@@ -128,5 +129,11 @@
       "shortcutName": "ERP"
     },
     "publish": []
+  },
+  "overrides": {
+    "es-toolkit": "^1.54.0",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }

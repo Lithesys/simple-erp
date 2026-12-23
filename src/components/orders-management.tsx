@@ -23,10 +23,7 @@ import { toast } from "react-toastify";
 import { createClient } from "@/lib/data/client";
 import { formatQuantity, formatVnd } from "@/lib/format";
 import { DECIMAL_INPUT_STEP } from "@/lib/constants";
-import {
-  AppSelect,
-  type AppSelectOption,
-} from "@/components/app-select";
+import { AppSelect, type AppSelectOption } from "@/components/app-select";
 import { CustomerPicker } from "@/components/customer-picker";
 import { DateRangeInput } from "@/components/date-range-input";
 import { FilterPanel } from "@/components/filter-panel";
@@ -288,18 +285,15 @@ export function OrdersManagement({
     results: debouncedLocalProducts,
     isPending: productSearchPending,
   } = useProductPickerSearch(cachedProducts, productSearch);
-  const localProductOptions = useMemo(
-    () => {
-      const products = productSearch.trim()
-        ? debouncedLocalProducts
-        : cachedProducts.slice(0, 8);
-      return products.map((product) => ({
-        sku: product.sku,
-        product_name: product.name,
-      }));
-    },
-    [cachedProducts, debouncedLocalProducts, productSearch],
-  );
+  const localProductOptions = useMemo(() => {
+    const products = productSearch.trim()
+      ? debouncedLocalProducts
+      : cachedProducts.slice(0, 8);
+    return products.map((product) => ({
+      sku: product.sku,
+      product_name: product.name,
+    }));
+  }, [cachedProducts, debouncedLocalProducts, productSearch]);
   const { results: editProductOptions } = useProductPickerSearch(
     editProductCatalog,
     editProductSearch,
@@ -462,9 +456,7 @@ export function OrdersManagement({
           setError("Không tải được danh sách bảng giá.");
           return;
         }
-        setOrderEditPriceLists(
-          (result.data ?? []) as OrderEditPriceList[],
-        );
+        setOrderEditPriceLists((result.data ?? []) as OrderEditPriceList[]);
       })
       .finally(() => {
         if (current) setPriceListsLoading(false);
@@ -788,28 +780,45 @@ export function OrdersManagement({
     }
     window.addEventListener("popstate", readUrlState);
     return () => window.removeEventListener("popstate", readUrlState);
-  }, [canViewProfit, isMobileRoute, load, orderCostRevision, ordersRevision, setSort, sort]);
+  }, [
+    canViewProfit,
+    isMobileRoute,
+    load,
+    orderCostRevision,
+    ordersRevision,
+    setSort,
+    sort,
+  ]);
   useEffect(() => {
     let active = true;
     setProductCacheReady(false);
     setCachedProducts([]);
     setProductOptions([]);
     setLoadedProductSearch(null);
-    void fetchCachedQuery(queryClient, supabase, ["pos-products"], async () => {
-      const all: Product[] = [];
-      for (let offset = 0; ; offset += 500) {
-        const result = await supabase
-          .from("products")
-          .select("id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)")
-          .eq("is_active", true)
-          .order("name")
-          .range(offset, offset + 499);
-        if (result.error) throw result.error;
-        const batch = (result.data ?? []) as unknown as Product[];
-        all.push(...batch);
-        if (batch.length < 500) return attachProductBundleItems(supabase, all);
-      }
-    }, { domains: ["catalog"] })
+    void fetchCachedQuery(
+      queryClient,
+      supabase,
+      ["pos-products"],
+      async () => {
+        const all: Product[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const result = await supabase
+            .from("products")
+            .select(
+              "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)",
+            )
+            .eq("is_active", true)
+            .order("name")
+            .range(offset, offset + 499);
+          if (result.error) throw result.error;
+          const batch = (result.data ?? []) as unknown as Product[];
+          all.push(...batch);
+          if (batch.length < 500)
+            return attachProductBundleItems(supabase, all);
+        }
+      },
+      { domains: ["catalog"] },
+    )
       .then((products) => {
         if (!active) return;
         setCachedProducts(
@@ -837,11 +846,11 @@ export function OrdersManagement({
       supabase,
       ["order-product-filter-options", userId, term],
       async () => {
-          const result = await supabase.rpc("search_order_products", {
-            p_query: term,
-          });
-          if (result.error) throw result.error;
-          return result.data || [];
+        const result = await supabase.rpc("search_order_products", {
+          p_query: term,
+        });
+        if (result.error) throw result.error;
+        return result.data || [];
       },
       { domains: ["catalog"] },
     )
@@ -1246,10 +1255,7 @@ export function OrdersManagement({
       price: number | string;
     }[];
     const prices = new Map<string, number>(
-      priceRows.map((price) => [
-        price.product_id,
-        Number(price.price),
-      ]),
+      priceRows.map((price) => [price.product_id, Number(price.price)]),
     );
     orderEditForm.setValue("priceListId", priceListId, {
       shouldDirty: true,
@@ -1258,9 +1264,7 @@ export function OrdersManagement({
     orderEditForm.setValue(
       "items",
       currentItems.map((item) => {
-        const price = item.product_id
-          ? prices.get(item.product_id)
-          : undefined;
+        const price = item.product_id ? prices.get(item.product_id) : undefined;
         return price === undefined
           ? item
           : {
@@ -1527,10 +1531,7 @@ export function OrdersManagement({
       render: (order) => {
         const cancelled = order.status === "cancelled";
         return (
-          <StatusBadge
-            status={order.status}
-            className="order-status-badge"
-          >
+          <StatusBadge status={order.status} className="order-status-badge">
             {cancelled ? "Đã hủy" : "Đã hoàn thành"}
           </StatusBadge>
         );
@@ -2046,9 +2047,8 @@ export function OrdersManagement({
                         onClick={() => toggleProduct(sku)}
                       >
                         <span className="orders-product-chip-label">
-                          {productOptions.find(
-                            (product) => product.sku === sku,
-                          )?.product_name ||
+                          {productOptions.find((product) => product.sku === sku)
+                            ?.product_name ||
                             cachedProducts.find(
                               (product) => product.sku === sku,
                             )?.name ||
@@ -3204,10 +3204,7 @@ export function OrdersManagement({
         }}
       />
       {selected && (
-        <ReceiptPrint
-          receipt={receiptPrintData!}
-          items={receiptPrintItems}
-        />
+        <ReceiptPrint receipt={receiptPrintData!} items={receiptPrintItems} />
       )}
     </>
   );

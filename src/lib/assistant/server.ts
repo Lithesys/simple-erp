@@ -41,6 +41,17 @@ export async function getAssistantSession(request: NextRequest) {
       ),
     } as const;
   }
+  const { data: isActive, error: accessError } = await client.rpc(
+    "current_user_is_active",
+  );
+  if (accessError || isActive !== true) {
+    return {
+      response: NextResponse.json(
+        { error: "Tài khoản đã bị khóa hoặc không còn khả dụng." },
+        { status: 403 },
+      ),
+    } as const;
+  }
   return { client, user } as const;
 }
 

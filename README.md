@@ -25,5 +25,5 @@ Xem [hướng dẫn chạy mã nguồn và build](docs/development-vi.md).
 - Không commit `.env.local`, database dumps, bản sao lưu, dữ liệu khách hàng hoặc khóa API.
 - `SUPABASE_SERVICE_ROLE_KEY` và mật khẩu PostgreSQL chỉ được dùng phía server/desktop backend.
 - Bản desktop mã hóa thông tin kết nối bằng Windows Secure Storage và giữ dữ liệu offline trong thư mục dữ liệu riêng của người dùng.
-- Cơ sở dữ liệu mới ở chế độ desktop tạo tài khoản `admin/admin` một lần. Hãy đổi mật khẩu trước khi nhập dữ liệu thật.
+- Cơ sở dữ liệu mới ở chế độ desktop tạo tài khoản `admin` với mật khẩu ngẫu nhiên chỉ hiển thị một lần. Tài khoản phải đổi mật khẩu trước khi dùng các nghiệp vụ.
 - Đổi cơ sở dữ liệu không sao chép dữ liệu; luôn sao lưu và chọn đúng đích trước khi xác nhận migration.

@@ -35,7 +35,9 @@ export function useUserAccess() {
           method: "POST",
           headers: {
             Authorization: `Bearer ${data.session.access_token}`,
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({ refresh_token: data.session.refresh_token }),
           signal: AbortSignal.timeout(2000),
         });
       } catch {

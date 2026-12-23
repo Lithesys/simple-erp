@@ -143,7 +143,7 @@ export function SystemSettingsPage() {
           định trong driver.
         </p>
       </div>
-      <DesktopDatabaseSettings canManage={access?.role === "Admin"} />
+      <DesktopDatabaseSettings canManage={access?.can("accounts.manage")} />
     </section>
   );
 }

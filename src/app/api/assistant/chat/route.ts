@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createServiceClient } from "@/lib/data/server";
 import {
   createGroqCompletion,
   type GroqMessage,
@@ -50,6 +51,7 @@ import type {
   AssistantAction,
   AssistantActionKind,
 } from "@/lib/assistant/types";
+import { consumeServerRateLimit } from "@/lib/server-rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -438,6 +440,31 @@ export async function POST(request: NextRequest) {
   if (originGuard) return originGuard;
   const session = await getAssistantSession(request);
   if ("response" in session) return session.response;
+  const rateLimitClient = createServiceClient();
+  const [minuteLimit, hourLimit] = await Promise.all([
+    consumeServerRateLimit(
+      rateLimitClient,
+      `assistant:${session.user.id}:minute`,
+      12,
+      60,
+    ),
+    consumeServerRateLimit(
+      rateLimitClient,
+      `assistant:${session.user.id}:hour`,
+      120,
+      60 * 60,
+    ),
+  ]);
+  if (!minuteLimit.allowed || !hourLimit.allowed) {
+    const retryAfterSeconds = Math.max(
+      minuteLimit.retryAfterSeconds,
+      hourLimit.retryAfterSeconds,
+    );
+    return NextResponse.json(
+      { error: "Bạn đã gửi quá nhiều yêu cầu trợ lý. Hãy thử lại sau." },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+    );
+  }
 
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > ASSISTANT_CHAT_REQUEST_MAX_BYTES)

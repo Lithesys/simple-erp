@@ -930,118 +930,13 @@ export function ProductManagement({
           throw new Error("Số lượng hàng hóa trong combo không hợp lệ.");
       }
 
-      let productId = values.id;
       const prices = lists.map((list) => ({
         price_list_id: list.id,
         price: Number(values.prices[list.id] || 0),
       }));
       if (prices.some((item) => !Number.isFinite(item.price) || item.price < 0))
         throw new Error("Giá combo hoặc hàng hóa không hợp lệ.");
-
-      if (!productId && values.kind === "combo") {
-        if (!canCreate) throw new Error("Tài khoản không có quyền tạo combo.");
-        const result = await supabase.rpc("create_product_combo", {
-          p_name: values.name.trim(),
-          p_unit: values.unit.trim() || "cái",
-          p_items: bundleItems.map((item) => ({
-            product_id: item.product_id,
-            quantity: Number(item.quantity),
-          })),
-          p_prices: prices,
-        });
-        if (result.error) throw result.error;
-        productId = result.data as string;
-        if (values.categoryId && canUpdate) {
-          const { error: categoryError } = await supabase
-            .from("products")
-            .update({ category_id: values.categoryId })
-            .eq("id", productId);
-          if (categoryError) throw categoryError;
-        }
-      } else if (productId) {
-        if (stockChangedByUser) {
-          const { data: stockUpdate, error: stockError } = await supabase
-            .from("products")
-            .update({ stock })
-            .eq("id", productId)
-            .eq("stock", Number(values.originalStock))
-            .select("id")
-            .maybeSingle();
-          if (stockError) throw stockError;
-          if (!stockUpdate)
-            throw new Error(
-              "Tồn kho vừa thay đổi trong lúc bạn chỉnh sửa. Hãy tải lại hàng hóa rồi nhập số tồn thực tế lần nữa.",
-            );
-        }
-
-        const productPatch: {
-          name?: string;
-          unit?: string;
-          category_id?: string | null;
-        } = {};
-        const name = values.name.trim();
-        const unit = values.unit.trim() || "cái";
-        if (name !== draft.name) productPatch.name = name;
-        if (unit !== draft.unit) productPatch.unit = unit;
-        if ((values.categoryId || "") !== (draft.categoryId || "")) {
-          productPatch.category_id = values.categoryId || null;
-        }
-        if (Object.keys(productPatch).length) {
-          const { error: updateError } = await supabase
-            .from("products")
-            .update(productPatch)
-            .eq("id", productId);
-          if (updateError) throw updateError;
-        }
-      } else {
-        if (!canCreate)
-          throw new Error("Tài khoản không có quyền tạo hàng hóa.");
-        const { data, error: insertError } = await supabase
-          .from("products")
-          .insert({
-            name: values.name.trim(),
-            unit: values.unit.trim() || "cái",
-            stock,
-            kind: "product",
-            category_id: values.categoryId || null,
-          })
-          .select("id")
-          .single();
-        if (insertError) throw insertError;
-        productId = data.id;
-        const persistedDraft = { ...values, id: productId };
-        productForm.setValue("id", productId);
-        setDraft(persistedDraft);
-      }
-
-      if (values.kind !== "combo" || values.id) {
-        for (const list of lists) {
-          const price = Number(values.prices[list.id] || 0);
-          const wasCreatedWithThisSave = !values.id;
-          const priceChanged =
-            wasCreatedWithThisSave ||
-            (Object.prototype.hasOwnProperty.call(draft.prices, list.id) &&
-              price !== Number(draft.prices[list.id] || 0));
-          if (!priceChanged) continue;
-          const { error: priceError } = await supabase
-            .from("product_prices")
-            .upsert(
-              { product_id: productId, price_list_id: list.id, price },
-              { onConflict: "product_id,price_list_id" },
-            );
-          if (priceError) throw priceError;
-        }
-      }
       const costChanged = !values.id || cost !== Number(draft.cost || 0);
-      if (canUpdateCost && values.kind === "product" && costChanged) {
-        const { error: costError } = await supabase
-          .from("product_costs")
-          .upsert(
-            { product_id: productId, cost },
-            { onConflict: "product_id" },
-          );
-        if (costError) throw costError;
-      }
       const bundleItemsChanged =
         draft.bundleItems.length !== bundleItems.length ||
         draft.bundleItems.some(
@@ -1049,19 +944,38 @@ export function ProductManagement({
             item.product_id !== bundleItems[index]?.product_id ||
             Number(item.quantity) !== Number(bundleItems[index]?.quantity),
         );
-      if (values.kind === "combo" && values.id && bundleItemsChanged) {
-        const { error: bundleError } = await supabase.rpc(
-          "save_product_combo_items",
-          {
-            p_bundle_product_id: productId,
-            p_items: bundleItems.map((item) => ({
-              product_id: item.product_id,
-              quantity: Number(item.quantity),
-            })),
-          },
-        );
-        if (bundleError) throw bundleError;
-      }
+      if (!values.id && !canCreate)
+        throw new Error("Tài khoản không có quyền tạo hàng hóa.");
+      const { data: savedProductId, error: saveError } = await supabase.rpc(
+        "save_product_with_details",
+        {
+          p_product_id: values.id || null,
+          p_name: values.name.trim(),
+          p_unit: values.unit.trim() || "cái",
+          p_kind: values.kind,
+          p_category_id: values.categoryId || null,
+          p_stock: values.kind === "product" ? stock : 0,
+          p_expected_stock:
+            values.id &&
+            values.kind === "product" &&
+            values.originalStock !== undefined
+              ? Number(values.originalStock)
+              : null,
+          p_prices: prices,
+          p_cost: Number.isFinite(cost) ? cost : 0,
+          p_update_cost:
+            canUpdateCost && values.kind === "product" && costChanged,
+          p_bundle_items:
+            values.kind === "combo" && (!values.id || bundleItemsChanged)
+              ? bundleItems.map((item) => ({
+                  product_id: item.product_id,
+                  quantity: Number(item.quantity),
+                }))
+              : null,
+        },
+      );
+      if (saveError) throw saveError;
+      const productId = savedProductId as string;
       setRows((current) =>
         current.map((row) => {
           if (row.id !== productId) return row;

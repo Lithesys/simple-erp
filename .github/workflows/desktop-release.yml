@@ -13,11 +13,23 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check lint
+        run: npm run lint
+      - name: Check TypeScript
+        run: npm run typecheck
+      - name: Run unit and migration tests
+        run: npm test
+      - name: Check formatting
+        run: npm run format:check
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
       - name: Set package version from the release tag
         shell: pwsh
         run: |
@@ -64,10 +76,32 @@ jobs:
           if ($blockmap.Name -ne $blockmapName) {
             Move-Item -LiteralPath $blockmap.FullName -Destination (Join-Path $blockmap.DirectoryName $blockmapName)
           }
+      - name: Save installer artifacts for public publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release-${{ github.ref_name }}
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check for a cross-repository publish token
+        id: public-release-token
+        shell: pwsh
+        env:
+          DESKTOP_PUBLISH_TOKEN: ${{ secrets.DESKTOP_PUBLISH_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DESKTOP_PUBLISH_TOKEN)) {
+            'available=false' >> $env:GITHUB_OUTPUT
+          } else {
+            'available=true' >> $env:GITHUB_OUTPUT
+          }
       - name: Publish one release with all installer assets
+        if: ${{ steps.public-release-token.outputs.available == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          token: ${{ secrets.DESKTOP_PUBLISH_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.DESKTOP_PUBLISH_TOKEN }}
           repository: ${{ vars.DESKTOP_RELEASE_OWNER || 'Lithesys' }}/${{ vars.DESKTOP_RELEASE_REPO || 'simple-erp' }}
           name: ERP ${{ github.ref_name }}
           files: |

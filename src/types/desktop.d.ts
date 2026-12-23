@@ -4,14 +4,20 @@ declare global {
   interface Window {
     erpDesktop?: {
       getState(): Promise<DesktopState>;
-      testDatabase(config: DesktopDatabaseConfig): Promise<DesktopConnectionTest>;
+      testDatabase(
+        config: DesktopDatabaseConfig,
+        accessToken?: string,
+      ): Promise<DesktopConnectionTest>;
       saveDatabase(
         config: DesktopDatabaseConfig,
         initialize: boolean,
         accessToken: string | undefined,
         recovery: boolean,
-      ): Promise<{ ok: boolean }>;
-      saveAssistantKey(apiKey: string, accessToken: string): Promise<{ ok: boolean; configured: boolean }>;
+      ): Promise<{ ok: boolean; initialAdminPassword?: string }>;
+      saveAssistantKey(
+        apiKey: string,
+        accessToken: string,
+      ): Promise<{ ok: boolean; configured: boolean }>;
       checkForUpdates(): Promise<unknown>;
       printPage(silent?: boolean): Promise<{ ok: boolean; message?: string }>;
       onUpdateState(listener: (state: DesktopUpdateState) => void): () => void;

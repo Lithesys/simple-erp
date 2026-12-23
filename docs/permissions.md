@@ -4,40 +4,40 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 
 ## Danh mục quyền
 
-| Nhóm       | Mã quyền                | Cho phép                                                                                  |
-| ---------- | ----------------------- | ----------------------------------------------------------------------------------------- |
-| Hàng hóa   | `products.read`         | Xem danh sách hàng hóa đang và đã ngừng kinh doanh, giá bán theo bảng giá, danh mục và lịch sử biến động tồn kho. |
-| Hàng hóa   | `products.create`       | Tạo hàng hóa và danh mục.                                                                |
-| Hàng hóa   | `products.update`       | Sửa tên, đơn vị, danh mục, giá hàng hóa và đổi tên danh mục. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
-| Hàng hóa   | `products.archive`      | Ngừng kinh doanh hoặc mở bán lại hàng hóa.                                                |
-| Hàng hóa   | `products.cost.read`    | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                     |
-| Bán hàng   | `sales.create`          | Tạo và thanh toán đơn hàng.                                                               |
-| Đơn hàng   | `orders.read_own`       | Xem đơn hàng do tài khoản tạo.                                                            |
-| Đơn hàng   | `orders.read_all`       | Xem toàn bộ đơn hàng.                                                                     |
-| Đơn hàng   | `orders.edit`           | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng.                                 |
-| Đơn hàng   | `orders.delete`         | Hủy đơn, cộng lại tồn kho và không thể khôi phục đơn đã hủy.                              |
-| Nhập hàng  | `purchases.read`        | Xem danh sách và chi tiết đơn nhập.                                                       |
-| Nhập hàng  | `purchases.create`      | Tạo đơn nhập chờ duyệt.                                                                   |
-| Nhập hàng  | `purchases.update`      | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.        |
-| Nhập hàng  | `purchases.delete`      | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho.                                         |
-| Nhập hàng  | `purchases.approve`     | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`.     |
-| Kiểm kho   | `stock_checks.read`     | Xem danh sách, chi tiết và lịch sử phiếu kiểm kho.                                        |
-| Kiểm kho   | `stock_checks.create`   | Tạo và lưu tạm phiếu kiểm kho.                                                            |
-| Kiểm kho   | `stock_checks.update`   | Sửa phiếu kiểm kho; sửa phiếu đã hoàn thành cần thêm quyền hoàn thành.                    |
-| Kiểm kho   | `stock_checks.delete`   | Xóa phiếu tạm; hủy phiếu đã hoàn thành cần thêm quyền hoàn thành.                         |
-| Kiểm kho   | `stock_checks.complete` | Hoàn thành phiếu và cập nhật chênh lệch tồn kho.                                          |
-| Kiểm kho   | `stock_checks.export`   | Xuất dữ liệu kiểm kho; giá trị lệch chỉ xuất hiện khi có `products.cost.read`.            |
-| Khách hàng | `customers.create`      | Thêm khách hàng.                                                                          |
-| Khách hàng | `customers.read`        | Tìm và xem khách hàng.                                                                    |
-| Khách hàng | `customers.update`      | Sửa khách hàng.                                                                           |
-| Khách hàng | `customers.delete`      | Xóa khách hàng.                                                                           |
-| Bảng giá   | `price_lists.manage`    | Quản lý bảng giá.                                                                         |
-| Mẫu in     | `print_templates.read`   | Xem danh sách, nội dung và bản xem trước của mẫu in.                                     |
-| Mẫu in     | `print_templates.create` | Tạo mẫu in.                                                                              |
-| Mẫu in     | `print_templates.update` | Chỉnh sửa nội dung, khổ giấy và mẫu mặc định.                                             |
-| Mẫu in     | `print_templates.delete` | Xóa mẫu in không còn được dùng làm mặc định.                                              |
-| Tài khoản  | `accounts.manage`       | Quản lý tài khoản và vai trò gắn với tài khoản.                                           |
-| Vai trò    | `roles.manage`          | Tạo, sửa và xóa vai trò.                                                                  |
+| Nhóm       | Mã quyền                 | Cho phép                                                                                                              |
+| ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Hàng hóa   | `products.read`          | Xem danh sách hàng hóa đang và đã ngừng kinh doanh, giá bán theo bảng giá, danh mục và lịch sử biến động tồn kho.     |
+| Hàng hóa   | `products.create`        | Tạo hàng hóa và danh mục. Tồn đầu kỳ lớn hơn 0 cần thêm quyền tạo và hoàn thành kiểm kho.                             |
+| Hàng hóa   | `products.update`        | Sửa tên, đơn vị, danh mục, giá hàng hóa và đổi tên danh mục. Điều chỉnh tồn kho cần quyền tạo và hoàn thành kiểm kho. |
+| Hàng hóa   | `products.archive`       | Ngừng kinh doanh hoặc mở bán lại hàng hóa.                                                                            |
+| Hàng hóa   | `products.cost.read`     | Xem giá vốn và các trường giá nhập đã được cấp quyền.                                                                 |
+| Bán hàng   | `sales.create`           | Tạo và thanh toán đơn hàng.                                                                                           |
+| Đơn hàng   | `orders.read_own`        | Xem đơn hàng do tài khoản tạo.                                                                                        |
+| Đơn hàng   | `orders.read_all`        | Xem toàn bộ đơn hàng.                                                                                                 |
+| Đơn hàng   | `orders.edit`            | Sửa thông tin khách, giảm giá và số lượng trong đơn hàng.                                                             |
+| Đơn hàng   | `orders.delete`          | Hủy đơn, cộng lại tồn kho và không thể khôi phục đơn đã hủy.                                                          |
+| Nhập hàng  | `purchases.read`         | Xem danh sách và chi tiết đơn nhập.                                                                                   |
+| Nhập hàng  | `purchases.create`       | Tạo đơn nhập chờ duyệt.                                                                                               |
+| Nhập hàng  | `purchases.update`       | Sửa đơn nhập. Theo cấu hình hiện tại cần thêm `products.cost.read` để sửa đơn giá.                                    |
+| Nhập hàng  | `purchases.delete`       | Xóa hoặc hủy đơn nhập theo trạng thái và tồn kho.                                                                     |
+| Nhập hàng  | `purchases.approve`      | Duyệt đơn và cộng hàng vào kho. Theo cấu hình hiện tại cần thêm `products.cost.read`.                                 |
+| Kiểm kho   | `stock_checks.read`      | Xem danh sách, chi tiết và lịch sử phiếu kiểm kho.                                                                    |
+| Kiểm kho   | `stock_checks.create`    | Tạo và lưu tạm phiếu kiểm kho.                                                                                        |
+| Kiểm kho   | `stock_checks.update`    | Sửa phiếu kiểm kho; sửa phiếu đã hoàn thành cần thêm quyền hoàn thành.                                                |
+| Kiểm kho   | `stock_checks.delete`    | Xóa phiếu tạm; hủy phiếu đã hoàn thành cần thêm quyền hoàn thành.                                                     |
+| Kiểm kho   | `stock_checks.complete`  | Hoàn thành phiếu và cập nhật chênh lệch tồn kho.                                                                      |
+| Kiểm kho   | `stock_checks.export`    | Xuất dữ liệu kiểm kho; giá trị lệch chỉ xuất hiện khi có `products.cost.read`.                                        |
+| Khách hàng | `customers.create`       | Thêm khách hàng.                                                                                                      |
+| Khách hàng | `customers.read`         | Tìm và xem khách hàng.                                                                                                |
+| Khách hàng | `customers.update`       | Sửa khách hàng.                                                                                                       |
+| Khách hàng | `customers.delete`       | Xóa khách hàng.                                                                                                       |
+| Bảng giá   | `price_lists.manage`     | Quản lý bảng giá.                                                                                                     |
+| Mẫu in     | `print_templates.read`   | Xem danh sách, nội dung và bản xem trước của mẫu in.                                                                  |
+| Mẫu in     | `print_templates.create` | Tạo mẫu in.                                                                                                           |
+| Mẫu in     | `print_templates.update` | Chỉnh sửa nội dung, khổ giấy và mẫu mặc định.                                                                         |
+| Mẫu in     | `print_templates.delete` | Xóa mẫu in không còn được dùng làm mặc định.                                                                          |
+| Tài khoản  | `accounts.manage`        | Quản lý tài khoản, vai trò gắn với tài khoản, nguồn dữ liệu desktop và cấu hình khóa AI.                              |
+| Vai trò    | `roles.manage`           | Tạo, sửa và xóa vai trò.                                                                                              |
 
 ## Quy tắc bảng và quyền thao tác
 
@@ -46,6 +46,10 @@ Quyền được gán theo vai trò trong trang **Vai trò & quyền**. Tài kho
 - Các trường được phép sửa trực tiếp trong bảng Hàng hóa (như giá theo bảng giá và giá vốn) tiếp tục sửa tại chỗ. Nhấn hoặc dùng bàn phím trong trường đó không được mở modal chi tiết. Giá bán cần `products.update`; giá vốn cần `products.cost.read` và quyền cập nhật tương ứng. Điều chỉnh tồn kho tiếp tục yêu cầu quyền kiểm kho theo quy tắc phía trên.
 - Sau khi lưu thành công, hàng đang hiển thị phải cập nhật ngay trong bảng; tải lại nền chỉ dùng để đồng bộ dữ liệu máy chủ. Giao diện không được bỏ qua kiểm tra quyền của API, RPC hoặc RLS.
 - Không hiển thị nút sửa/xóa/duyệt/hủy nếu thiếu quyền tương ứng. Có quyền xem không tự cấp quyền chỉnh sửa, và quyền chỉnh sửa không làm lộ các trường giá vốn bị giới hạn.
+
+`accounts.manage` là capability quản trị chung được kiểm tra ở giao diện, IPC desktop và backend. Tên vai trò `Admin` chỉ là tên mặc định, không phải cơ chế phân quyền riêng. RLS và RPC tiếp tục lấy danh sách quyền trên vai trò làm nguồn quyết định ở database.
+
+Lưu sản phẩm, bảng giá, giá vốn, thành phần combo và tồn kho được thực hiện trong một RPC transaction. Khi thay tồn, database yêu cầu quyền tạo và hoàn thành kiểm kho, kiểm tra tồn cũ để tránh ghi đè thay đổi đồng thời, rồi ghi biến động tồn trong cùng transaction. Chỉ RPC lịch sử có kiểm tra quyền được phép đọc audit; chi tiết giá vốn bị loại khỏi kết quả nếu thiếu `products.cost.read`.
 
 ## Quyền xem giá vốn khi nhập hàng
 
@@ -77,3 +81,5 @@ Trang `/system/print-templates` yêu cầu `print_templates.read`; các nút t�
 - **Nhân viên**: quyền bán hàng cơ bản và xem hàng hóa; không mặc định có quyền xem giá vốn hoặc nhập hàng.
 - Vai trò tùy chỉnh chỉ có các quyền được chọn. Migration chuyển vai trò cũ có `purchases.manage` sang năm quyền nhập hàng độc lập; quyền này không tự động cấp `products.cost.read`.
 - Migration chuyển vai trò cũ có `customers.manage` sang `customers.create`, `customers.update` và `customers.delete`.
+- Tài khoản bootstrap `admin@desktop.local` phải đổi mật khẩu trước khi dùng nghiệp vụ. Mật khẩu ngẫu nhiên chỉ hiển thị một lần trong bước thiết lập.
+- Phiên desktop dùng access token 15 phút và refresh token xoay vòng tối đa 30 ngày. Đăng xuất thu hồi phiên phía database; đổi mật khẩu thu hồi các phiên khác, còn reset của quản trị viên thu hồi toàn bộ phiên của tài khoản.

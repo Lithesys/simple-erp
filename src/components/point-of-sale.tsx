@@ -263,131 +263,128 @@ export function PointOfSale({
     );
   }, [orderTabsReady, activeOrderId, transitionDirection]);
 
-  const load = useCallback(
-    async () => {
-      if (posSyncInFlightRef.current) return null;
-      posSyncInFlightRef.current = true;
+  const load = useCallback(async () => {
+    if (posSyncInFlightRef.current) return null;
+    posSyncInFlightRef.current = true;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const userId = session?.user.id;
+      if (!userId) return null;
+      let cached: Awaited<ReturnType<typeof readPosSearchCache>> = null;
       try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        const userId = session?.user.id;
-        if (!userId) return null;
-        let cached: Awaited<ReturnType<typeof readPosSearchCache>> = null;
-        try {
-          cached = await readPosSearchCache(userId);
-        } catch {
-          // IndexedDB is an optional offline/instant-search layer.
-        }
-        const cachedProducts = queryClient.getQueryData<Product[]>([
-          "pos-products",
-          userId,
-        ]);
-        const cachedLists = queryClient.getQueryData<PriceList[]>([
-          "active-price-lists",
-          userId,
-        ]);
-        if (cachedProducts) setProducts(cachedProducts);
-        else if (cached) setProducts(cached.products);
-        if (cachedLists) setPriceLists(cachedLists);
-        else if (cached) setPriceLists(cached.priceLists);
-
-        const loadAllProducts = async () => {
-          const all: Product[] = [];
-          for (let offset = 0; ; offset += 500) {
-            const { data, error } = await supabase
-              .from("products")
-              .select(
-                "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)",
-              )
-              .eq("is_active", true)
-              .order("name")
-              .range(offset, offset + 499);
-            if (error) throw error;
-            const batch = (data ?? []) as unknown as Product[];
-            all.push(...batch);
-            if (batch.length < 500)
-              return attachProductBundleItems(supabase, all);
-          }
-        };
-        const [nextProducts, nextLists, syncedCustomers] = await Promise.all([
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["pos-products"],
-            loadAllProducts,
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["active-price-lists"],
-            async () => {
-              const result = await supabase
-                .from("price_lists")
-                .select("id,name,is_default,is_active")
-                .eq("is_active", true)
-                .order("name");
-              if (result.error) throw result.error;
-              return result.data;
-            },
-          ),
-          fetchCachedQuery(
-            queryClient,
-            supabase,
-            ["pos-customer-directory"],
-            async () => {
-              const customers: Customer[] = [];
-              for (let offset = 0; ; offset += 100) {
-                const result = await supabase.rpc("search_customers", {
-                  p_query: "",
-                  p_offset: offset,
-                  p_limit: 100,
-                });
-                if (result.error) throw result.error;
-                const page = (result.data?.rows ?? []) as Customer[];
-                customers.push(...page);
-                if (
-                  customers.length >= Number(result.data?.total ?? 0) ||
-                  page.length < 100
-                )
-                  return customers;
-              }
-            },
-            { domains: ["customers"] },
-          ),
-        ]);
-        const nextListsTyped = (nextLists ?? []) as PriceList[];
-        setProducts(nextProducts);
-        setPriceLists(nextListsTyped);
-        let customersSynced = true;
-        try {
-          await syncPosSearchData(
-            supabase,
-            userId,
-            nextProducts,
-            nextListsTyped,
-            false,
-            syncedCustomers,
-          );
-        } catch {
-          customersSynced = false;
-          setNotice("Hàng hóa đã cập nhật; danh bạ khách chưa đồng bộ được.");
-        }
-        lastPosSyncRef.current = Date.now();
-        if (customersSynced) setNotice("");
-        return nextProducts;
+        cached = await readPosSearchCache(userId);
       } catch {
-        lastPosSyncRef.current = Date.now();
-        setNotice(
-          "Không thể đồng bộ dữ liệu POS. Dữ liệu đã lưu tiếp tục khả dụng.",
-        );
-        return null;
-      } finally {
-        posSyncInFlightRef.current = false;
+        // IndexedDB is an optional offline/instant-search layer.
       }
-    },
-    [queryClient, supabase],
-  );
+      const cachedProducts = queryClient.getQueryData<Product[]>([
+        "pos-products",
+        userId,
+      ]);
+      const cachedLists = queryClient.getQueryData<PriceList[]>([
+        "active-price-lists",
+        userId,
+      ]);
+      if (cachedProducts) setProducts(cachedProducts);
+      else if (cached) setProducts(cached.products);
+      if (cachedLists) setPriceLists(cachedLists);
+      else if (cached) setPriceLists(cached.priceLists);
+
+      const loadAllProducts = async () => {
+        const all: Product[] = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await supabase
+            .from("products")
+            .select(
+              "id,sku,name,unit,stock,kind,is_active,product_prices(price,price_list_id)",
+            )
+            .eq("is_active", true)
+            .order("name")
+            .range(offset, offset + 499);
+          if (error) throw error;
+          const batch = (data ?? []) as unknown as Product[];
+          all.push(...batch);
+          if (batch.length < 500)
+            return attachProductBundleItems(supabase, all);
+        }
+      };
+      const [nextProducts, nextLists, syncedCustomers] = await Promise.all([
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["pos-products"],
+          loadAllProducts,
+        ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["active-price-lists"],
+          async () => {
+            const result = await supabase
+              .from("price_lists")
+              .select("id,name,is_default,is_active")
+              .eq("is_active", true)
+              .order("name");
+            if (result.error) throw result.error;
+            return result.data;
+          },
+        ),
+        fetchCachedQuery(
+          queryClient,
+          supabase,
+          ["pos-customer-directory"],
+          async () => {
+            const customers: Customer[] = [];
+            for (let offset = 0; ; offset += 100) {
+              const result = await supabase.rpc("search_customers", {
+                p_query: "",
+                p_offset: offset,
+                p_limit: 100,
+              });
+              if (result.error) throw result.error;
+              const page = (result.data?.rows ?? []) as Customer[];
+              customers.push(...page);
+              if (
+                customers.length >= Number(result.data?.total ?? 0) ||
+                page.length < 100
+              )
+                return customers;
+            }
+          },
+          { domains: ["customers"] },
+        ),
+      ]);
+      const nextListsTyped = (nextLists ?? []) as PriceList[];
+      setProducts(nextProducts);
+      setPriceLists(nextListsTyped);
+      let customersSynced = true;
+      try {
+        await syncPosSearchData(
+          supabase,
+          userId,
+          nextProducts,
+          nextListsTyped,
+          false,
+          syncedCustomers,
+        );
+      } catch {
+        customersSynced = false;
+        setNotice("Hàng hóa đã cập nhật; danh bạ khách chưa đồng bộ được.");
+      }
+      lastPosSyncRef.current = Date.now();
+      if (customersSynced) setNotice("");
+      return nextProducts;
+    } catch {
+      lastPosSyncRef.current = Date.now();
+      setNotice(
+        "Không thể đồng bộ dữ liệu POS. Dữ liệu đã lưu tiếp tục khả dụng.",
+      );
+      return null;
+    } finally {
+      posSyncInFlightRef.current = false;
+    }
+  }, [queryClient, supabase]);
 
   useEffect(() => {
     let currentUserId: string | null = null;
@@ -1219,10 +1216,7 @@ export function PointOfSale({
             style={{ width: 390, textAlign: "center" }}
             onClick={(event) => event.stopPropagation()}
           >
-            <StatusBadge
-              status="paid"
-              style={{ margin: "2px auto 14px" }}
-            >
+            <StatusBadge status="paid" style={{ margin: "2px auto 14px" }}>
               Đã thanh toán
             </StatusBadge>
             <h2 style={{ margin: "0 0 5px" }}>Đơn hàng {receipt.order_no}</h2>

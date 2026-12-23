@@ -9,6 +9,7 @@ type UserPermissions = {
   name: string;
   role: string;
   permissions: Permission[];
+  mustChangePassword: boolean;
   can: (permission: Permission) => boolean;
 };
 
@@ -25,6 +26,10 @@ let authListenerAttached = false;
 function clearUserPermissionsCache() {
   userPermissionsEpoch += 1;
   userPermissionsCache = null;
+}
+
+export function invalidateUserPermissionsCache() {
+  clearUserPermissionsCache();
 }
 
 export async function getUserPermissions({
@@ -64,6 +69,7 @@ export async function getUserPermissions({
           name: data[0].display_name || user.email || "Tài khoản",
           role: data[0].role_name as string,
           permissions: data[0].permissions as Permission[],
+          mustChangePassword: data[0].must_change_password === true,
           can: (permission: Permission) =>
             (data[0].permissions as Permission[]).includes(permission),
         };
@@ -79,8 +85,7 @@ export async function getUserPermissions({
           return value;
         })
         .finally(() => {
-          if (userPermissionsRequest === request)
-            userPermissionsRequest = null;
+          if (userPermissionsRequest === request) userPermissionsRequest = null;
         });
       userPermissionsRequest = request;
       userPermissionsRequestEpoch = requestEpoch;

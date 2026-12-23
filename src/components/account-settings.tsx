@@ -5,11 +5,15 @@ import { AppInput } from "@/components/app-input";
 
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/data/client";
+import { getUserPermissions, invalidateUserPermissionsCache } from "@/lib/auth";
+import { getLandingPath } from "@/lib/access-control";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 
 export function AccountSettings() {
+  const router = useRouter();
   const supabase = createClient();
   const queryClient = useQueryClient();
   const profileForm = useForm<{ email: string; name: string }>({
@@ -116,8 +120,20 @@ export function AccountSettings() {
     });
     if (updateError) setError(updateError.message);
     else {
+      const { error: completionError } = await supabase.rpc(
+        "complete_initial_password_change",
+      );
+      if (completionError) {
+        setError(completionError.message);
+        return;
+      }
       resetPassword();
       setMessage("Đã đổi mật khẩu.");
+      invalidateUserPermissionsCache();
+      const access = await getUserPermissions();
+      if (access && !access.mustChangePassword) {
+        router.replace(getLandingPath(access.permissions));
+      }
     }
   }
   return (
@@ -156,7 +172,7 @@ export function AccountSettings() {
               {message}
             </div>
           )}
-          <AppButton variant="primary"  disabled={busy}>
+          <AppButton variant="primary" disabled={busy}>
             {busy ? "Đang lưu…" : "Lưu thay đổi"}
           </AppButton>
         </form>
@@ -219,7 +235,7 @@ export function AccountSettings() {
               {message}
             </div>
           )}
-          <AppButton variant="primary"  disabled={busy}>
+          <AppButton variant="primary" disabled={busy}>
             {busy ? "Đang cập nhật…" : "Đổi mật khẩu"}
           </AppButton>
         </form>
