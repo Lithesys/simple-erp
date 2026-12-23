@@ -12,7 +12,7 @@ export function getProductPickerSearchState<
 
   return {
     isPending,
-    results: isPending ? [] : searchProductsLocally(products, debouncedQuery),
+    results: searchProductsLocally(products, query),
   };
 }
 

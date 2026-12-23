@@ -297,8 +297,10 @@ export function OrdersManagement({
     },
     [cachedProducts, debouncedLocalProducts, productSearch],
   );
-  const { results: editProductOptions, isPending: editProductSearchPending } =
-    useProductPickerSearch(editProductCatalog, editProductSearch);
+  const { results: editProductOptions } = useProductPickerSearch(
+    editProductCatalog,
+    editProductSearch,
+  );
   const visibleProductOptions = useMemo(() => {
     const options = new Map<string, ProductFilterOption>();
     for (const product of localProductOptions)
@@ -2578,10 +2580,6 @@ export function OrdersManagement({
               >
                 {!editProductCatalogReady ? (
                   <p className="muted">Đang tải danh sách hàng hóa…</p>
-                ) : editProductSearchPending ? (
-                  <p className="picker-suggestion-empty muted" role="status">
-                    Đang tìm hàng hóa…
-                  </p>
                 ) : editProductOptions.length ? (
                   editProductOptions.map((product, index) => {
                     const price = product.product_prices?.find(

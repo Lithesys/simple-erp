@@ -7,10 +7,12 @@ describe("product picker search state", () => {
     { id: "2", sku: "LDL-2", name: "Nước dâu" },
   ];
 
-  it("holds suggestions while the typed query is waiting to settle", () => {
-    expect(getProductPickerSearchState(products, "nuoc d", "nuoc ")).toEqual({
+  it("shows local matches while the server query is waiting to settle", () => {
+    expect(
+      getProductPickerSearchState(products, "Nước dâu", "Nước "),
+    ).toEqual({
       isPending: true,
-      results: [],
+      results: [products[1]],
     });
   });
 

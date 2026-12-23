@@ -420,8 +420,7 @@ export function PointOfSale({
       priceLists.find((item) => item.is_default)?.id || priceLists[0].id;
     setSaleValue("listId", defaultListId);
   }, [orderTabsReady, listId, priceLists, setSaleValue]);
-  const { results: filtered, isPending: productSearchPending } =
-    useProductPickerSearch(products, query);
+  const { results: filtered } = useProductPickerSearch(products, query);
   const rawSubtotal = cart.reduce(
     (sum, item) => sum + Math.round(item.price * item.quantity),
     0,
@@ -930,11 +929,7 @@ export function PointOfSale({
               role="listbox"
               aria-label="Hàng hóa phù hợp"
             >
-              {productSearchPending ? (
-                <div className="picker-suggestion-empty muted" role="status">
-                  Đang tìm hàng hóa…
-                </div>
-              ) : filtered.length === 0 ? (
+              {filtered.length === 0 ? (
                 <div className="muted" style={{ padding: 12, fontSize: 13 }}>
                   Không tìm thấy hàng phù hợp.
                 </div>

@@ -445,12 +445,13 @@ export function StockCheckManagement({
         !lines.some((line) => line.product.product_id === product.id),
     );
   }, [cachedProducts, lines, products]);
-  const {
-    results: visibleSearchProducts,
-    isPending: stockProductSearchPending,
-  } = useProductPickerSearch(searchableStockProducts, productQuery);
+  const { results: visibleSearchProducts } = useProductPickerSearch(
+    searchableStockProducts,
+    productQuery,
+  );
   const productSearchLoading =
-    stockProductSearchPending || loadedProductQuery !== productQueryDebounced;
+    productQuery !== productQueryDebounced ||
+    loadedProductQuery !== productQueryDebounced;
 
   function productDetailHref(sku: string, productId: string) {
     return productDetailsHrefForRoute(isMobile, sku, productId);
@@ -1192,11 +1193,7 @@ export function StockCheckManagement({
                   role="listbox"
                   aria-label="Kết quả hàng hóa"
                 >
-                  {productSearchLoading ? (
-                    <p className="picker-suggestion-empty muted" role="status">
-                      Đang tìm hàng hóa…
-                    </p>
-                  ) : visibleSearchProducts.length ? (
+                  {visibleSearchProducts.length ? (
                     visibleSearchProducts.map((product) => (
                       <AppButton
                         variant="ghost"
@@ -1215,6 +1212,10 @@ export function StockCheckManagement({
                         <span>Tồn: {formatQuantity(product.stock)}</span>
                       </AppButton>
                     ))
+                  ) : productSearchLoading ? (
+                    <p className="picker-suggestion-empty muted" role="status">
+                      Đang tìm hàng hóa…
+                    </p>
                   ) : (
                     <p className="muted">Không tìm thấy hàng hóa.</p>
                   )}

@@ -950,10 +950,10 @@ export function PurchaseManagement({
       ),
     [products, editingOrderId, editLines, lines],
   );
-  const {
-    results: availableProducts,
-    isPending: purchaseProductSearchPending,
-  } = useProductPickerSearch(purchasableProducts, productQuery);
+  const { results: availableProducts } = useProductPickerSearch(
+    purchasableProducts,
+    productQuery,
+  );
 
   function startCreate() {
     if (!canCreate) return;
@@ -1995,11 +1995,7 @@ export function PurchaseManagement({
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
-                {purchaseProductSearchPending ? (
-                  <div className="picker-suggestion-empty muted" role="status">
-                    Đang tìm hàng hóa…
-                  </div>
-                ) : availableProducts.length ? (
+                {availableProducts.length ? (
                   availableProducts.map((product, index) => (
                     <AppButton
                       key={product.id}
