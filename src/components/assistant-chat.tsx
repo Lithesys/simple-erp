@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import rehypeSanitize from "rehype-sanitize";
+import remarkGfm from "remark-gfm";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bot,
@@ -725,7 +728,18 @@ export function AssistantChat({ userName }: { userName: string }) {
                         </span>
                       )}
                       <div className="assistant-message-body">
-                        <p>{message.content}</p>
+                        {message.role === "assistant" ? (
+                          <div className="assistant-message-markdown">
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              rehypePlugins={[rehypeSanitize]}
+                            >
+                              {message.content}
+                            </ReactMarkdown>
+                          </div>
+                        ) : (
+                          <p>{message.content}</p>
+                        )}
                         {linkedActionId && actionCard(linkedActionId)}
                       </div>
                     </article>
@@ -736,7 +750,11 @@ export function AssistantChat({ userName }: { userName: string }) {
                     <span
                       className="assistant-thinking-dots"
                       aria-hidden="true"
-                    />
+                    >
+                      <span />
+                      <span />
+                      <span />
+                    </span>
                     Trợ lý đang soạn phản hồi…
                   </div>
                 )}
