@@ -892,8 +892,12 @@ export function PointOfSale({
             ref={productSearchRef}
             autoFocus
             aria-label="Tìm hàng hóa trong POS"
-            aria-keyshortcuts="F3"
-            placeholder="Nhập tên hoặc mã hàng hóa · F3"
+            aria-keyshortcuts={pathname === "/pos" ? "F3" : undefined}
+            placeholder={
+              pathname === "/pos"
+                ? "Nhập tên hoặc mã hàng hóa · F3"
+                : "Nhập tên hoặc mã hàng hóa"
+            }
             value={query}
             onChange={(value) => {
               setQuery(value);
