@@ -871,7 +871,7 @@ export default function ProductAnalysisPage() {
             <AppInput
               id="product-analysis-search"
               className="field"
-              type="search"
+              type="text"
               value={query}
               placeholder="Tìm hàng hóa"
               aria-label="Tìm hàng hóa"

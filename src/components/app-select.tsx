@@ -24,6 +24,7 @@ type AppSelectProps = {
   isClearable?: boolean;
   isSearchable?: boolean;
   showSearchIcon?: boolean;
+  menuRequiresSearch?: boolean;
   onSearchInputChange?: (value: string) => void;
   size?: "sm";
 };
@@ -177,12 +178,14 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
     isClearable = false,
     isSearchable = false,
     showSearchIcon = true,
+    menuRequiresSearch = false,
     onSearchInputChange,
     size,
     isMulti = false,
   } = props;
   const generatedId = useId();
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [searchInput, setSearchInput] = useState("");
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() =>
@@ -206,20 +209,28 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       isMulti={isMulti}
       closeMenuOnSelect={!isMulti}
       onInputChange={(inputValue) => {
+        if (menuRequiresSearch) setSearchInput(inputValue);
         onSearchInputChange?.(inputValue);
         return inputValue;
       }}
-      onChange={(option) =>
-        isMulti
-          ? (onChange as AppMultiSelectProps["onChange"])(
-              (option as readonly AppSelectOption[] | null)?.map(
-                (item) => item.value,
-              ) ?? [],
-            )
-          : (onChange as AppSelectProps["onChange"])(
-              (option as AppSelectOption | null)?.value ?? "",
-            )
-      }
+      onChange={(option) => {
+        if (menuRequiresSearch) setSearchInput("");
+        if (isMulti) {
+          (onChange as AppMultiSelectProps["onChange"])(
+            (option as readonly AppSelectOption[] | null)?.map(
+              (item) => item.value,
+            ) ?? [],
+          );
+        } else {
+          (onChange as AppSelectProps["onChange"])(
+            (option as AppSelectOption | null)?.value ?? "",
+          );
+        }
+      }}
+      menuIsOpen={menuRequiresSearch ? Boolean(searchInput.trim()) : undefined}
+      onMenuClose={() => {
+        if (menuRequiresSearch) setSearchInput("");
+      }}
       placeholder={placeholder}
       noOptionsMessage={() => "Không có kết quả phù hợp"}
       loadingMessage={() => "Đang tải…"}

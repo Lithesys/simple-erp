@@ -1013,6 +1013,8 @@ export function StockCheckManagement({
                   ariaLabel="Lọc phiếu theo hàng hóa"
                   isMulti
                   isSearchable
+                  showSearchIcon={false}
+                  menuRequiresSearch
                   options={filterProducts.map((product) => ({
                     value: product.id,
                     label: product.sku
