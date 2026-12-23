@@ -134,6 +134,38 @@
   margin-top: -3px;
 }
 
+.purchase-create-search-results .purchase-search-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+}
+
+.purchase-create-search-results .purchase-search-option.without-cost {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.purchase-create-search-results .picker-option-content--management-product {
+  min-width: 0;
+  width: auto;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.purchase-create-search-results .picker-option-content__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.purchase-create-search-results .picker-option-trailing {
+  max-width: 45%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .order-edit-product-options {
   max-height: 240px;
 }

@@ -1990,7 +1990,7 @@ export function PurchaseManagement({
             </div>
             {productQuery.trim() && (
               <div
-                className="picker-suggestion-menu product-picker-results purchase-search-results"
+                className="picker-suggestion-menu product-picker-results purchase-search-results purchase-create-search-results"
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
@@ -2004,6 +2004,7 @@ export function PurchaseManagement({
                       aria-selected={index === activeProductIndex}
                       className={mergeClassNames(
                         "picker-suggestion-option product-picker-option purchase-search-option",
+                        canViewCost ? "with-cost" : "without-cost",
                         index === activeProductIndex && "is-active",
                       )}
                       onMouseEnter={() => setActiveProductIndex(index)}

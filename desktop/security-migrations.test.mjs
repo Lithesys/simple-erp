@@ -98,7 +98,11 @@ describe("security and product-save migrations", () => {
       .filter((name) => name.endsWith(".sql"))
       .sort((left, right) => left.localeCompare(right));
     for (const name of migrations) {
-      if (name === "20261223091548_access_audit_and_initial_stock_fixes.sql")
+      if (
+        name === "20261223091548_access_audit_and_initial_stock_fixes.sql" ||
+        name ===
+          "20261223100008_restore_legacy_purchase_manage_compatibility.sql"
+      )
         continue;
       await database.exec(
         await readFile(path.join(migrationsDirectory, name), "utf8"),
@@ -138,6 +142,15 @@ describe("security and product-save migrations", () => {
         path.join(
           migrationsDirectory,
           "20261223091548_access_audit_and_initial_stock_fixes.sql",
+        ),
+        "utf8",
+      ),
+    );
+    await database.exec(
+      await readFile(
+        path.join(
+          migrationsDirectory,
+          "20261223100008_restore_legacy_purchase_manage_compatibility.sql",
         ),
         "utf8",
       ),
@@ -341,6 +354,52 @@ describe("security and product-save migrations", () => {
         "select * from public.consume_rate_limit('blocked', 2, 60)",
       ),
     ).rejects.toThrow();
+  });
+
+  it("keeps legacy purchase RPC checks compatible with granular permissions", async () => {
+    await database.exec("reset role");
+    await database.query(
+      `update public.roles
+       set permissions = array['products.create', 'activity_history.read', 'purchases.create']
+       where name = 'Nhân viên'`,
+    );
+    await database.query(
+      "update private.desktop_auth_sessions set revoked_at = null where session_id = $1",
+      [sessionId],
+    );
+    await setAuthenticatedUser(employeeId);
+    const permissions = await database.query(
+      `select public.user_has_permission('purchases.create') as can_create,
+              public.user_has_permission('purchases.manage') as legacy_manage,
+              public.user_has_permission('purchases.approve') as can_approve,
+              public.user_has_permission('products.cost.read') as can_read_cost`,
+    );
+    expect(permissions.rows[0]).toEqual({
+      can_create: true,
+      legacy_manage: true,
+      can_approve: false,
+      can_read_cost: false,
+    });
+    await expect(
+      database.query(
+        "select public.create_purchase_order($1, now(), '[]'::jsonb)",
+        ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"],
+      ),
+    ).rejects.toThrow(/Đơn nhập hàng chưa có sản phẩm/);
+
+    await database.exec("reset role");
+    await database.query(
+      `update public.roles
+       set permissions = array['products.create', 'activity_history.read']
+       where name = 'Nhân viên'`,
+    );
+    await setAuthenticatedUser(employeeId);
+    await expect(
+      database.query(
+        "select public.create_purchase_order($1, now(), '[]'::jsonb)",
+        ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"],
+      ),
+    ).rejects.toThrow(/Không có quyền tạo đơn nhập/);
   });
 
   it("applies the compatibility rollback and keeps raw audit rows protected", async () => {
