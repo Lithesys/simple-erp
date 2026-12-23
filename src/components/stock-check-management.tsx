@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { AppButton } from "@/components/app-button";
-import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
+import { PickerOptionContent } from "@/components/picker-option-content";
 import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { AppTextarea } from "@/components/app-textarea";
@@ -1022,6 +1022,11 @@ export function StockCheckManagement({
                       : product.name,
                     sku: product.sku,
                     productName: product.name,
+                    presentation: {
+                      kind: "management-product",
+                      sku: product.sku,
+                      name: product.name,
+                    },
                   }))}
                   value={productFilterIds}
                   onChange={(ids) => {
@@ -1206,12 +1211,16 @@ export function StockCheckManagement({
                         className="picker-suggestion-option product-picker-option stock-check-product-option"
                         onClick={() => addProduct(product)}
                       >
-                        <ProductPickerOptionContent
-                          sku={product.sku}
-                          name={product.name}
-                          details={product.unit}
+                        <PickerOptionContent
+                          presentation={{
+                            kind: "management-product",
+                            sku: product.sku,
+                            name: product.name,
+                          }}
                         />
-                        <span>Tồn: {formatQuantity(product.stock)}</span>
+                        <span className="picker-option-trailing">
+                          Tồn: {formatQuantity(product.stock)}
+                        </span>
                       </AppButton>
                     ))
                   ) : productSearchLoading ? (

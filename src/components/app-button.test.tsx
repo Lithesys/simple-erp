@@ -56,4 +56,21 @@ describe("AppButton", () => {
     expect(markup).toContain("Danh mục");
     expect(markup).not.toContain("app-button--icon-only");
   });
+
+  it("allows opaque child components to opt out of icon-only sizing", () => {
+    function WrappedLabel() {
+      return createElement("span", null, "Tên khách hàng");
+    }
+
+    const markup = renderToStaticMarkup(
+      createElement(
+        AppButton,
+        { variant: "ghost", iconOnly: false },
+        createElement(WrappedLabel),
+      ),
+    );
+
+    expect(markup).toContain("Tên khách hàng");
+    expect(markup).not.toContain("app-button--icon-only");
+  });
 });

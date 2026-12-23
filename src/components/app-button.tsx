@@ -49,7 +49,7 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
   function AppButton(
     {
       variant,
-      iconOnly = false,
+      iconOnly,
       iconLeft,
       iconRight,
       className = "",
@@ -59,13 +59,14 @@ export const AppButton = forwardRef<HTMLButtonElement, Props>(
     ref,
   ) {
     const childItems = Children.toArray(children);
-    const isIconOnly =
+    const inferredIconOnly =
       !hasVisibleText(children) &&
       (childItems.length > 0 || Boolean(iconLeft || iconRight));
+    const isIconOnly = iconOnly ?? inferredIconOnly;
     const classes = mergeClassNames(
       "app-button",
       variantClasses[variant],
-      (iconOnly || isIconOnly) && "app-button--icon-only",
+      isIconOnly && "app-button--icon-only",
       "btn",
       legacyVariantClasses[variant],
       className,

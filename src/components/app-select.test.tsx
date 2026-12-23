@@ -9,6 +9,11 @@ const options = [
     label: "LDL-000117 · Nuti Cam",
     sku: "LDL-000117",
     productName: "Nuti Cam",
+    presentation: {
+      kind: "management-product" as const,
+      sku: "LDL-000117",
+      name: "Nuti Cam",
+    },
   },
 ];
 
@@ -41,6 +46,8 @@ describe("AppSelect", () => {
     );
 
     expect(markup).toContain("app-select-multi-value");
-    expect(markup).toContain("LDL-000117 · Nuti Cam");
+    expect(markup).toContain("LDL-000117");
+    expect(markup).toContain(" - ");
+    expect(markup).toContain("Nuti Cam");
   });
 });

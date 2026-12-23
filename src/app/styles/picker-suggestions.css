@@ -1,11 +1,11 @@
 .picker-suggestion-menu {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
+  gap: 2px;
   max-height: 280px;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 5px;
+  padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface);
@@ -13,14 +13,15 @@
 }
 
 .picker-suggestion-option {
+  box-sizing: border-box;
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 8px;
+  padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-input);
   background: transparent;
@@ -42,14 +43,63 @@
   min-width: 0;
 }
 
-.picker-suggestion-option small,
-.picker-product-option-content small {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
+.picker-option-content {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  line-height: 1.35;
+  text-align: left;
 }
 
-.picker-suggestion-option > span:last-child {
+.picker-option-content--customer,
+.picker-option-content--pos-product {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: normal;
+}
+
+.picker-option-content__primary {
+  max-width: 100%;
+  color: var(--text-primary);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.picker-option-content__secondary {
+  max-width: 100%;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.picker-option-content--management-product {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+
+.picker-option-content__sku {
   flex: none;
+  color: var(--primary);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.picker-option-content__name {
+  min-width: 0;
+  color: var(--text-primary);
+  font-weight: var(--weight-regular);
+  overflow-wrap: anywhere;
+}
+
+.picker-option-trailing {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-primary);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
 
@@ -61,48 +111,11 @@
 
 .product-picker-results {
   gap: 2px;
-  padding: 5px;
   border-radius: var(--radius-button);
 }
 
 .product-picker-option {
-  min-height: 54px;
-}
-
-.picker-product-option-content {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.picker-product-option-identity {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 7px;
-}
-
-.picker-product-option-identity > strong,
-.app-select-product-option > strong {
-  flex: none;
-  color: var(--primary);
-  font-weight: var(--weight-semibold);
-}
-
-.picker-product-option-identity > span,
-.app-select-product-option > span {
-  min-width: 0;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.app-select-product-option {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 7px;
+  min-height: 44px;
 }
 
 .customer-picker-options {
@@ -110,6 +123,7 @@
 }
 
 .customer-picker-option {
+  min-height: 54px;
   white-space: normal;
 }
 
@@ -118,11 +132,6 @@
   z-index: 5;
   max-height: 250px;
   margin-top: -3px;
-}
-
-.purchase-search-option b,
-.purchase-search-option small {
-  overflow-wrap: anywhere;
 }
 
 .order-edit-product-options {

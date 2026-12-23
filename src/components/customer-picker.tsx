@@ -11,6 +11,7 @@ import type { Customer } from "@/lib/customers";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetchCachedQuery } from "@/lib/query-cache";
 import { searchCachedCustomers } from "@/lib/pos-search-cache";
+import { PickerOptionContent } from "@/components/picker-option-content";
 
 export type CustomerContact = Pick<Customer, "name" | "phone" | "address"> & {
   id?: string;
@@ -392,6 +393,7 @@ export function CustomerPicker({
               <AppButton
                 variant="ghost"
                 type="button"
+                iconOnly={false}
                 role="option"
                 aria-selected={activeIndex === index}
                 id={`${listboxId}-option-${index}`}
@@ -401,13 +403,14 @@ export function CustomerPicker({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(customer)}
               >
-                <span>
-                  <b>{customer.name}</b>
-                  <small>
-                    {customer.phone || "Chưa có số điện thoại"}
-                    {customer.address && ` · ${customer.address}`}
-                  </small>
-                </span>
+                <PickerOptionContent
+                  presentation={{
+                    kind: "customer",
+                    name: customer.name,
+                    phone: customer.phone,
+                    address: customer.address,
+                  }}
+                />
               </AppButton>
             ))}
             {status && (

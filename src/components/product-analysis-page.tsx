@@ -608,6 +608,11 @@ export default function ProductAnalysisPage() {
           sku: product.sku,
           productName: product.name,
           label: `${product.sku} · ${product.name}`,
+          presentation: {
+            kind: "management-product",
+            sku: product.sku,
+            name: product.name,
+          },
         }));
     },
     staleTime: PRODUCT_ANALYSIS_QUERY_STALE_TIME,

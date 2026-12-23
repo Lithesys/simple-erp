@@ -9,6 +9,10 @@ import {
 } from "react-select";
 import { ChevronDown, Search } from "lucide-react";
 import { matchesSearchQuery } from "@/lib/search";
+import {
+  PickerOptionContent,
+  type PickerOptionPresentation,
+} from "@/components/picker-option-content";
 
 export type AppSelectOption = {
   value: string;
@@ -16,6 +20,7 @@ export type AppSelectOption = {
   appearance?: "primary";
   sku?: string;
   productName?: string;
+  presentation?: PickerOptionPresentation;
 };
 
 type AppSelectProps = {
@@ -101,11 +106,13 @@ const styles: StylesConfig<
     ...base,
     padding: 5,
     color: "var(--text-secondary)",
+    "&:hover": { color: "var(--text-primary)" },
   }),
   clearIndicator: (base) => ({
     ...base,
     padding: 5,
     color: "var(--text-secondary)",
+    "&:hover": { color: "var(--text-primary)" },
   }),
   menu: (base) => ({
     ...base,
@@ -124,7 +131,7 @@ const styles: StylesConfig<
     return {
       ...base,
       minHeight: "var(--control-height-touch, 44px)",
-      padding: "9px 12px",
+      padding: "8px 10px",
       borderRadius: "var(--radius-input)",
       fontSize: "var(--font-size-control)",
       whiteSpace: "normal",
@@ -252,16 +259,22 @@ export function AppSelect(props: AppSelectProps | AppMultiSelectProps) {
       filterOption={(option, inputValue) =>
         matchesSearchQuery(option.label, inputValue)
       }
-      formatOptionLabel={(option, { context }) =>
-        context === "menu" && option.sku && option.productName ? (
-          <span className="app-select-product-option">
-            <strong>{option.sku}</strong>
-            <span>{option.productName}</span>
-          </span>
+      formatOptionLabel={(option) => {
+        const presentation =
+          option.presentation ??
+          (option.sku && option.productName
+            ? {
+                kind: "management-product" as const,
+                sku: option.sku,
+                name: option.productName,
+              }
+            : undefined);
+        return presentation ? (
+          <PickerOptionContent presentation={presentation} />
         ) : (
           option.label
-        )
-      }
+        );
+      }}
       components={{
         ...(isSearchable && showSearchIcon
           ? { DropdownIndicator: SearchDropdownIndicator }

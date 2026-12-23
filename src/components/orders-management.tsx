@@ -1,7 +1,7 @@
 "use client";
 
 import { AppButton } from "@/components/app-button";
-import { ProductPickerOptionContent } from "@/components/product-picker-option-content";
+import { PickerOptionContent } from "@/components/picker-option-content";
 import { StatusBadge } from "@/components/status-badge";
 import { AppInput } from "@/components/app-input";
 import { SearchInputField } from "@/components/search-input-field";
@@ -331,6 +331,11 @@ export function OrdersManagement({
         label: `${product.sku} · ${product.product_name}`,
         sku: product.sku,
         productName: product.product_name,
+        presentation: {
+          kind: "management-product",
+          sku: product.sku,
+          name: product.product_name,
+        },
       });
     }
     for (const sku of draftFilters.productSkus) {
@@ -342,6 +347,7 @@ export function OrdersManagement({
         label: `${sku} · ${productName}`,
         sku,
         productName,
+        presentation: { kind: "management-product", sku, name: productName },
       });
     }
     return [...options.values()];
@@ -2552,12 +2558,14 @@ export function OrdersManagement({
                         onMouseEnter={() => setActiveEditProductIndex(index)}
                         onClick={() => addProductToOrderEdit(product)}
                       >
-                        <ProductPickerOptionContent
-                          sku={product.sku}
-                          name={product.name}
-                          details={`${product.unit} · Tồn ${formatQuantity(product.stock)}`}
+                        <PickerOptionContent
+                          presentation={{
+                            kind: "management-product",
+                            sku: product.sku,
+                            name: product.name,
+                          }}
                         />
-                        <span>
+                        <span className="picker-option-trailing">
                           {price === undefined ? "Nhập giá" : formatVnd(price)}
                           <Plus size={15} />
                         </span>
