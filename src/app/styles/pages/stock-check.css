@@ -164,42 +164,6 @@
 .stock-check-detail .modal-title p {
   margin: 4px 0 0;
 }
-.stock-check-product-results {
-  display: grid;
-  max-height: 220px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.stock-check-product-results button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  padding: 10px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.stock-check-product-results button:hover,
-.stock-check-product-results button:focus-visible {
-  background: var(--surface-subtle);
-}
-.stock-check-product-results button span:first-child {
-  display: grid;
-  gap: 3px;
-}
-.stock-check-product-results small {
-  color: var(--text-secondary);
-}
-.stock-check-product-results p {
-  margin: 0;
-  padding: 12px;
-}
 .stock-check-note textarea {
   resize: vertical;
 }
@@ -394,9 +358,6 @@
   }
   .stock-check-lines {
     min-width: 760px;
-  }
-  .stock-check-product-results button {
-    min-height: 48px;
   }
 }
 

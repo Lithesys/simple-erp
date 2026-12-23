@@ -888,6 +888,7 @@ export function PointOfSale({
         <section className="pos-left">
           <SearchInputField
             className="pos-search-field"
+            showSearchIcon={false}
             ref={productSearchRef}
             autoFocus
             aria-label="Tìm hàng hóa trong POS"
@@ -920,9 +921,9 @@ export function PointOfSale({
               if (e.key === "Escape") setQuery("");
             }}
           />
-          {query && (
+          {query.trim() && (
             <div
-              className="pos-search-results"
+              className="picker-suggestion-menu pos-search-results"
               role="listbox"
               aria-label="Hàng hóa phù hợp"
             >
@@ -943,18 +944,10 @@ export function PointOfSale({
                       role="option"
                       className={
                         index === activeProductIndex
-                          ? " search-option-active"
-                          : ""
+                          ? "picker-suggestion-option is-active"
+                          : "picker-suggestion-option"
                       }
                       aria-selected={index === activeProductIndex}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 12,
-                        minHeight: 58,
-                        textAlign: "left",
-                      }}
                       onMouseEnter={() => setActiveProductIndex(index)}
                       onClick={() => addProduct(product)}
                     >

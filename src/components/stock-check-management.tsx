@@ -1179,6 +1179,7 @@ export function StockCheckManagement({
               <label htmlFor="stock-check-product-search">Tìm hàng hóa</label>
               <SearchInputField
                 id="stock-check-product-search"
+                showSearchIcon={false}
                 value={productQuery}
                 onChange={setProductQuery}
                 onClear={() => setProductQuery("")}
@@ -1187,7 +1188,7 @@ export function StockCheckManagement({
               />
               {!!productQuery.trim() && (
                 <div
-                  className="stock-check-product-results"
+                  className="picker-suggestion-menu stock-check-product-results"
                   role="listbox"
                   aria-label="Kết quả hàng hóa"
                 >
@@ -1197,6 +1198,7 @@ export function StockCheckManagement({
                       key={product.id}
                       type="button"
                       role="option"
+                      className="picker-suggestion-option stock-check-product-option"
                       onClick={() => addProduct(product)}
                     >
                       <span>

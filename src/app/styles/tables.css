@@ -53,20 +53,6 @@
   background: var(--primary-subtle);
   color: var(--primary);
 }
-.app-button--ghost.orders-product-option,
-.app-button--ghost.purchase-search-option {
-  min-height: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary);
-}
-.app-button--ghost.orders-product-option:hover:not(:disabled),
-.app-button--ghost.orders-product-option.selected,
-.app-button--ghost.purchase-search-option:hover:not(:disabled),
-.app-button--ghost.purchase-search-option.active {
-  background: var(--primary-subtle);
-  color: var(--text-primary);
-}
 .app-button--default.orders-product-chip {
   width: max-content;
   min-width: 0;

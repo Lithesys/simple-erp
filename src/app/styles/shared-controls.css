@@ -29,15 +29,7 @@
   left: 0;
   right: 0;
   z-index: 30;
-  display: grid;
   max-height: min(360px, calc(100% - 58px));
-  gap: 2px;
-  overflow: auto;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-button);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
 }
 .search-input-field {
   position: relative;

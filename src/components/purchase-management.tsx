@@ -1947,6 +1947,7 @@ export function PurchaseManagement({
                 Thêm hàng hóa
                 <SearchInputField
                   autoComplete="off"
+                  showSearchIcon={false}
                   aria-label="Tìm hàng hóa để thêm dòng"
                   placeholder="Tìm tên hoặc mã hàng hóa"
                   value={productQuery}
@@ -1985,9 +1986,9 @@ export function PurchaseManagement({
                 />
               </label>
             </div>
-            {productQuery && (
+            {productQuery.trim() && (
               <div
-                className="purchase-search-results"
+                className="picker-suggestion-menu purchase-search-results"
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
@@ -2000,8 +2001,8 @@ export function PurchaseManagement({
                       role="option"
                       aria-selected={index === activeProductIndex}
                       className={mergeClassNames(
-                        "purchase-search-option",
-                        index === activeProductIndex && "active",
+                        "picker-suggestion-option purchase-search-option",
+                        index === activeProductIndex && "is-active",
                       )}
                       onMouseEnter={() => setActiveProductIndex(index)}
                       onClick={() => addPurchaseProduct(product)}

@@ -25,9 +25,9 @@ export function CustomerPicker({
   searchOnly = false,
   searchLabel = "Tên khách hàng",
   showInputLabel = true,
-  showSearchIcon = true,
+  showSearchIcon = false,
   onEnter,
-  placeholder = "Tìm theo tên, sđt hoặc địa chỉ · F4",
+  placeholder = "Tìm theo tên, sđt hoặc địa chỉ",
   suggestionsEnabled = true,
   canCreateCustomer = false,
   onCreateCustomer,
@@ -77,7 +77,7 @@ export function CustomerPicker({
       </AppButton>
     ) : null;
   useEffect(() => {
-    if (!open || !suggestionsEnabled) return;
+    if (!open || !suggestionsEnabled || !value.name.trim()) return;
     let active = true;
     let fallbackTimer = 0;
     void (async () => {
@@ -149,7 +149,7 @@ export function CustomerPicker({
   }, [open, value.name, suggestionsEnabled, supabase, queryClient]);
 
   useLayoutEffect(() => {
-    if (!open || !suggestionsEnabled) return;
+    if (!open || !suggestionsEnabled || !value.name.trim()) return;
 
     function updateMenuPosition() {
       const input = resolvedInputRef.current;
@@ -192,7 +192,7 @@ export function CustomerPicker({
       window.removeEventListener("resize", updateMenuPosition);
       window.removeEventListener("scroll", updateMenuPosition, true);
     };
-  }, [inputRef, open, resolvedInputRef, suggestionsEnabled]);
+  }, [inputRef, open, resolvedInputRef, suggestionsEnabled, value.name]);
   function choose(customer: Customer) {
     onChange({
       id: customer.id,
@@ -284,12 +284,20 @@ export function CustomerPicker({
                 endAdornment={createCustomerButton}
                 aria-label={searchLabel}
                 role="combobox"
-                aria-keyshortcuts={searchOnly ? undefined : "F4"}
                 aria-autocomplete="list"
-                aria-expanded={open && suggestionsEnabled}
-                aria-controls={suggestionsEnabled ? listboxId : undefined}
+                aria-expanded={
+                  open && suggestionsEnabled && Boolean(value.name.trim())
+                }
+                aria-controls={
+                  suggestionsEnabled && value.name.trim()
+                    ? listboxId
+                    : undefined
+                }
                 aria-activedescendant={
-                  open && suggestionsEnabled && rows[activeIndex]
+                  open &&
+                  suggestionsEnabled &&
+                  value.name.trim() &&
+                  rows[activeIndex]
                     ? `${listboxId}-option-${activeIndex}`
                     : undefined
                 }
@@ -298,7 +306,7 @@ export function CustomerPicker({
                 maxLength={300}
                 placeholder={placeholder}
                 value={value.name}
-                onFocus={() => setOpen(true)}
+                onFocus={() => setOpen(Boolean(value.name.trim()))}
                 onChange={(name) => {
                   onChange({
                     id: "",
@@ -309,7 +317,7 @@ export function CustomerPicker({
                   setSelected(false);
                   setSelecting(true);
                   setRows([]);
-                  setOpen(true);
+                  setOpen(Boolean(name.trim()));
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -358,11 +366,12 @@ export function CustomerPicker({
       </div>
       {open &&
         suggestionsEnabled &&
+        value.name.trim() &&
         typeof document !== "undefined" &&
         createPortal(
           <div
             ref={menuRef}
-            className="card"
+            className="picker-suggestion-menu customer-picker-options"
             data-customer-picker-menu
             id={listboxId}
             role="listbox"
@@ -371,11 +380,8 @@ export function CustomerPicker({
               position: "fixed",
               left: 0,
               top: 0,
-              zIndex: "var(--z-modal-popover)",
               width: 0,
               maxHeight: 0,
-              overflowY: "auto",
-              padding: 4,
             }}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget))
@@ -390,30 +396,24 @@ export function CustomerPicker({
                 aria-selected={activeIndex === index}
                 id={`${listboxId}-option-${index}`}
                 key={customer.id}
-                style={{
-                  width: "100%",
-                  display: "block",
-                  textAlign: "left",
-                  whiteSpace: "normal",
-                  background:
-                    activeIndex === index ? "var(--primary-subtle)" : undefined,
-                }}
+                className="picker-suggestion-option customer-picker-option"
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(customer)}
               >
-                <b>{customer.name}</b>
-                <div className="muted" style={{ fontSize: 11 }}>
-                  {customer.phone || "Chưa có số điện thoại"}
-                  {customer.address && ` · ${customer.address}`}
-                </div>
+                <span>
+                  <b>{customer.name}</b>
+                  <small>
+                    {customer.phone || "Chưa có số điện thoại"}
+                    {customer.address && ` · ${customer.address}`}
+                  </small>
+                </span>
               </AppButton>
             ))}
             {status && (
               <div
                 role="status"
-                className="muted"
-                style={{ padding: 10, fontSize: 12 }}
+                className="picker-suggestion-empty muted"
               >
                 {status}
               </div>

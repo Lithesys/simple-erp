@@ -1,0 +1,138 @@
+.picker-suggestion-menu {
+  display: grid;
+  gap: 2px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.picker-suggestion-option {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-size-control);
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-suggestion-option:hover,
+.picker-suggestion-option:focus-visible,
+.picker-suggestion-option.is-active,
+.picker-suggestion-option.is-selected,
+.picker-suggestion-option[aria-selected="true"] {
+  background: var(--primary-subtle);
+}
+
+.picker-suggestion-option > :first-child {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.picker-suggestion-option small {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.picker-suggestion-option > span:last-child {
+  flex: none;
+  white-space: nowrap;
+}
+
+.picker-suggestion-empty {
+  padding: 10px;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.customer-picker-options {
+  z-index: var(--z-modal-popover);
+}
+
+.customer-picker-option {
+  white-space: normal;
+}
+
+.purchase-search-results {
+  position: relative;
+  z-index: 5;
+  max-height: 250px;
+  margin-top: -3px;
+}
+
+.purchase-search-option b,
+.purchase-search-option small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orders-product-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  width: min(360px, calc(100vw - 32px));
+  max-height: 240px;
+}
+
+.orders-product-option > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.orders-product-option b,
+.orders-product-option span span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.orders-product-option b {
+  font-size: var(--font-size-sm);
+}
+
+.orders-product-option span span {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.orders-product-option > svg {
+  flex: none;
+  color: var(--primary);
+}
+
+.order-edit-product-options {
+  max-height: 240px;
+}
+
+.stock-check-product-results {
+  max-height: 220px;
+}
+
+.stock-check-product-option {
+  border-bottom: 0;
+}
+
+.picker-suggestion-menu > .muted {
+  padding: 9px 7px;
+  font-size: var(--font-size-sm);
+}
+
+.picker-suggestion-menu > p.muted {
+  margin: 0;
+}

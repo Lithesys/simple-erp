@@ -78,9 +78,6 @@
 .order-edit-price-list {
   margin: 0;
 }
-.order-edit-product-options {
-  max-height: 240px;
-}
 .order-edit-items {
   min-width: 0;
 }
@@ -198,25 +195,28 @@
 }
 @media (max-width: 860px) {
   .order-detail-modal--editing .order-edit-lines .purchase-line {
-    grid-template-columns:
-      minmax(0, 1.3fr) 54px minmax(95px, 1fr) minmax(95px, 1.1fr) 28px;
+    grid-template-columns: minmax(0, 1.3fr) 54px minmax(95px, 1fr) minmax(
+        95px,
+        1.1fr
+      ) 28px;
     gap: 6px;
     padding: 8px;
   }
 
   .order-detail-page .order-edit-lines .purchase-line {
-    grid-template-columns:
-      minmax(0, 1.3fr) 54px minmax(95px, 1fr) minmax(95px, 1.1fr) 28px;
+    grid-template-columns: minmax(0, 1.3fr) 54px minmax(95px, 1fr) minmax(
+        95px,
+        1.1fr
+      ) 28px;
     gap: 6px;
     padding: 8px;
   }
 }
 @media (max-width: 720px) {
   .order-detail-modal--editing .order-edit-lines .purchase-line {
-    grid-template-columns: minmax(0, 1.3fr) 40px minmax(54px, 1fr) minmax(
-        62px,
-        1.1fr
-      ) 28px;
+    grid-template-columns:
+      minmax(0, 1.3fr) 40px minmax(54px, 1fr) minmax(62px, 1.1fr)
+      28px;
     gap: 4px;
     padding: 8px 6px;
   }
@@ -227,10 +227,9 @@
   }
 
   .order-detail-page .order-edit-lines .purchase-line {
-    grid-template-columns: minmax(0, 1.3fr) 40px minmax(54px, 1fr) minmax(
-        62px,
-        1.1fr
-      ) 28px;
+    grid-template-columns:
+      minmax(0, 1.3fr) 40px minmax(54px, 1fr) minmax(62px, 1.1fr)
+      28px;
     gap: 4px;
     padding: 8px 6px;
   }
@@ -390,64 +389,6 @@
 }
 .orders-product-filter .field {
   margin-top: 0;
-}
-.orders-product-options {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 5;
-  display: grid;
-  width: min(360px, calc(100vw - 32px));
-  max-height: 240px;
-  overflow: auto;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-input);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.orders-product-options > .muted {
-  padding: 9px 7px;
-  font-size: var(--font-size-sm);
-}
-.orders-product-option {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
-  text-align: left;
-}
-.orders-product-option:hover,
-.orders-product-option.selected {
-  background: var(--primary-subtle);
-}
-.orders-product-option > span {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-.orders-product-option b,
-.orders-product-option span span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.orders-product-option b {
-  font-size: var(--font-size-sm);
-}
-.orders-product-option span span {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-.orders-product-option > svg {
-  flex: none;
-  color: var(--primary);
 }
 .orders-product-chips {
   display: flex;

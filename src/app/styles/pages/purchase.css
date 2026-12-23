@@ -16,59 +16,6 @@
 .purchase-search-row .form-label {
   gap: var(--form-label-gap);
 }
-.purchase-search-results {
-  position: relative;
-  z-index: 5;
-  display: grid;
-  max-height: 250px;
-  overflow: auto;
-  margin-top: -3px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-.purchase-search-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 42px;
-  padding: 7px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-primary);
-  text-align: left;
-}
-.purchase-search-option:hover,
-.purchase-search-option.active {
-  background: var(--primary-subtle);
-}
-.purchase-search-option span:first-child {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-.purchase-search-option b,
-.purchase-search-option small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.purchase-search-option small {
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-.purchase-search-option > span:last-child {
-  white-space: nowrap;
-  font-size: var(--font-size-control);
-}
-.purchase-search-empty {
-  padding: 10px;
-  font-size: var(--font-size-control);
-}
 .purchase-lines {
   display: grid;
   gap: 0;

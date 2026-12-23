@@ -1980,20 +1980,28 @@ export function OrdersManagement({
                   role="combobox"
                   aria-label="Tìm sản phẩm theo mã hoặc tên"
                   aria-autocomplete="list"
-                  aria-expanded={productPickerOpen}
-                  aria-controls="orders-product-options"
+                  aria-expanded={
+                    productPickerOpen && Boolean(productSearch.trim())
+                  }
+                  aria-controls={
+                    productPickerOpen && productSearch.trim()
+                      ? "orders-product-options"
+                      : undefined
+                  }
                   placeholder="Tìm mã hoặc tên sản phẩm"
                   value={productSearch}
-                  onFocus={() => setProductPickerOpen(true)}
+                  onFocus={() =>
+                    setProductPickerOpen(Boolean(productSearch.trim()))
+                  }
                   onChange={(event) => {
                     setProductSearch(event.target.value);
-                    setProductPickerOpen(true);
+                    setProductPickerOpen(Boolean(event.target.value.trim()));
                   }}
                 />
-                {productPickerOpen && (
+                {productPickerOpen && productSearch.trim() && (
                   <div
                     id="orders-product-options"
-                    className="orders-product-options"
+                    className="picker-suggestion-menu orders-product-options"
                     role="listbox"
                     aria-label="Chọn sản phẩm"
                     aria-multiselectable="true"
@@ -2017,8 +2025,8 @@ export function OrdersManagement({
                             aria-selected={checked}
                             key={product.sku}
                             className={mergeClassNames(
-                              "orders-product-option",
-                              checked && "selected",
+                              "picker-suggestion-option orders-product-option",
+                              checked && "is-selected",
                             )}
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => toggleProduct(product.sku)}
@@ -2508,6 +2516,7 @@ export function OrdersManagement({
                   <span>Thêm hàng hóa</span>
                   <SearchInputField
                     id="order-edit-product-search"
+                    showSearchIcon={false}
                     aria-label="Tìm hàng hóa để thêm vào đơn"
                     placeholder="Tìm tên hoặc mã hàng hóa"
                     autoComplete="off"
@@ -2561,7 +2570,7 @@ export function OrdersManagement({
             )}
             {editing && canReadProducts && editProductSearch.trim() && (
               <div
-                className="purchase-search-results order-edit-product-options"
+                className="picker-suggestion-menu purchase-search-results order-edit-product-options"
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
@@ -2575,8 +2584,8 @@ export function OrdersManagement({
                     return (
                       <AppButton
                         className={mergeClassNames(
-                          "purchase-search-option",
-                          index === activeEditProductIndex && "active",
+                          "picker-suggestion-option purchase-search-option",
+                          index === activeEditProductIndex && "is-active",
                         )}
                         key={product.id}
                         variant="ghost"
