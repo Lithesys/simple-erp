@@ -50,7 +50,6 @@ import {
   ConfirmDialog,
   type ConfirmRequest,
 } from "@/components/confirm-dialog";
-import { useDebounce } from "@/lib/debounce";
 import { fetchCachedQuery, useQueryDomainRevision } from "@/lib/query-cache";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { TableRefreshLock } from "@/components/main-content-loading";
@@ -61,7 +60,7 @@ import {
   attachProductBundleItems,
   hasSellableBundleItems,
 } from "@/lib/product-bundles";
-import { searchProductsLocally } from "@/lib/pos-search-cache";
+import { useProductPickerSearch } from "@/lib/product-picker-search";
 import type { Product } from "@/lib/types";
 import { Controller, useForm } from "react-hook-form";
 import { createCsv } from "@/lib/csv-export";
@@ -281,23 +280,25 @@ export function OrdersManagement({
     phone: "",
     address: "",
   });
-  const debouncedProductSearch = useDebounce(productSearch);
+  const {
+    debouncedQuery: debouncedProductSearch,
+    results: debouncedLocalProducts,
+    isPending: productSearchPending,
+  } = useProductPickerSearch(cachedProducts, productSearch);
   const localProductOptions = useMemo(
     () => {
       const products = productSearch.trim()
-        ? searchProductsLocally(cachedProducts, productSearch)
+        ? debouncedLocalProducts
         : cachedProducts.slice(0, 8);
       return products.map((product) => ({
         sku: product.sku,
         product_name: product.name,
       }));
     },
-    [cachedProducts, productSearch],
+    [cachedProducts, debouncedLocalProducts, productSearch],
   );
-  const editProductOptions = useMemo(
-    () => searchProductsLocally(editProductCatalog, editProductSearch, 8),
-    [editProductCatalog, editProductSearch],
-  );
+  const { results: editProductOptions, isPending: editProductSearchPending } =
+    useProductPickerSearch(editProductCatalog, editProductSearch);
   const visibleProductOptions = useMemo(() => {
     const options = new Map<string, ProductFilterOption>();
     for (const product of localProductOptions)
@@ -323,6 +324,7 @@ export function OrdersManagement({
     productPickerOpen &&
     localProductOptions.length === 0 &&
     (!productCacheReady ||
+      productSearchPending ||
       (Boolean(currentProductSearch) &&
         (currentProductSearch !== debouncedProductSearchTerm ||
           loadedProductSearch !== currentProductSearch)));
@@ -2001,7 +2003,7 @@ export function OrdersManagement({
                 {productPickerOpen && productSearch.trim() && (
                   <div
                     id="orders-product-options"
-                    className="picker-suggestion-menu orders-product-options"
+                    className="picker-suggestion-menu product-picker-results orders-product-options"
                     role="listbox"
                     aria-label="Chọn sản phẩm"
                     aria-multiselectable="true"
@@ -2025,7 +2027,7 @@ export function OrdersManagement({
                             aria-selected={checked}
                             key={product.sku}
                             className={mergeClassNames(
-                              "picker-suggestion-option orders-product-option",
+                              "picker-suggestion-option product-picker-option orders-product-option",
                               checked && "is-selected",
                             )}
                             onMouseDown={(event) => event.preventDefault()}
@@ -2570,12 +2572,16 @@ export function OrdersManagement({
             )}
             {editing && canReadProducts && editProductSearch.trim() && (
               <div
-                className="picker-suggestion-menu purchase-search-results order-edit-product-options"
+                className="picker-suggestion-menu product-picker-results purchase-search-results order-edit-product-options"
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
                 {!editProductCatalogReady ? (
                   <p className="muted">Đang tải danh sách hàng hóa…</p>
+                ) : editProductSearchPending ? (
+                  <p className="picker-suggestion-empty muted" role="status">
+                    Đang tìm hàng hóa…
+                  </p>
                 ) : editProductOptions.length ? (
                   editProductOptions.map((product, index) => {
                     const price = product.product_prices?.find(
@@ -2584,7 +2590,7 @@ export function OrdersManagement({
                     return (
                       <AppButton
                         className={mergeClassNames(
-                          "picker-suggestion-option purchase-search-option",
+                          "picker-suggestion-option product-picker-option purchase-search-option",
                           index === activeEditProductIndex && "is-active",
                         )}
                         key={product.id}

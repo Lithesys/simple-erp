@@ -58,6 +58,26 @@
   font-size: var(--font-size-sm);
 }
 
+.product-picker-results {
+  gap: 2px;
+  padding: 5px;
+  border-radius: var(--radius-button);
+}
+
+.product-picker-option {
+  min-height: 58px;
+}
+
+.product-picker-option > :first-child {
+  display: block;
+  min-width: 0;
+}
+
+.product-picker-option > :first-child small {
+  display: block;
+  margin-top: 4px;
+}
+
 .customer-picker-options {
   z-index: var(--z-modal-popover);
 }
@@ -90,9 +110,8 @@
 }
 
 .orders-product-option > span {
-  display: grid;
+  display: block;
   min-width: 0;
-  gap: 2px;
 }
 
 .orders-product-option b,

@@ -39,7 +39,7 @@ import {
 import { DateRangeInput } from "@/components/date-range-input";
 import { usePreference } from "@/lib/preferences";
 import { hasInvalidPurchaseQuantity } from "@/lib/purchase-validation";
-import { searchProductsLocally } from "@/lib/pos-search-cache";
+import { useProductPickerSearch } from "@/lib/product-picker-search";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import {
   ConfirmDialog,
@@ -940,17 +940,20 @@ export function PurchaseManagement({
     setDetailExportOpen(false),
   );
 
-  const availableProducts = useMemo(() => {
-    return searchProductsLocally(
+  const purchasableProducts = useMemo(
+    () =>
       products.filter(
         (product) =>
           !(editingOrderId ? editLines : lines).some(
             (line) => line.product_id === product.id,
           ),
       ),
-      productQuery,
-    );
-  }, [products, productQuery, editingOrderId, editLines, lines]);
+    [products, editingOrderId, editLines, lines],
+  );
+  const {
+    results: availableProducts,
+    isPending: purchaseProductSearchPending,
+  } = useProductPickerSearch(purchasableProducts, productQuery);
 
   function startCreate() {
     if (!canCreate) return;
@@ -1988,11 +1991,15 @@ export function PurchaseManagement({
             </div>
             {productQuery.trim() && (
               <div
-                className="picker-suggestion-menu purchase-search-results"
+                className="picker-suggestion-menu product-picker-results purchase-search-results"
                 role="listbox"
                 aria-label="Hàng hóa phù hợp"
               >
-                {availableProducts.length ? (
+                {purchaseProductSearchPending ? (
+                  <div className="picker-suggestion-empty muted" role="status">
+                    Đang tìm hàng hóa…
+                  </div>
+                ) : availableProducts.length ? (
                   availableProducts.map((product, index) => (
                     <AppButton
                       key={product.id}
@@ -2001,7 +2008,7 @@ export function PurchaseManagement({
                       role="option"
                       aria-selected={index === activeProductIndex}
                       className={mergeClassNames(
-                        "picker-suggestion-option purchase-search-option",
+                        "picker-suggestion-option product-picker-option purchase-search-option",
                         index === activeProductIndex && "is-active",
                       )}
                       onMouseEnter={() => setActiveProductIndex(index)}

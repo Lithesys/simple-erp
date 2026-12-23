@@ -35,10 +35,8 @@ import { useEntityDetailId } from "@/lib/use-entity-detail-id";
 import { useDialogBehavior } from "@/lib/use-dialog-behavior";
 import { useInitialTableLoading } from "@/lib/use-initial-table-loading";
 import { useDebounce } from "@/lib/debounce";
-import {
-  readPosSearchProducts,
-  searchProductsLocally,
-} from "@/lib/pos-search-cache";
+import { readPosSearchProducts } from "@/lib/pos-search-cache";
+import { useProductPickerSearch } from "@/lib/product-picker-search";
 import { productDetailsHrefForRoute } from "@/lib/management-navigation";
 import { createClient } from "@/lib/data/client";
 import { formatDateTime } from "@/lib/date";
@@ -437,22 +435,22 @@ export function StockCheckManagement({
   }
 
   const activeSelected = selected?.id === detailModal.id ? selected : null;
-  const productSearchLoading =
-    productQuery !== productQueryDebounced ||
-    loadedProductQuery !== productQueryDebounced;
-  const visibleSearchProducts = useMemo(() => {
+  const searchableStockProducts = useMemo(() => {
     const allProducts = new Map(
       cachedProducts.map((product) => [product.id, product]),
     );
     for (const product of products) allProducts.set(product.id, product);
-    return searchProductsLocally(
-      [...allProducts.values()].filter(
-        (product) =>
-          !lines.some((line) => line.product.product_id === product.id),
-      ),
-      productQuery,
+    return [...allProducts.values()].filter(
+      (product) =>
+        !lines.some((line) => line.product.product_id === product.id),
     );
-  }, [cachedProducts, lines, productQuery, products]);
+  }, [cachedProducts, lines, products]);
+  const {
+    results: visibleSearchProducts,
+    isPending: stockProductSearchPending,
+  } = useProductPickerSearch(searchableStockProducts, productQuery);
+  const productSearchLoading =
+    stockProductSearchPending || loadedProductQuery !== productQueryDebounced;
 
   function productDetailHref(sku: string, productId: string) {
     return productDetailsHrefForRoute(isMobile, sku, productId);
@@ -1190,34 +1188,35 @@ export function StockCheckManagement({
               />
               {!!productQuery.trim() && (
                 <div
-                  className="picker-suggestion-menu stock-check-product-results"
+                  className="picker-suggestion-menu product-picker-results stock-check-product-results"
                   role="listbox"
                   aria-label="Kết quả hàng hóa"
                 >
-                  {visibleSearchProducts.map((product) => (
-                    <AppButton
-                      variant="ghost"
-                      key={product.id}
-                      type="button"
-                      role="option"
-                      className="picker-suggestion-option stock-check-product-option"
-                      onClick={() => addProduct(product)}
-                    >
-                      <span>
-                        <strong>{product.name}</strong>
-                        <small>
-                          {product.sku} · {product.unit}
-                        </small>
-                      </span>
-                      <span>Tồn: {formatQuantity(product.stock)}</span>
-                    </AppButton>
-                  ))}
-                  {!visibleSearchProducts.length && (
-                    <p className="muted">
-                      {productSearchLoading
-                        ? "Đang tìm hàng hóa…"
-                        : "Không tìm thấy hàng hóa."}
+                  {productSearchLoading ? (
+                    <p className="picker-suggestion-empty muted" role="status">
+                      Đang tìm hàng hóa…
                     </p>
+                  ) : visibleSearchProducts.length ? (
+                    visibleSearchProducts.map((product) => (
+                      <AppButton
+                        variant="ghost"
+                        key={product.id}
+                        type="button"
+                        role="option"
+                        className="picker-suggestion-option product-picker-option stock-check-product-option"
+                        onClick={() => addProduct(product)}
+                      >
+                        <span>
+                          <strong>{product.name}</strong>
+                          <small>
+                            {product.sku} · {product.unit}
+                          </small>
+                        </span>
+                        <span>Tồn: {formatQuantity(product.stock)}</span>
+                      </AppButton>
+                    ))
+                  ) : (
+                    <p className="muted">Không tìm thấy hàng hóa.</p>
                   )}
                 </div>
               )}

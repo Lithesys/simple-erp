@@ -42,10 +42,10 @@ import {
 import {
   clearPosSearchCache,
   readPosSearchCache,
-  searchProductsLocally,
   syncPosSearchData,
   upsertPosSearchCustomer,
 } from "@/lib/pos-search-cache";
+import { useProductPickerSearch } from "@/lib/product-picker-search";
 import { customerValues, type Customer } from "@/lib/customers";
 import { changedFieldPatch } from "@/lib/partial-update";
 import { usePrintTemplates } from "@/lib/use-print-templates";
@@ -420,9 +420,8 @@ export function PointOfSale({
       priceLists.find((item) => item.is_default)?.id || priceLists[0].id;
     setSaleValue("listId", defaultListId);
   }, [orderTabsReady, listId, priceLists, setSaleValue]);
-  const filtered = useMemo(() => {
-    return searchProductsLocally(products, query);
-  }, [products, query]);
+  const { results: filtered, isPending: productSearchPending } =
+    useProductPickerSearch(products, query);
   const rawSubtotal = cart.reduce(
     (sum, item) => sum + Math.round(item.price * item.quantity),
     0,
@@ -927,11 +926,15 @@ export function PointOfSale({
           />
           {query.trim() && (
             <div
-              className="picker-suggestion-menu pos-search-results"
+              className="picker-suggestion-menu product-picker-results"
               role="listbox"
               aria-label="Hàng hóa phù hợp"
             >
-              {filtered.length === 0 ? (
+              {productSearchPending ? (
+                <div className="picker-suggestion-empty muted" role="status">
+                  Đang tìm hàng hóa…
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="muted" style={{ padding: 12, fontSize: 13 }}>
                   Không tìm thấy hàng phù hợp.
                 </div>
@@ -948,8 +951,8 @@ export function PointOfSale({
                       role="option"
                       className={
                         index === activeProductIndex
-                          ? "picker-suggestion-option is-active"
-                          : "picker-suggestion-option"
+                          ? "picker-suggestion-option product-picker-option is-active"
+                          : "picker-suggestion-option product-picker-option"
                       }
                       aria-selected={index === activeProductIndex}
                       onMouseEnter={() => setActiveProductIndex(index)}
