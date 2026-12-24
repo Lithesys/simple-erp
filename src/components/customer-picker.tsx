@@ -28,6 +28,7 @@ export function CustomerPicker({
   showInputLabel = true,
   showSearchIcon = false,
   onEnter,
+  submitFreeTextOnEnter = false,
   placeholder = "Tìm theo tên, sđt hoặc địa chỉ",
   suggestionsEnabled = true,
   canCreateCustomer = false,
@@ -43,7 +44,8 @@ export function CustomerPicker({
   searchLabel?: string;
   showInputLabel?: boolean;
   showSearchIcon?: boolean;
-  onEnter?: () => void;
+  onEnter?: (contact: CustomerContact) => void;
+  submitFreeTextOnEnter?: boolean;
   placeholder?: string;
   suggestionsEnabled?: boolean;
   canCreateCustomer?: boolean;
@@ -195,21 +197,30 @@ export function CustomerPicker({
     };
   }, [inputRef, open, resolvedInputRef, suggestionsEnabled, value.name]);
   function choose(customer: Customer) {
-    onChange({
+    const contact = {
       id: customer.id,
       name: customer.name,
       phone: customer.phone,
       address: customer.address,
-    });
+    };
+    onChange(contact);
     setSelected(true);
     setSelecting(false);
     setOpen(false);
+    return contact;
   }
   function clearSelectedCustomer() {
     onChange({ id: "", name: "", phone: "", address: "" });
     setSelecting(true);
     setOpen(true);
     requestAnimationFrame(() => resolvedInputRef.current?.focus());
+  }
+  function submitSearch() {
+    if (open && rows[activeIndex]) {
+      onEnter?.(choose(rows[activeIndex]));
+    } else if (value.id || submitFreeTextOnEnter) {
+      onEnter?.(value);
+    }
   }
   return (
     <div
@@ -305,6 +316,7 @@ export function CustomerPicker({
                 autoComplete="off"
                 disabled={disabled}
                 maxLength={300}
+                onSubmit={submitFreeTextOnEnter ? submitSearch : undefined}
                 placeholder={placeholder}
                 value={value.name}
                 onFocus={() => setOpen(Boolean(value.name.trim()))}
@@ -327,13 +339,9 @@ export function CustomerPicker({
                     setOpen(false);
                   }
                   if (event.key === "Enter") {
+                    if (submitFreeTextOnEnter) return;
                     event.preventDefault();
-                    if (open && rows[activeIndex]) {
-                      choose(rows[activeIndex]);
-                      onEnter?.();
-                    } else if (value.id) {
-                      onEnter?.();
-                    }
+                    submitSearch();
                     return;
                   }
                   if (!open || !rows.length) return;

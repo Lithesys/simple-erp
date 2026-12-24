@@ -2066,10 +2066,20 @@ export function OrdersManagement({
                 placeholder="Tìm theo tên, sđt hoặc địa chỉ"
                 showSearchIcon={false}
                 suggestionsEnabled={canSearchCustomers}
+                submitFreeTextOnEnter
                 disabled={false}
                 value={draftContact}
                 onChange={(contact) => {
                   setDraftContact(contact);
+                  if (contact.id || !contact.name.trim()) {
+                    scheduleFilterApply({
+                      ...draftFilters,
+                      customer: contact.name,
+                    });
+                  }
+                }}
+                onEnter={(contact) => {
+                  if (contact.id) return;
                   scheduleFilterApply({
                     ...draftFilters,
                     customer: contact.name,

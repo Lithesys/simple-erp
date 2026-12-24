@@ -144,15 +144,25 @@
   display: flex;
   width: 100%;
   min-height: var(--control-height-compact);
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 0;
   padding: 0 75px 0 11px;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-input);
   background: var(--surface);
   color: var(--text-secondary);
   text-align: left;
+}
+.pos-customer-selected-value > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pos-customer-selected-field .pos-customer-create {
   position: absolute;
@@ -168,14 +178,6 @@
 }
 .pos-customer-selected-value:not(:disabled):hover {
   color: var(--primary);
-}
-.pos-panel .pos-customer-selected-field .pos-customer-selected-value > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding-right: 8px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pos-customer-selected-group {
   display: flex;
