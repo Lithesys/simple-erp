@@ -110,6 +110,16 @@
   min-width: 0;
   margin: 0;
 }
+.pos-panel .pos-customer-search-row .plain-input-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pos-panel .pos-customer-search-row .plain-input-field > .field {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
 .pos-customer-create {
   flex: none;
   width: 28px;
@@ -220,18 +230,68 @@
 .pos-panel .pos-customer-contacts {
   grid-column: 1 / -1;
   grid-row: 3;
-  margin-top: 5px;
+  margin-top: 7px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-input);
+  background: var(--surface);
 }
 .pos-customer-contacts summary {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  list-style: none;
   color: var(--text-secondary);
   cursor: pointer;
-  font-size: 11px;
+  font-size: var(--font-size-control);
+  font-weight: var(--weight-medium);
+}
+.pos-customer-contacts summary::-webkit-details-marker {
+  display: none;
+}
+.pos-customer-contacts summary::marker {
+  content: "";
+}
+.pos-customer-contacts summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.pos-customer-contacts-chevron {
+  flex: none;
+  color: var(--text-secondary);
+  transition: transform 150ms ease;
+}
+.pos-customer-contacts[open] summary {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.pos-customer-contacts[open] .pos-customer-contacts-chevron {
+  transform: rotate(180deg);
+}
+.pos-panel .pos-customer-search-row .pos-customer-create {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-input);
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.pos-panel .pos-customer-search-row .pos-customer-create:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--surface);
 }
 .pos-customer-contact-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--form-field-gap);
-  padding-top: 8px;
+  padding: 10px;
 }
 .pos-summary {
   display: grid;

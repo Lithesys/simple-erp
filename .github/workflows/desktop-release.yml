@@ -98,10 +98,10 @@ jobs:
             'available=true' >> $env:GITHUB_OUTPUT
           }
       - name: Publish one release with all installer assets
-        if: ${{ steps.public-release-token.outputs.available == 'true' }}
+        if: ${{ github.repository == format('{0}/{1}', vars.DESKTOP_RELEASE_OWNER || 'Lithesys', vars.DESKTOP_RELEASE_REPO || 'simple-erp') || steps.public-release-token.outputs.available == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          token: ${{ secrets.DESKTOP_PUBLISH_TOKEN }}
+          token: ${{ github.repository == format('{0}/{1}', vars.DESKTOP_RELEASE_OWNER || 'Lithesys', vars.DESKTOP_RELEASE_REPO || 'simple-erp') && github.token || secrets.DESKTOP_PUBLISH_TOKEN }}
           repository: ${{ vars.DESKTOP_RELEASE_OWNER || 'Lithesys' }}/${{ vars.DESKTOP_RELEASE_REPO || 'simple-erp' }}
           name: ERP ${{ github.ref_name }}
           files: |

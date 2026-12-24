@@ -31,6 +31,17 @@
     background: var(--surface);
   }
 
+  .pos-panel .pos-customer-search-row .pos-customer-create {
+    width: var(--control-height-touch);
+    min-width: var(--control-height-touch);
+    height: var(--control-height-touch);
+    min-height: var(--control-height-touch);
+  }
+
+  .pos-panel .pos-customer-contacts summary {
+    min-height: var(--control-height-touch);
+  }
+
   .pos-customer-selected-group .pos-customer-create {
     position: absolute;
     top: 50%;

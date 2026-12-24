@@ -4,7 +4,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-input";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { createClient } from "@/lib/data/client";
 import { SearchInputField } from "@/components/search-input-field";
 import type { Customer } from "@/lib/customers";
@@ -414,10 +414,7 @@ export function CustomerPicker({
               </AppButton>
             ))}
             {status && (
-              <div
-                role="status"
-                className="picker-suggestion-empty muted"
-              >
+              <div role="status" className="picker-suggestion-empty muted">
                 {status}
               </div>
             )}
@@ -427,7 +424,14 @@ export function CustomerPicker({
       {!searchOnly &&
         (compact ? (
           <details className="pos-customer-contacts">
-            <summary>Thông tin liên hệ</summary>
+            <summary>
+              <span>Thông tin liên hệ</span>
+              <ChevronDown
+                className="pos-customer-contacts-chevron"
+                size={16}
+                aria-hidden="true"
+              />
+            </summary>
             <div className="pos-customer-contact-fields">
               <label className="form-label">
                 Số điện thoại
